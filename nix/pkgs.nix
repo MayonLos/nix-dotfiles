@@ -63,8 +63,8 @@
               # Stable CodeCompanion 19.13 lacks the ACP fixes; the editor uses the reviewed v20 API.
               codecompanion-nvim = u.vimPlugins.codecompanion-nvim;
               # Unstable provides the Legion 0.1.4 fan-table fix (83DG/NMCN).
-              # Its kernel is the same 6.18.63 release as stable; boot.nix
-              # asserts that before using the kernel module.
+              # Its kernel is currently the same 6.18.64 release as stable;
+              # boot.nix asserts equality before using the kernel module.
               inherit (u) lenovo-legion;
               lenovo-legion-module = u.linuxPackages.lenovo-legion-module;
               linuxKernelVersion = u.linuxPackages.kernel.version;

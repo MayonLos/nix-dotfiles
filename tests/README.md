@@ -24,7 +24,7 @@ aspect 和嵌入式组合 fixture 中：
 | 根 check | 实现入口 | 覆盖范围 |
 |---|---|---|
 | `checks.project-workbench` | `aspects/workspace/project-workbench/checks.nix` | 临时项目目录中的 cwd、argv、缺目录与 direnv 拒绝 |
-| `checks.interactive-session-config` | `aspects/desktop/mango-session/checks.nix` | 主机与 Home Manager 交互会话生成配置检查 |
+| `checks.unified-noctalia-session` | `aspects/desktop/mango-session/checks.nix` | 主机与 Home Manager 的 Mango/Noctalia 会话契约（含生成配置解析） |
 | `checks.rime-technical-runtime` | `aspects/desktop/session-support/rime-checks.nix` | 见下方 Rime 运行检查说明 |
 | `checks.command-line-runtime` | `aspects/cli/shell/checks.nix` | 生成的命令行配置、解析器及工具运行检查 |
 | `checks.neovim` | `nix/outputs.nix` | 见下方 Neovim headless 检查说明 |

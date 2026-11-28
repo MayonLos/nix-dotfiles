@@ -56,7 +56,7 @@ checks: []
 
 资料：[Mozilla 定制](https://support.mozilla.org/en-US/kb/firefox-advanced-customization-and-configuration)、[QQ Linux](https://im.qq.com/linuxqq/index.shtml)、[Discord 分享限制](https://support.discord.com/hc/en-us/articles/360040816151-Go-Live-and-Screen-Share)、[Vesktop 排障](https://vesktop.dev/wiki/linux/troubleshooting/)、[Mihomo TUN](https://wiki.metacubex.one/config/inbound/tun/)、[Yazi](https://yazi-rs.github.io/docs/configuration/yazi/)、[Swayimg v4.7](https://github.com/artemsen/swayimg/blob/v4.7/README.md)、[mpv 手册](https://mpv.io/manual/stable/)、[btop](https://github.com/aristocratos/btop)。
 
-版本证据：[本仓库 mark-shot](../packages/mark-shot/README.md)、[cliphist 上游用法](https://github.com/sentriz/cliphist)。音频与屏幕控制的文档范围不能代替本机实际验证。
+版本证据：[本仓库 mark-shot](../packages/mark-shot/README.md)。已移除的剪贴板历史组件只保留历史记录，当前实现见前表。音频与屏幕控制的文档范围不能代替本机实际验证。
 
 社区边界：[Vesktop Wayland 分享 issue #1207](https://github.com/Vencord/Vesktop/issues/1207) 是需要验证 Portal 行为的具体案例，不是当前机器必然故障的证明。
 

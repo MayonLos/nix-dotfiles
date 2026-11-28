@@ -323,11 +323,12 @@ in
         label_source = "id";
         max_label_chars = 1;
         focused_color = "primary";
-        # Occupied and empty are a text hierarchy, not surfaces: occupied is
-        # the body role, empty steps down to the secondary role. The previous
-        # surface_container color made empty tags unreadable on the wallpaper.
+        # Occupied and empty are a text hierarchy, not surfaces: both use the
+        # body role and Noctalia dims unoccupied tags on top of it. Mapping
+        # empty to on_surface_variant (fg) would stack that dimming and render
+        # the empty numbers at ~3.4:1 on the wallpaper, below the text floor.
         occupied_color = "on_surface";
-        empty_color = "on_surface_variant";
+        empty_color = "on_surface";
         urgent_color = "error";
         change_color_on_hover = true;
         hide_when_empty = false;

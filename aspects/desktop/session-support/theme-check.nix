@@ -23,6 +23,9 @@ let
   qtMigration = pkgs.writeText "qt-theme-migrate.sh" (
     replaceConfig home.home.activation.migrateQt6ctFonts.data
   );
+  qt5ctMigration = pkgs.writeText "qt5ct-theme-migrate.sh" (
+    replaceConfig home.home.activation.migrateQt5ct.data
+  );
   qss = home.xdg.configFile."qt6ct/qss/one-dark.qss".source;
 in
 assert home.gtk.theme.name == "adw-gtk3-dark";
@@ -49,6 +52,7 @@ pkgs.runCommand "gtk-qt-theme-check" {
   QT_PALETTE_SEED = qtPaletteSeed;
   QT5CT_SEED = qt5ctSeed;
   QT_MIGRATION = qtMigration;
+  QT5CT_MIGRATION = qt5ctMigration;
   GTK_THEME_PACKAGE = home.gtk.theme.package;
   GTK_THEME_NAME = home.gtk.theme.name;
   ICON_PACKAGE = home.gtk.iconTheme.package;

@@ -7,7 +7,7 @@ checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session]
 
 # 视觉规范
 
-**颜色的唯一来源是 `onedark.nix`。** 数值以源码为准，本文记录语义和 2026-11-15 从源码核对的现值。
+**颜色的唯一来源是 `onedark.nix`。** 数值以源码为准：本文记录语义与 2026-11-28 全量核对时的现值。
 所有应用固定深色，不从壁纸取色，不新增源色；派生色只由源色和透明度混合得到。
 
 用户偏好：One Dark、低饱和、下划线指示、简洁。不要高饱和整块蓝底、紫粉配色和 Tokyo Night；不要复杂的 IDE 式布局。技术标签（布局名、键名、模式名）保持英文。
@@ -58,7 +58,7 @@ checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session]
 | 间距 内 / 外 | 10 / 16。单个平铺窗口同样保留（`smart_gaps = 0`），只有 monocle 去掉间距 | `mango.nix` |
 | 动画 开 / 关 / 移动 / tag / 焦点 | 220 / 180 / 180 / 280 / 120 ms。开合都是 zoom，起止比例 0.92。开窗透明度从 0 到 1，关窗从 1 到 0。工作区切换是横向滑入。焦点时长只插值边框和 dim | `mango.nix` |
 | 非焦点 | 不透明，dim 为 black 的 0x18。浮动窗阴影 size 18、blur 32、下移 10 | `mango.nix` |
-| 顶栏 | Noctalia 高 30、完全透明（无背景、不模糊）、贴顶，Mango 会话使用。左侧工作区编号（当前 blue、占用 brightFg、空 fg，靠颜色层级区分、无下划线）、最小化计数（`hideclients` 插件，eye-off + 数量，muted，0 时隐藏）与窗口标题；右侧托盘、网络、电池、CPU/MEM、通知、控制中心与 `%m月%d日 %H:%M` 时钟 | `noctalia-shell/noctalia.nix` |
+| 顶栏 | Noctalia 高 30、完全透明（无背景、不模糊）、贴顶，Mango 会话使用。左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权，靠颜色层级区分、无下划线）、最小化计数（`hideclients` 插件，eye-off + 数量，muted，0 时隐藏）与窗口标题；右侧托盘、网络、电池、CPU/MEM、通知、控制中心与 `%m月%d日 %H:%M` 时钟 | `noctalia-shell/noctalia.nix` |
 | 搜索 | Noctalia launcher 面板居中，不画应用图标；`Alt+Space` | `noctalia-shell/noctalia.nix` |
 | 通知 | Noctalia 通知卡片：右上、`background_opacity` 0.97、1 px 边框、无模糊；可见条数由屏幕空间决定（未设 `max_visible`） | `noctalia-shell/noctalia.nix` |
 | OSD | Noctalia 音量/亮度/麦克风胶囊：底部居中（`bottom_center`，`offset_y` 48），避开右上通知；锁定键提示由合成器 IPC 转发 | `noctalia-shell/noctalia.nix` |
@@ -73,4 +73,4 @@ Mango 的 layer 规则默认 `no_blur:1`，Noctalia 顶栏完全透明；Noctali
 
 ## 实现边界
 
-配置接口按锁定的 Mango 源码核实，不虚构字段。Mango 没有的能力才打局部补丁（`mango/*.patch`），每个补丁必须有构建期检查，上游升级时失败而不是静默退化。锁屏、壁纸渲染和 GTK/Qt 主题现在都由独立组件或 HM 静态文件提供，不依赖桌面 shell 生成。旧版完整规范（含 TUI 外观细节、Firefox、Thunar、Fcitx 的设计依据）归档在 [history/README.md](history/README.md)（原文 `visual-design-2026-10-30.md`），其中数值可能已过时。
+配置接口按锁定的 Mango 源码核实，不虚构字段。Mango 没有的能力才打局部补丁（`mango/*.patch`），每个补丁必须有构建期检查，上游升级时失败而不是静默退化。窗口的边框、圆角、焦点描边与浮动阴影只由 Mango 绘制；X11/Wayland 客户端不得再自带窗口阴影边距，`gtk3.css` 因此把 GTK3 `decoration` 节点的阴影、边框与内边距清零，否则 CSD 客户端（Firefox）的 toplevel 表面会大于 xdg 窗口几何，Mango 裁切后四角露出方块状深色阴影。锁屏、壁纸渲染和 GTK/Qt 主题现在都由独立组件或 HM 静态文件提供，不依赖桌面 shell 生成。旧版完整规范（含 TUI 外观细节、Firefox、Thunar、Fcitx 的设计依据）归档在 [history/README.md](history/README.md)（原文 `visual-design-2026-10-30.md`），其中数值可能已过时。

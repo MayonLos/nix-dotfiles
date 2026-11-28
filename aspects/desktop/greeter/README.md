@@ -2,7 +2,7 @@
 
 greetd login screen with two selectable backends (`nixDotfiles.greeterBackend`):
 
-- **`noctalia`** (this branch's default): Noctalia Greeter 1.7.1. greetd starts
+- **`noctalia`** (default): Noctalia Greeter 1.7.1. greetd starts
   `noctalia-greeter-session`, which brings its own wlroots compositor and
   renders the login UI. Sessions are discovered from the installed
   `share/wayland-sessions` entries (Mango), so the old

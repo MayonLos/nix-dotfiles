@@ -7,7 +7,7 @@ checks: [desktop-composition, mango-blur-sampling, unified-noctalia-session, gre
 
 # 桌面
 
-登录器（greetd + Noctalia Greeter，实验分支默认；可切回 gtkgreet）只列出一个 **Mango** 会话（Umbriel 实验会话已于 2026-11-27 删除）。Mango 使用 Noctalia v5 shell 和同一套 input method / GTK / Qt 会话支持；合成器只负责窗口管理、键位和窗口规则。参数值见 [visual.md](visual.md)，按键见 [keymap.md](keymap.md)，文件归属见 [config-ownership.md](config-ownership.md)。
+登录器（greetd + Noctalia Greeter，默认；可切回 gtkgreet）只列出一个 **Mango** 会话（Umbriel 实验会话已于 2026-11-27 删除）。Mango 使用 Noctalia v5 shell 和同一套 input method / GTK / Qt 会话支持；合成器只负责窗口管理、键位和窗口规则。参数值见 [visual.md](visual.md)，按键见 [keymap.md](keymap.md)，文件归属见 [config-ownership.md](config-ownership.md)。
 
 ## 共享 Shell（Noctalia）
 
@@ -39,9 +39,9 @@ Mango 在启动 session target 前把 `WAYLAND_DISPLAY`/`XDG_SESSION_TYPE` 导�
 
 | 应用 | 方式 |
 |---|---|
-| GTK3 / Thunar | adw-gtk3-dark；HM 把 One Dark CSS 渲染进 `gtk-3.0/gtk.css` |
+| GTK3 / Thunar | adw-gtk3-dark；HM 把 One Dark CSS 渲染进 `gtk-3.0/gtk.css`；CSD 阴影边距清零，窗口边框、圆角与浮动阴影统一由 Mango 绘制（否则 Firefox 等 CSD 客户端会在圆角内侧露出方块状深色阴影） |
 | GTK4 | 保留 libadwaita 控件；HM 渲染 `gtk-4.0/gtk.css` |
-| Qt | qt6ct + Fusion，只读 QSS，既有 GUI 偏好保留；Octave 是唯一的 Qt 5 应用，由 qt5ct 读同一 palette |
+| Qt | qt6ct + Fusion，只读 QSS，既有 GUI 偏好保留；activation 把 Noctalia Qt 模板遗留的 `colors/noctalia.conf` 悬空调色板路径迁回 `one-dark.conf`；Octave 是唯一的 Qt 5 应用，由 qt5ct 读同一 palette |
 | KDE 组件 | `kdeglobals` 配色与图标（否则会回到亮色） |
 | Firefox | 单一 seed 维护 `userChrome.css` 标记块，页面不反色 |
 | Fcitx5 | SVG 主题，横排 7 项；`~/.config/fcitx5` 归用户，`profile`/`classicui.conf` 由 activation 首次 seed（Rime 默认），之后 GUI 可写 |
@@ -56,6 +56,8 @@ Kitty 背景要和 Neovim `Normal` 同步（OSC 11），否则四周出现色框
 - 锁屏不能解锁：确认 Noctalia 锁屏通过登录 PAM 栈认证；锁屏中不要重启会话服务。
 - 某个会话没有顶栏：`systemctl --user status noctalia.service`，确认该 session target 已 active 且 unit 没被 `reset-failed` 挡住。
 - HM 报 “would be clobbered by backing up”：目标旁已有 `*.backup`，先看内容，改名加时间戳，不删除。
+- HM 报 “Existing file … would be clobbered”（非备份冲突）：`~/.config` 下某个 HM 管理的链接被外部工具改成了普通文件或指到解析后的 store 目标。删掉该路径后重跑 activation（或 `systemctl restart home-manager-mayon.service`），让 HM 自己重建链接；不要手工把 managed 链接恢复成 `readlink -f` 的结果。
+- `nixos-rebuild switch` 结束要确认 `systemctl status home-manager-mayon.service` 为 active (exited)：系统切换成功但 HM activation 失败时，NixOS generation 已更新而用户配置仍是旧的。
 - 服务重启失败：先查残留旧进程是否占着 D-Bus 名或单实例锁，结束后 `reset-failed` 再启动。
 
 隔离截图与通用陷阱见 [operations.md](operations.md#隔离视觉验证)。旧版说明归档在 [history/README.md](history/README.md)。

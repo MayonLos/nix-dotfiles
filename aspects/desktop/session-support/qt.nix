@@ -139,8 +139,13 @@
     {
       seedQt6ctConfig = safeSeed qt6ctConfig mkConf;
       seedQt5ctConfig = safeSeed qt5ctConfig mkQt5ctConf;
+      # The palette argument repairs a dangling colors/noctalia.conf left by
+      # Noctalia's reversible Qt template; other paths stay a user choice.
       migrateQt6ctFonts = lib.hm.dag.entryAfter [ "seedQt6ctConfig" ] ''
-        run ${pkgs.python3}/bin/python3 ${migrate} ${lib.escapeShellArg qt6ctConfig} ${lib.escapeShellArg stylesheet} ${lib.escapeShellArg desktop.iconTheme} ${lib.escapeShellArg palette.fonts.sans} ${lib.escapeShellArg palette.fonts.mono}
+        run ${pkgs.python3}/bin/python3 ${migrate} ${lib.escapeShellArg qt6ctConfig} ${lib.escapeShellArg stylesheet} ${lib.escapeShellArg desktop.iconTheme} ${lib.escapeShellArg palette.fonts.sans} ${lib.escapeShellArg palette.fonts.mono} ${lib.escapeShellArg colorScheme}
+      '';
+      migrateQt5ct = lib.hm.dag.entryAfter [ "seedQt5ctConfig" ] ''
+        run ${pkgs.python3}/bin/python3 ${migrate} --qt5ct ${lib.escapeShellArg qt5ctConfig} ${lib.escapeShellArg stylesheet} ${lib.escapeShellArg desktop.iconTheme} ${lib.escapeShellArg palette.fonts.sans} ${lib.escapeShellArg palette.fonts.mono} ${lib.escapeShellArg colorScheme}
       '';
       seedQt6ctPalette = safeSeed colorScheme initialPalette;
     };

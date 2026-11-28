@@ -275,3 +275,18 @@ filechooser entry {
   background: @headerbar_bg_color;
   border-radius: 8px;
 }
+
+/* Mango owns every window frame: it clips each client surface to the border
+ * radius and draws the border and the floating-window shadow. GTK's CSD
+ * shadow margins made a toplevel surface larger than its xdg window geometry,
+ * and Mango crops surfaces to the window box, so the decoration area showed up
+ * as opaque square corners inside the rounded border (Firefox on Wayland was
+ * the visible case: a black square behind each rounded corner). Zero the
+ * decoration node's border, padding and shadow so GTK requests no shadow
+ * margins; CSD clients then render a square surface that Mango rounds. */
+decoration {
+  box-shadow: none;
+  border-width: 0;
+  padding: 0;
+  margin: 0;
+}

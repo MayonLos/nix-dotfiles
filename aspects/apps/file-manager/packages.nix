@@ -51,8 +51,8 @@ let
       (old: {
         # Upstream's wallpaper plugin only supports XFCE/GNOME and otherwise
         # does nothing, so drop the wrapper's symlinks to it. The files remain
-        # in the original package, and wallpaper is owned by the desktop
-        # feature (sweetbg), not by a Thunar action.
+        # in the original package, and wallpaper is owned by the Noctalia
+        # shell, not by a Thunar action.
         buildCommand = old.buildCommand + ''
                       test -L "$out/lib/thunarx-3/thunar-wallpaper-plugin.so"
                       rm "$out/lib/thunarx-3/thunar-wallpaper-plugin.so"

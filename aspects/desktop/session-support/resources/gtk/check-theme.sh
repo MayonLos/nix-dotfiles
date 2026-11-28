@@ -56,6 +56,12 @@ assert '-GtkTreeView-horizontal-separator: 8' in sidebar_rows
 assert 'font-size: 14px' in file_list and 'font-size: 14px' in sidebar_rows
 headerbar=rule('headerbar')
 assert 'min-height: 36px' in headerbar and 'alpha(@borders, 0.25)' in headerbar
+# Mango draws the frame, radius and floating shadow. A GTK3 CSD shadow margin
+# would make the toplevel surface larger than the xdg window geometry and show
+# up as square corners inside the rounded border.
+decoration=rule('decoration')
+assert 'box-shadow: none' in decoration and 'border-width: 0' in decoration
+assert 'padding: 0' in decoration and 'margin: 0' in decoration
 assert 'font-size: 14px' in rule('.thunar .path-bar button.path-bar-button')
 assert 'font-size: 13px' in rule('.thunar statusbar')
 assert '--sidebar-bg-color: '+p['deep'] in gtk4
@@ -103,8 +109,9 @@ int main(int argc, char **argv) {
 CPP
 $CXX -std=c++17 qt-settings.cpp -o qt-settings $(pkg-config --cflags --libs Qt6Gui)
 ./qt-settings "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf" "$PRODUCTION_CONFIG_HOME/qt6ct/qss/one-dark.qss"
-cat > "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf" <<'CONF'
+cat > "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf" <<CONF
 [Appearance]
+color_scheme_path=$XDG_CONFIG_HOME/qt6ct/colors/noctalia.conf
 icon_theme=Papirus-Dark
 style=Fusion
 [Fonts]
@@ -117,6 +124,7 @@ keep=untouched
 CONF
 source "$QT_MIGRATION"
 grep -Fx 'standard_dialogs=xdgdesktopportal' "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf"
+grep -Fx "color_scheme_path=$XDG_CONFIG_HOME/qt6ct/colors/one-dark.conf" "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf"
 ./qt-settings "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf" "/custom/with,comma.qss" /custom/other.qss "$XDG_CONFIG_HOME/qt6ct/qss/one-dark.qss"
 grep -Fx "icon_theme=$ICON_NAME" "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf"
 grep -Fx 'keep=untouched' "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf"
@@ -205,3 +213,34 @@ cp "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" "$out/qt5ct/seed.conf"
 printf 'user-edited\n' > "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf"
 source "$QT5CT_SEED"
 grep -Fx 'user-edited' "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" > "$out/qt5ct/seed-preserves-existing.txt"
+
+# qt5ct migration repairs the Noctalia template's dangling palette path and its
+# legacy icon theme; the native dialog path and GUI-owned values stay.
+cat > "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" <<CONF
+[Appearance]
+color_scheme_path=$XDG_CONFIG_HOME/qt5ct/colors/noctalia.conf
+custom_palette=true
+icon_theme=Papirus-Dark
+standard_dialogs=default
+style=Fusion
+[Fonts]
+general=Noto Sans CJK SC,11,-1,5,400,0,0,0,0,0
+fixed=JetBrainsMono Nerd Font,11,-1,5,400,0,0,0,0,0
+CONF
+source "$QT5CT_MIGRATION"
+python3 - "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" "$XDG_CONFIG_HOME/qt6ct/colors/one-dark.conf" "$ICON_NAME" <<'PY_QT5CT_MIGRATE'
+import configparser, sys
+config = configparser.ConfigParser()
+config.read(sys.argv[1])
+assert config["Appearance"]["color_scheme_path"] == sys.argv[2]
+assert config["Appearance"]["icon_theme"] == sys.argv[3]
+assert config["Appearance"]["custom_palette"] == "true"
+assert config["Appearance"]["standard_dialogs"] == "default"
+assert config["Appearance"]["style"] == "Fusion"
+assert config["Fonts"]["general"].strip('"').endswith(",10.5,-1,5,50,0,0,0,0,0")
+assert config["Fonts"]["fixed"].strip('"').endswith(",11,-1,5,50,0,0,0,0,0")
+assert "Interface" not in config
+PY_QT5CT_MIGRATE
+cp "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" "$out/qt5ct/migrated.conf"
+source "$QT5CT_MIGRATION"
+cmp "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" "$out/qt5ct/migrated.conf"

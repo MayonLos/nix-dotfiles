@@ -139,7 +139,9 @@ in
         )
         workspaces = config["widget"]["workspaces"]
         want(workspaces["occupied_color"] == "on_surface", "occupied workspaces must use on_surface")
-        want(workspaces["empty_color"] == "on_surface_variant", "empty workspaces must use on_surface_variant")
+        # Noctalia dims unoccupied tags on top of the role; stacking fg would
+        # drop the empty numbers below the text contrast floor on the wallpaper.
+        want(workspaces["empty_color"] == "on_surface", "empty workspaces must use on_surface")
         want("月" in config["widget"]["clock"]["format"], "bar clock lost its date")
 
         # Mango window rules: read the generated config (the parser's actual

@@ -1,4 +1,4 @@
-# Private rule table. Pinned Mango 0.18.5: option_defs.c / client_set_rules().
+# Private rule table. Pinned Mango 0.19.1: option_defs.c / client_set_rules().
 # Later matches override properties; app_id AND title must match. Titles are
 # matched at map time, NOT on later title changes. Only Mango rule fields here.
 {
@@ -8,7 +8,8 @@
 let
   float = "is_floating:1";
   # One centered scale per role; Mango centers floated clients when no offset
-  # is supplied. client.c:1698/1702 multiplies ratios by the full logical output area.
+  # is supplied. client_center_geometry() (src/manage/client.c) multiplies
+  # ratios by the full logical output area.
   dialog = "${float},width:0.56,height:0.64";
   compact = "${float},width:0.42,height:0.42";
   tools = "${float},width:0.46,height:0.58";

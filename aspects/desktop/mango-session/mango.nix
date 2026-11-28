@@ -156,7 +156,7 @@ in
       focus_on_activate = 0;
       warp_cursor = 1;
 
-      # Pinned Mango 0.18.5 has no ext-background-effect-v1, so blur is
+      # Pinned Mango 0.19.1 has no ext-background-effect-v1, so blur is
       # per-surface: the window rules below opt kitty and scratchpads in, and
       # the layer rules disable it for the transparent bar and opaque popups.
       blur = 1;
@@ -392,7 +392,7 @@ in
 
       # Single rule owner. Keep app destinations opt-in to preserve current tags.
       window_rule = import ./mango/window-rules.nix { inherit lib; };
-      # Pinned Mango 0.18.5 supports 0/1/2; 2 gates tearing to fullscreen.
+      # Pinned Mango 0.19.1 supports 0/1/2; 2 gates tearing to fullscreen.
       # The rule table opts normal clients out and games in.
       allow_tearing = 2;
 
@@ -407,16 +407,18 @@ in
       gesturebind = gestures;
 
       # Binds that stay live in EVERY key_mode. Three facts forced this block
-      # into existence, all read off the pinned source:
+      # into existence, all read off the pinned 0.19.1 source:
       #
-      #   1. A bind fires only when its mode matches. keyboard.c:587-589 accepts
+      #   1. A bind fires only when its mode matches. The mode test in
+      #      src/input/keyboard.c (`keyboard_check_keybinding`) accepts
       #      `iscommonmode || (isdefaultmode && currently-default) ||
       #      mode-name-equal`, so the moment a non-default mode is entered,
-      #      every bind above goes dead. pointer.c:389/1475 and
-      #      trackpad.c:65/215 apply the same test to mouse and gesture binds.
+      #      every bind above goes dead. src/input/pointer.c and
+      #      src/input/trackpad.c apply the same test to mouse and gesture
+      #      binds.
       #   2. `reload_config` does NOT reset the mode. `server.key_mode` is
-      #      written only by set_key_mode() (dispatch/bind.c:900) and read by
-      #      the input handlers and IPC -- the reload path never touches it.
+      #      written only by set_key_mode() (src/dispatch/bind.c:978) and read
+      #      by the input handlers and IPC -- the reload path never touches it.
       #      Reloading from inside a mode keeps you in that mode, so a config
       #      edit that drops or renames the mode would leave `common` as the
       #      only reachable layer.
@@ -427,9 +429,9 @@ in
       #      because those keys have none; bare Escape stays in resize only.
       #
       # These are MOVED, not copied, out of the top-level lists above.
-      # check_key_binding_conflicts (parse_config.c:3279-3345) calls a chord
-      # conflicting when either side is `common` (`any_common`), and the same
-      # test covers mousebind and bindl. A copy left in `default` warns at
+      # check_key_binding_conflicts (src/config/conflict_check.c:141) calls a
+      # chord conflicting when either side is `common` (`any_common`), and the
+      # same test covers mousebind and bindl. A copy left in `default` warns at
       # parse time unless both rows are `bindc`. Home Manager writes
       # `key_mode = common` and then these bind / bindl / mousebind lines.
       key_mode = {

@@ -37,15 +37,17 @@ are private implementation. `checks.nix` is the explicit public test hook
 mangobar, mako, fuzzel, swayosd, swaylock/swayidle, swaybg/sweetbgd/Matuwall,
 cliphist/cliphist-tui/wl-clip-persist and the custom clipboard history/paste
 helper are no longer installed by this feature. The X11↔Wayland clipboard
-bridge moved into `desktop/noctalia-shell/services.nix` because all three
-sessions use XWayland. `pam.services.swaylock` and the SwayOSD libinput backend
+bridge moved into `desktop/noctalia-shell/services.nix` because the Mango
+session uses XWayland. `pam.services.swaylock` and the SwayOSD libinput backend
 were dropped with them; Noctalia locks through the login PAM stack and draws
 its own OSD.
 
 ## Style
 
-The compositor keeps the repository's square, low-contrast look: 1px border in
-One Dark blue/border, no compositor blur beyond the Mango blur level, and the
+The compositor keeps the repository's flat, low-contrast look: 2px border (One
+Dark border token when unfocused, blue when focused) and 16px radius, kept for
+a single tiled window and floating windows alike; only monocle drops
+border/radius/gaps. No compositor blur beyond the Mango blur level, and the
 leftover window rules only for real app quirks (virt-manager, dialogs,
 scratchpads, mark-shot overlays). The top bar is Noctalia's 30px fully
 transparent bar with workspaces/window title/CPU/MEM/clock from the shared

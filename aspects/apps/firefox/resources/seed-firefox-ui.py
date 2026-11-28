@@ -37,7 +37,7 @@ def main() -> int:
         raise SystemExit(f"Firefox default profile does not exist: {profile_path}")
 
     # Initial placement only; preference_defaults leaves existing layouts alone.
-    # currentVersion=28 is the schema in locked Firefox 159 CustomizableUI.
+    # currentVersion=28 is the schema in locked Firefox 160 CustomizableUI.
     toolbar = json.dumps({
         "placements": {"nav-bar": [
             "sidebar-button", "back-button", "forward-button", "stop-reload-button",
@@ -49,11 +49,11 @@ def main() -> int:
     user_prefs = "\n".join(
         [
             f'user_pref("browser.uiCustomization.state", {json.dumps(toolbar)});',
-            # Locked Firefox 159's experimental Nova layout adds a content
+            # Locked Firefox 160's experimental Nova layout adds a content
             # frame and a different toolbar; keep the native compact layout.
             'user_pref("browser.nova.enabled", false);',
             # Current Firefox uses these general Linux/DMABuf preferences;
-            # media.ffmpeg.vaapi.enabled is absent from Firefox 159's pref
+            # media.ffmpeg.vaapi.enabled is absent from Firefox 160's pref
             # definitions, and force-enabled would bypass decoder blocklists.
             'user_pref("media.hardware-video-decoding.enabled", true);',
             'user_pref("widget.dmabuf.enabled", true);',

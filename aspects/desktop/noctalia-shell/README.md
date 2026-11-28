@@ -33,13 +33,13 @@ works for the session.
 - `screen_time_enabled = false`, telemetry off, clipboard history capped at 50.
 - `system.monitor` samples CPU/memory at 2 s, GPU at 0, and network/disk at 3 s/10 s only for status displays.
 - Animations follow `palette.reducedMotion`.
-- Bar remains 30px, fully transparent, One Dark palette v2; widgets are the
-  same in all sessions. The palette maps `on_surface`/`on_surface_variant` to
+- Bar remains 30px, fully transparent, One Dark palette v2; the same widgets
+  serve the Mango session. The palette maps `on_surface`/`on_surface_variant` to
   the `brightFg`/`fg` text roles, workspace tags use those two roles plus
   `primary` for focus, and the clock shows `%m月%d日 %H:%M`.
 - OSD is anchored `bottom_center` (offset 48) so it cannot cover the top-right
   notification stack. The wallpaper panel browses `~/Pictures/Wallpapers`.
-- The local `hideclients` plugin restores the mangobar-era minimized-window
+- The local `hideclients` plugin restores the pre-Noctalia minimized-window
   counter: an eye-off glyph plus the count from `mmsg get all-monitors`
   (`hide_clients` summed over monitors), hidden at zero in One Dark `muted`.
   Clicking restores the latest minimized client through
@@ -49,7 +49,7 @@ works for the session.
 
 ## Removal
 
-Delete this feature, its include from the three session aspects, and the
-`noctalia-benchmark` include; the shell packages, config and the local plugin
+Delete this feature, its include from the Mango session aspect
+(`desktop/mango-session/default.nix`), and the `noctalia-benchmark` include; the shell packages, config and the local plugin
 disappear. Noctalia state (`~/.local/state/noctalia`) and cache are user data
 and stay.

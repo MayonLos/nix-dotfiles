@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep docs/ indexable: front matter, routing table entries, local links and no stale status."""
+"""Keep docs/ indexable: front matter, routing table entries, local links and stale text."""
 import re
 import sys
 from pathlib import Path
@@ -9,6 +9,45 @@ docs = root / "docs"
 errors = []
 index = (docs / "README.md").read_text()
 keys = ("summary", "read_when", "code", "checks")
+
+# Words that must not appear in current docs: they name components removed on
+# 2026-11-27 (mangobar/mako/fuzzel/... and the experimental sessions). A line
+# is exempt when it explicitly says the component is gone, and a whole section
+# is exempt when its heading announces removed components.
+REMOVED_COMPONENTS = [
+    "mangobar",
+    "mako",
+    "swayosd",
+    "fuzzel",
+    "sweetbg",
+    "matuwall",
+    "swaylock",
+    "swayidle",
+    "cliphist",
+    "wl-clip-persist",
+    "umbriel",
+    "luciole",
+    "wetypex",
+]
+REMOVAL_LINE_WORDS = (
+    "移除",
+    "删除",
+    "停用",
+    "不再",
+    "没有",
+    "removed",
+    "remove",
+    "dropped",
+    "no longer",
+    "not installed",
+)
+REMOVAL_HEADING_WORDS = ("removed", "removal", "已移除", "已删除", "删除")
+COMPONENT_PATTERNS = [
+    (word, re.compile(r"(?<![A-Za-z0-9_])" + re.escape(word), re.IGNORECASE))
+    for word in REMOVED_COMPONENTS
+]
+STALE_STATUS = re.compile(r"本轮|未应用")
+HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 
 for doc in sorted(docs.glob("*.md")):
     text = doc.read_text()
@@ -30,11 +69,58 @@ for doc in sorted(docs.glob("*.md")):
         errors.append(f"{doc.name}: not in the docs/README.md routing table")
     if doc.name != "README.md":
         for line, content in enumerate(text.splitlines(), 1):
-            if re.search(r"本轮|未应用", content):
+            if STALE_STATUS.search(content):
                 errors.append(f"{doc.name}:{line}: time-bound status belongs in docs/history/")
 
-sources = [root / "AGENTS.md", root / "README.md", *docs.glob("*.md")]
-for source in sources:
+# Time-bound status is not allowed in the repository entry point either.
+for line, content in enumerate((root / "README.md").read_text().splitlines(), 1):
+    if STALE_STATUS.search(content):
+        errors.append(f"README.md:{line}: time-bound status belongs in docs/history/")
+
+# Stale component names in current (non-history) documentation.
+component_sources = [
+    root / "README.md",
+    root / "AGENTS.md",
+    *sorted(docs.rglob("*.md")),
+    *sorted((root / "aspects").glob("**/README.md")),
+]
+for source in component_sources:
+    rel = source.relative_to(root)
+    if rel.parts[:2] == ("docs", "history"):
+        continue
+    skip_level = 0
+    for line, content in enumerate(source.read_text().splitlines(), 1):
+        heading = HEADING.match(content)
+        if heading:
+            level = len(heading.group(1))
+            if skip_level and level <= skip_level:
+                skip_level = 0
+            if not skip_level and any(
+                word in heading.group(2).lower() for word in REMOVAL_HEADING_WORDS
+            ):
+                skip_level = level
+            continue
+        if skip_level:
+            continue
+        if any(word in content.lower() for word in REMOVAL_LINE_WORDS):
+            continue
+        for word, pattern in COMPONENT_PATTERNS:
+            if pattern.search(content):
+                errors.append(
+                    f"{rel}:{line}: references removed component '{word}' "
+                    "(state that it is removed or rewrite the sentence)"
+                )
+
+# Local links must resolve. docs/history/ keeps archived text with historical
+# paths, so it is excluded; feature READMEs are included so their links stay
+# valid too.
+link_sources = [
+    root / "AGENTS.md",
+    root / "README.md",
+    *sorted(docs.glob("*.md")),
+    *sorted((root / "aspects").glob("**/README.md")),
+]
+for source in link_sources:
     for target in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", source.read_text()):
         if re.match(r"[a-z]+:", target):
             continue
