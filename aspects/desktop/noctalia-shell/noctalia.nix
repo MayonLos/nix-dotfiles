@@ -20,14 +20,64 @@ let
   mangoPackage = lib.attrByPath [ "wayland" "windowManager" "mango" "package" ] null config;
   mmsg = if mangoPackage != null then lib.getExe' mangoPackage "mmsg" else "mmsg";
 
+  # Mix two palette tokens in sRGB. Shell-only Material roles are derived from
+  # primary/secondary, so a desaturated shell accent has to be built from the
+  # shared tokens rather than added as a new source color.
+  mixHex =
+    base: toward: ratio:
+    let
+      digits = {
+        "0" = 0;
+        "1" = 1;
+        "2" = 2;
+        "3" = 3;
+        "4" = 4;
+        "5" = 5;
+        "6" = 6;
+        "7" = 7;
+        "8" = 8;
+        "9" = 9;
+        "a" = 10;
+        "b" = 11;
+        "c" = 12;
+        "d" = 13;
+        "e" = 14;
+        "f" = 15;
+      };
+      hexChars = lib.stringToCharacters "0123456789abcdef";
+      body = hex: builtins.substring 1 6 hex;
+      value = pair: digits.${builtins.substring 0 1 pair} * 16 + digits.${builtins.substring 1 1 pair};
+      byte = i: builtins.substring (2 * i) 2;
+      blended =
+        i:
+        let
+          from = value (byte i (body base));
+          to = value (byte i (body toward));
+        in
+        builtins.floor (from * (1.0 - ratio) + to * ratio + 0.5);
+      hex =
+        n:
+        builtins.elemAt hexChars (builtins.div n 16)
+        + builtins.elemAt hexChars (n - builtins.div n 16 * 16);
+    in
+    "#" + hex (blended 0) + hex (blended 1) + hex (blended 2);
+
   # One Dark -> Noctalia palette format 2 (16 direct roles plus terminal ANSI).
   oneDark = {
     version = 2;
     base = "One Dark";
     dark = {
-      primary = palette.blue;
+      # Noctalia derives large fills (launcher selection, control-center tiles,
+      # sliders) from primary. One Dark blue as a full tile is exactly the
+      # high-saturation block the visual contract avoids, so the shell uses a
+      # 40% blue + 60% secondary-text mix: same hue, much lower chroma, and
+      # still >=7:1 as text on the shell bg. The bar's focused workspace keeps
+      # the true blue as a fixed hex marker.
+      primary = mixHex palette.blue palette.fg 0.4;
       on_primary = palette.black;
-      secondary = palette.green;
+      # Focus rings, current-item markers and the wallpaper panel selection use
+      # secondary; keep them the shared focus blue instead of One Dark green.
+      secondary = palette.blue;
       on_secondary = palette.black;
       tertiary = palette.cyan;
       on_tertiary = palette.black;
@@ -123,6 +173,13 @@ in
       # Offline: all palette/weather/geolocation fetches are unnecessary here
       # and this removes the only recurring outbound HTTP from the shell.
       offline_mode = true;
+      # Launch apps as `systemd-run --user` services in app.slice. Noctalia's
+      # default is a plain child of noctalia.service, so every HM switch that
+      # rewrites shell config restarts the shell and kills every app the user
+      # opened from its launcher (observed with the DSH desktop: the switch
+      # interrupted the agent session twice). A service keeps its own cgroup
+      # and survives shell restarts.
+      launch_apps_as_systemd_services = true;
       settings_show_advanced = true;
       clipboard_enabled = true;
       clipboard_history_max_entries = 50;
@@ -217,6 +274,9 @@ in
       border = true;
       border_color = "outline_variant";
       border_width = 1;
+      # The countdown line is drawn in the accent color and would replace the
+      # card's neutral 1px border with a saturated edge for its whole lifetime.
+      show_progress_bar = false;
       offset_x = 16;
       offset_y = 8;
     };
@@ -322,7 +382,9 @@ in
         show_labels = true;
         label_source = "id";
         max_label_chars = 1;
-        focused_color = "primary";
+        # A fixed hex keeps the current tag the same One Dark blue as GTK/Qt
+        # focus lines; the palette primary is a desaturated fill tone.
+        focused_color = "#61afef";
         # Occupied and empty are a text hierarchy, not surfaces: both use the
         # body role and Noctalia dims unoccupied tags on top of it. Mapping
         # empty to on_surface_variant (fg) would stack that dimming and render

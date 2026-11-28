@@ -59,6 +59,7 @@ in
         MANGO_CONFIG = home.xdg.configFile."mango/config.conf".source;
         EXPECTED_ON_SURFACE = appearance.brightFg;
         EXPECTED_ON_SURFACE_VARIANT = appearance.fg;
+        EXPECTED_BLUE = appearance.blue;
         # The local hideclients plugin: manifest and the generated Luau entry.
         PLUGIN_MANIFEST = home.home.file.".local/share/noctalia/plugins/hideclients/plugin.toml".source;
         PLUGIN_ENTRY = home.home.file.".local/share/noctalia/plugins/hideclients/indicator.luau".source;
@@ -123,6 +124,10 @@ in
             palette["on_surface_variant"] == os.environ["EXPECTED_ON_SURFACE_VARIANT"],
             "palette on_surface_variant is not the secondary (fg) token",
         )
+        want(
+            palette["secondary"] == os.environ["EXPECTED_BLUE"],
+            "focus rings and current-item markers must use the shared blue token",
+        )
 
         # Generated config: wallpaper browsing root, OSD corner, bar hierarchy.
         with open(os.environ["NOCTALIA_CONFIG"], "rb") as fh:
@@ -142,6 +147,18 @@ in
         # Noctalia dims unoccupied tags on top of the role; stacking fg would
         # drop the empty numbers below the text contrast floor on the wallpaper.
         want(workspaces["empty_color"] == "on_surface", "empty workspaces must use on_surface")
+        want(
+            workspaces["focused_color"] == "#61afef",
+            "focused workspace lost the One Dark blue marker",
+        )
+        want(
+            config["notification"].get("show_progress_bar", True) is False,
+            "notification progress bar replaces the neutral border with an accent line",
+        )
+        want(
+            config["shell"]["launch_apps_as_systemd_services"] is True,
+            "launcher apps must run as systemd user services so a shell restart does not kill them",
+        )
         want("月" in config["widget"]["clock"]["format"], "bar clock lost its date")
 
         # Mango window rules: read the generated config (the parser's actual

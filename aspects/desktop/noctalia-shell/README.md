@@ -31,12 +31,23 @@ works for the session.
   weather, geolocation); `weather`, `calendar`, `location.auto_locate` and
   community templates are disabled.
 - `screen_time_enabled = false`, telemetry off, clipboard history capped at 50.
+- `shell.launch_apps_as_systemd_services = true`: apps opened from the launcher,
+  control center or taskbar run as `systemd-run --user` services in `app.slice`.
+  Without it they are plain children of `noctalia.service`, so a Home Manager
+  switch that rewrites shell config restarts Noctalia and kills them.
 - `system.monitor` samples CPU/memory at 2 s, GPU at 0, and network/disk at 3 s/10 s only for status displays.
 - Animations follow `palette.reducedMotion`.
 - Bar remains 30px, fully transparent, One Dark palette v2; the same widgets
   serve the Mango session. The palette maps `on_surface`/`on_surface_variant` to
-  the `brightFg`/`fg` text roles, workspace tags use those two roles plus
-  `primary` for focus, and the clock shows `%m月%d日 %H:%M`.
+  the `brightFg`/`fg` text roles, workspace tags use `on_surface` (Noctalia
+  dims unoccupied tags) with the focused tag pinned to `#61afef`, and the clock
+  shows `%m月%d日 %H:%M`.
+- The shell `primary` is a 40/60 mix of `blue` and `fg`: Noctalia derives large
+  fills (launcher selection, control-center tiles, sliders) from it, and the raw
+  One Dark blue as a full tile is the high-saturation block the visual contract
+  avoids. Focus rings and current-item markers use `secondary`, mapped to the
+  shared `blue` token, and notification cards keep their neutral 1px border
+  (`show_progress_bar = false`).
 - OSD is anchored `bottom_center` (offset 48) so it cannot cover the top-right
   notification stack. The wallpaper panel browses `~/Pictures/Wallpapers`.
 - The local `hideclients` plugin restores the pre-Noctalia minimized-window

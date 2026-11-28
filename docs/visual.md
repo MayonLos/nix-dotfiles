@@ -36,6 +36,7 @@ checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session]
 ## 用色规则
 
 - 正文统一 brightFg，次级用 fg。选中态是 selection 底加 blue 短标记，不铺整块蓝。
+- Noctalia shell 的 Material `primary` 是 `blue` 与 `fg` 的 40/60 混合（同色相、低饱和），用于启动器选中行、控制中心开关、滑块等大面积填充；它作为文字压在 bg 上仍 ≥7:1。一等焦点蓝留给 GTK/Qt/Firefox 焦点线、顶栏当前工作区（固定 `#61afef`）和 shell 的 `secondary` 焦点环。
 - 红、紫只做标记，错误句子正文仍用 brightFg。状态要配文字或符号，不只靠颜色。
 - 对比度门槛：正文 ≥7，次级 ≥4.5。muted 在 surface 和 selection 上不达标（4.03、3.38），border 不能作文字。`palette-contrast` 检查负责校验。
 - 浮层、认证输入、候选框和通知保持高不透明度：Noctalia 通知 0.97、OSD 0.95（不是 1.0），也不加模糊。
@@ -60,10 +61,14 @@ checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session]
 | 非焦点 | 不透明，dim 为 black 的 0x18。浮动窗阴影 size 18、blur 32、下移 10 | `mango.nix` |
 | 顶栏 | Noctalia 高 30、完全透明（无背景、不模糊）、贴顶，Mango 会话使用。左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权，靠颜色层级区分、无下划线）、最小化计数（`hideclients` 插件，eye-off + 数量，muted，0 时隐藏）与窗口标题；右侧托盘、网络、电池、CPU/MEM、通知、控制中心与 `%m月%d日 %H:%M` 时钟 | `noctalia-shell/noctalia.nix` |
 | 搜索 | Noctalia launcher 面板居中，不画应用图标；`Alt+Space` | `noctalia-shell/noctalia.nix` |
-| 通知 | Noctalia 通知卡片：右上、`background_opacity` 0.97、1 px 边框、无模糊；可见条数由屏幕空间决定（未设 `max_visible`） | `noctalia-shell/noctalia.nix` |
+| 通知 | Noctalia 通知卡片：右上、`background_opacity` 0.97、1 px 边框、无模糊、不显示倒计时进度线（否则整条边框会被强调色覆盖）；可见条数由屏幕空间决定（未设 `max_visible`） | `noctalia-shell/noctalia.nix` |
 | OSD | Noctalia 音量/亮度/麦克风胶囊：底部居中（`bottom_center`，`offset_y` 48），避开右上通知；锁定键提示由合成器 IPC 转发 | `noctalia-shell/noctalia.nix` |
 | 壁纸 | Noctalia 绘制当前壁纸，背景色 bg；默认图由 appearance 提供。壁纸面板浏览 `~/Pictures/Wallpapers`：`managed/` 为 18 张内置图，`local/` 归用户 | `noctalia-shell/noctalia.nix` |
 | 锁屏 | Noctalia 锁屏覆盖层，认证走登录 PAM 栈 | `noctalia-shell/services.nix` |
+
+## 顶栏透明度
+
+顶栏完全透明是刻意设计，依赖壁纸顶部足够暗；内置 `managed/` 有暗顶带图，换到亮壁纸时栏文字对比度会下降，这是该取舍的已知代价，不加背景、模糊或描边兜底（低透明度底色对亮图仍不足以达标）。
 
 ## 模糊
 
