@@ -289,11 +289,12 @@ fn draw_in(
     } else {
         1
     };
-    let group_count = visible
+    // Groups are a small fixed set, so a bitmask counts distinct groups
+    // without allocating a per-frame HashSet.
+    let group_bits = visible
         .iter()
-        .map(|i| items[*i].group)
-        .collect::<std::collections::HashSet<_>>()
-        .len();
+        .fold(0u32, |bits, i| bits | 1 << items[*i].group);
+    let group_count = group_bits.count_ones() as usize;
     let columns = max_columns.min(group_count.max(1));
     let cols = Layout::horizontal(vec![Constraint::Ratio(1, columns as u32); columns])
         .spacing(1)
@@ -316,6 +317,9 @@ fn draw_in(
     }
     app.scroll = app.scroll.min(total.saturating_sub(app.viewport));
     app.hits.clear();
+    // Parse the query once per frame instead of once per rendered row.
+    let matcher = Matcher::new(&app.query);
+    let padding = " ".repeat(20);
     for (index, col) in cols.iter().enumerate() {
         let block = ui::block(if index == 0 { " 分组速查 " } else { " " }, false);
         let inner = block.inner(*col);
@@ -334,7 +338,6 @@ fn draw_in(
                 let style = ui::base().bg(if selected { SELECTION } else { BG });
                 let color = if e.conflict { RED } else { BRIGHTFG };
                 let chord = format!("{}{}", if e.conflict { "! " } else { "" }, e.chord);
-                let matcher = Matcher::new(&app.query);
                 let mode = if e.binding.mode == "default" {
                     String::new()
                 } else {
@@ -344,7 +347,7 @@ fn draw_in(
                     .saturating_sub(Line::from(chord.as_str()).width())
                     .max(1);
                 let mut row = matcher.highlight(&clip(
-                    &format!("{chord}{}{}{mode}", " ".repeat(pad), e.description),
+                    &format!("{chord}{}{}{mode}", &padding[..pad], e.description),
                     inner.width.saturating_sub(1) as usize,
                 ));
                 row.spans.insert(0, ui::marker(selected));

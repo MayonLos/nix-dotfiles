@@ -1,6 +1,6 @@
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub const GROUPS: [&str; 7] = ["窗口", "工作区", "应用", "TUI 工具", "截图", "媒体", "系统"];
 
@@ -208,19 +208,24 @@ fn key_name(value: &str) -> String {
 }
 
 fn conflict_indices(bindings: &[Binding], parsed: &[Parsed]) -> HashSet<usize> {
+    // Only identical (device, normalized chord) pairs can conflict, so group
+    // rows by that key instead of comparing every pair.
+    let mut groups: HashMap<(&Device, &str), Vec<usize>> = HashMap::new();
+    for (index, item) in parsed.iter().enumerate() {
+        groups
+            .entry((&item.device, item.normalized.as_str()))
+            .or_default()
+            .push(index);
+    }
     let mut conflicts = HashSet::new();
-    for left in 0..bindings.len() {
-        for right in left + 1..bindings.len() {
-            let a = &parsed[left];
-            let b = &parsed[right];
-            if a.device != b.device || a.normalized != b.normalized {
-                continue;
+    for group in groups.values() {
+        for (position, left) in group.iter().enumerate() {
+            for right in &group[position + 1..] {
+                if modes_overlap(&bindings[*left].mode, &bindings[*right].mode) {
+                    conflicts.insert(*left);
+                    conflicts.insert(*right);
+                }
             }
-            if !modes_overlap(&bindings[left].mode, &bindings[right].mode) {
-                continue;
-            }
-            conflicts.insert(left);
-            conflicts.insert(right);
         }
     }
     conflicts

@@ -104,7 +104,15 @@ pub struct SearchText {
 impl SearchText {
     pub fn new(text: &str) -> Self {
         use pinyin::ToPinyin;
-        let has_han = text.chars().any(is_han);
+        // One pass yields both the Han flag and the length used for the
+        // subsequence cutoff; the pinyin tables repeat the pass only when Han
+        // text is actually present.
+        let mut has_han = false;
+        let mut chars = 0usize;
+        for ch in text.chars() {
+            chars += 1;
+            has_han |= is_han(ch);
+        }
         let pinyin = if !has_han {
             None
         } else {
@@ -112,10 +120,9 @@ impl SearchText {
             let mut initials = Vec::new();
             for (index, ch) in text.chars().enumerate() {
                 if is_han(ch) {
-                    let syllable = ch
-                        .to_pinyin()
-                        .map(|p| p.plain().to_owned())
-                        .unwrap_or_default();
+                    // `plain()` borrows the static pinyin table, so no
+                    // per-character String is needed here.
+                    let syllable = ch.to_pinyin().map(|p| p.plain()).unwrap_or_default();
                     full.extend(syllable.chars().map(|pinyin| (pinyin, index)));
                     initials.push((syllable.chars().next().unwrap_or(ch), index));
                 } else {
@@ -132,7 +139,7 @@ impl SearchText {
             original: text.to_owned(),
             literal: IndexedText::new(text),
             pinyin,
-            short: text.chars().count() <= 80,
+            short: chars <= 80,
         }
     }
     fn bytes(&self) -> usize {
@@ -357,6 +364,11 @@ impl SearchCache {
 }
 
 pub fn highlight(text: &str, ranges: &[Range<usize>]) -> Line<'static> {
+    // Without hits the line is one unstyled span; skip building the character
+    // index and per-span Strings on this common path.
+    if ranges.is_empty() {
+        return Line::from(text.to_owned());
+    }
     let chars: Vec<char> = text.chars().collect();
     let mut spans = Vec::new();
     let mut cursor = 0;

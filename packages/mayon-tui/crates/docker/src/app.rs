@@ -19,6 +19,7 @@ use ratatui::{
 };
 use std::{
     collections::{HashMap, HashSet},
+    fmt::Write as _,
     process::Command,
     time::{Duration, Instant},
 };
@@ -186,25 +187,30 @@ impl App {
         self.filtered_containers().get(self.selected).copied()
     }
     fn filtered_containers(&self) -> Vec<&Container> {
+        // An empty filter accepts every row; skip building search text then.
+        let empty = self.filter.is_empty();
         let matcher = Matcher::new(&self.filter);
-        let mut xs: Vec<_> = self
-            .containers
-            .iter()
-            .filter(|c| {
+        let mut search = String::with_capacity(96);
+        let mut xs = Vec::with_capacity(self.containers.len());
+        for c in &self.containers {
+            if !empty {
                 let n = c.names.first().map(String::as_str).unwrap_or(&c.id);
-                self.search_cache.matches(
-                    &matcher,
-                    &format!(
-                        "{n} {} {}",
-                        c.image,
-                        c.labels
-                            .get("com.docker.compose.project")
-                            .map(String::as_str)
-                            .unwrap_or("")
-                    ),
-                )
-            })
-            .collect();
+                search.clear();
+                let _ = write!(
+                    search,
+                    "{n} {} {}",
+                    c.image,
+                    c.labels
+                        .get("com.docker.compose.project")
+                        .map(String::as_str)
+                        .unwrap_or("")
+                );
+                if !self.search_cache.matches(&matcher, &search) {
+                    continue;
+                }
+            }
+            xs.push(c);
+        }
         if self.sort == 1 {
             xs.sort_by(|a, b| a.image.cmp(&b.image))
         } else if self.sort == 2 {
@@ -213,26 +219,44 @@ impl App {
         xs
     }
     fn filtered_images(&self) -> Vec<&Image> {
+        let empty = self.filter.is_empty();
         let matcher = Matcher::new(&self.filter);
-        self.images
-            .iter()
-            .filter(|i| {
-                self.search_cache
-                    .matches(&matcher, &format!("{} {}", i.id, i.tags.join(" ")))
-            })
-            .collect()
+        let mut search = String::with_capacity(64);
+        let mut xs = Vec::with_capacity(self.images.len());
+        for i in &self.images {
+            if !empty {
+                search.clear();
+                let _ = write!(search, "{} {}", i.id, i.tags.join(" "));
+                if !self.search_cache.matches(&matcher, &search) {
+                    continue;
+                }
+            }
+            xs.push(i);
+        }
+        xs
     }
     fn filtered_volumes(&self) -> Vec<&Volume> {
+        let empty = self.filter.is_empty();
         let matcher = Matcher::new(&self.filter);
         self.volumes
             .iter()
-            .filter(|v| self.search_cache.matches(&matcher, &v.name))
+            .filter(|v| empty || self.search_cache.matches(&matcher, &v.name))
             .collect()
     }
     fn keep_selection(&mut self, id: Option<String>) {
-        self.selected = id
-            .and_then(|id| self.ids().iter().position(|x| x == &id))
-            .unwrap_or(0);
+        self.selected = id.and_then(|id| self.position_of(&id)).unwrap_or(0);
+    }
+    fn position_of(&self, id: &str) -> Option<usize> {
+        match self.page {
+            Page::Containers => self.filtered_containers().iter().position(|c| c.id == id),
+            Page::Images => self.filtered_images().iter().position(|i| i.id == id),
+            Page::Volumes => self.filtered_volumes().iter().position(|v| v.name == id),
+            Page::Overview => None,
+            Page::Cleanup if self.vm_section => {
+                self.vm_rows().iter().position(|row| row.key() == id)
+            }
+            Page::Cleanup => self.cleanup_entries().iter().position(|e| e.key() == id),
+        }
     }
     fn move_logs(&mut self, delta: i32) {
         let matcher = Matcher::new(&self.log_filter);
@@ -346,7 +370,7 @@ impl App {
                         .collect();
                     self.picked.retain(|key| eligible.contains(key));
                     if let Some(id) = keep {
-                        self.selected = self.ids().iter().position(|x| x == &id).unwrap_or(0)
+                        self.selected = self.position_of(&id).unwrap_or(0)
                     } else {
                         self.selected = 0
                     }
@@ -486,28 +510,6 @@ impl App {
     fn has_temporary_message(&self) -> bool {
         self.message_until
             .is_some_and(|until| Instant::now() < until)
-    }
-    fn ids(&self) -> Vec<String> {
-        match self.page {
-            Page::Containers => self
-                .filtered_containers()
-                .iter()
-                .map(|c| c.id.clone())
-                .collect(),
-            Page::Images => self
-                .filtered_images()
-                .iter()
-                .map(|x| x.id.clone())
-                .collect(),
-            Page::Volumes => self
-                .filtered_volumes()
-                .iter()
-                .map(|x| x.name.clone())
-                .collect(),
-            Page::Overview => vec![],
-            Page::Cleanup if self.vm_section => self.vm_rows().iter().map(|r| r.key()).collect(),
-            Page::Cleanup => self.cleanup_entries().iter().map(Entry::key).collect(),
-        }
     }
     fn move_sel(&mut self, d: i32) {
         let n = self.len();
@@ -1439,13 +1441,18 @@ impl App {
         selected: usize,
     ) {
         let matcher = Matcher::new(&self.filter);
+        let unfiltered = self.filter.is_empty();
         let rows = rows
             .into_iter()
             .map(|row| {
                 row.into_iter()
                     .enumerate()
                     .map(|(index, cell)| {
-                        let line = self.search_cache.highlight(&matcher, &cell);
+                        let line = if unfiltered {
+                            Line::from(cell)
+                        } else {
+                            self.search_cache.highlight(&matcher, &cell)
+                        };
                         if headers.get(index).is_some_and(|label| {
                             matches!(
                                 *label,
@@ -1599,27 +1606,32 @@ impl App {
         )
     }
     fn vm_rows(&self) -> Vec<&vm::Row> {
+        let empty = self.filter.is_empty();
         let matcher = Matcher::new(&self.filter);
-        self.vm
-            .rows
-            .iter()
-            .filter(|r| {
-                self.search_cache.matches(
-                    &matcher,
-                    &format!(
-                        "{} {} {} {} {}",
-                        r.uri,
-                        r.owner,
-                        r.kind,
-                        r.path
-                            .as_ref()
-                            .map(|p| p.display().to_string())
-                            .unwrap_or_default(),
-                        r.note
-                    ),
-                )
-            })
-            .collect()
+        let mut search = String::with_capacity(96);
+        let mut xs = Vec::with_capacity(self.vm.rows.len());
+        for row in &self.vm.rows {
+            if !empty {
+                search.clear();
+                let _ = write!(
+                    search,
+                    "{} {} {} {} {}",
+                    row.uri,
+                    row.owner,
+                    row.kind,
+                    row.path
+                        .as_ref()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_default(),
+                    row.note
+                );
+                if !self.search_cache.matches(&matcher, &search) {
+                    continue;
+                }
+            }
+            xs.push(row);
+        }
+        xs
     }
     fn copy_vm_path(&mut self) {
         let row = self
@@ -1637,12 +1649,18 @@ impl App {
         });
     }
     fn cleanup_entries(&self) -> Vec<Entry> {
+        let empty = self.filter.is_empty();
         let matcher = Matcher::new(&self.filter);
+        let mut search = String::with_capacity(64);
         cleanup::entries(&self.disk)
             .into_iter()
             .filter(|e| {
-                self.search_cache
-                    .matches(&matcher, &format!("{} {} {}", e.kind.label(), e.id, e.name))
+                if empty {
+                    return true;
+                }
+                search.clear();
+                let _ = write!(search, "{} {} {}", e.kind.label(), e.id, e.name);
+                self.search_cache.matches(&matcher, &search)
             })
             .collect()
     }

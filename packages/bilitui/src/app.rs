@@ -96,6 +96,22 @@ struct QueueItem {
     state: String,
     bytes: u64,
 }
+/// Decoded cover plus its Kitty base64 payload. Painting happens on every
+/// dirty frame, so the encoding is cached here instead of per paint.
+struct CoverImage {
+    url: String,
+    encoded: String,
+}
+impl CoverImage {
+    fn new(url: String, png: Vec<u8>) -> Self {
+        #[cfg(test)]
+        COVER_ENCODES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let encoded = base64::engine::general_purpose::STANDARD.encode(&png);
+        Self { url, encoded }
+    }
+}
+#[cfg(test)]
+static COVER_ENCODES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 pub struct App {
     api: Api,
     config: Config,
@@ -135,7 +151,7 @@ pub struct App {
     play_notice: mpsc::UnboundedReceiver<String>,
     play_tx: mpsc::UnboundedSender<String>,
     player: Option<tokio::task::JoinHandle<()>>,
-    image: Option<(String, Vec<u8>)>,
+    image: Option<CoverImage>,
     image_requested: String,
     image_rect: Option<Rect>,
     list_rect: Rect,
@@ -181,7 +197,7 @@ impl App {
         let list = if demo { demo_videos() } else { Vec::new() };
         let image = cover
             .and_then(|b| encode_image(&b).ok())
-            .map(|b| ("demo".into(), b));
+            .map(|b| CoverImage::new("demo".into(), b));
         Self {
             api,
             config,
@@ -242,8 +258,8 @@ impl App {
     pub fn fixture(&mut self, value: Value) {
         self.list = model::videos(&value["list"]);
         self.heading = "热门 · 匿名公开录制".into();
-        if let Some((url, _)) = &mut self.image {
-            *url = self
+        if let Some(image) = &mut self.image {
+            image.url = self
                 .list
                 .first()
                 .map(|v| v.cover.clone())
@@ -1068,7 +1084,7 @@ impl App {
             Message::Cover(url, bytes) => {
                 if self.current().is_some_and(|v| v.cover == url) {
                     match encode_image(&bytes) {
-                        Ok(png) => self.image = Some((url, png)),
+                        Ok(png) => self.image = Some(CoverImage::new(url, png)),
                         Err(_) => {
                             self.image = None;
                         }
@@ -1839,7 +1855,10 @@ impl App {
         let has_image = self.kitty
             && area.width >= 38
             && frame.area().width >= 110
-            && self.image.as_ref().is_some_and(|(url, _)| *url == v.cover);
+            && self
+                .image
+                .as_ref()
+                .is_some_and(|image| image.url == v.cover);
         let cover_height = if has_image {
             ((inner.width as f32 * 0.30) as u16)
                 .clamp(6, 13)
@@ -1915,13 +1934,12 @@ impl App {
         if self.modal.is_some() {
             return Ok(());
         }
-        let (Some(rect), Some((_, png))) = (self.image_rect, self.image.as_ref()) else {
+        let (Some(rect), Some(image)) = (self.image_rect, self.image.as_ref()) else {
             return Ok(());
         };
-        let encoded = base64::engine::general_purpose::STANDARD.encode(png);
         let mut stdout = io::stdout().lock();
         write!(stdout, "\x1b7\x1b[{};{}H", rect.y + 1, rect.x + 1)?;
-        let chunks = encoded.as_bytes().chunks(4096);
+        let chunks = image.encoded.as_bytes().chunks(4096);
         let total = chunks.len();
         for (i, chunk) in chunks.enumerate() {
             if i == 0 {
@@ -2527,6 +2545,27 @@ mod tests {
             .lines()
             .all(|l| l.chars().count() == art.lines().next().unwrap().chars().count()));
     }
+    #[test]
+    fn cover_base64_is_encoded_once_and_reused_across_frames() {
+        let mut app = app();
+        let before = COVER_ENCODES.load(std::sync::atomic::Ordering::Relaxed);
+        app.image = Some(CoverImage::new(
+            "cover".into(),
+            vec![0x89, b'P', b'N', b'G'],
+        ));
+        assert_eq!(
+            app.image.as_ref().unwrap().encoded,
+            base64::engine::general_purpose::STANDARD.encode([0x89u8, b'P', b'N', b'G'])
+        );
+        app.image_rect = Some(ratatui::layout::Rect::new(0, 0, 2, 2));
+        app.paint_cover().unwrap();
+        app.paint_cover().unwrap();
+        assert_eq!(
+            COVER_ENCODES.load(std::sync::atomic::Ordering::Relaxed) - before,
+            1
+        );
+    }
+
     #[test]
     fn fixture_detail_parser() {
         let v: Value = serde_json::from_str(include_str!("../fixtures/video.json")).unwrap();

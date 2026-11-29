@@ -424,15 +424,20 @@ fn enc(s: &str) -> String {
     url_encode(s)
 }
 fn url_encode(s: &str) -> String {
-    s.bytes()
-        .map(|b| {
-            if b.is_ascii_alphanumeric() || b"-_.".contains(&b) {
-                (b as char).to_string()
-            } else {
-                format!("%{b:02X}")
-            }
-        })
-        .collect()
+    // Pre-size once and push bytes: the previous per-byte String allocation was
+    // the bulk of the cost for container/volume id encoding.
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.') {
+            out.push(b as char);
+        } else {
+            out.push('%');
+            out.push(HEX[(b >> 4) as usize] as char);
+            out.push(HEX[(b & 0xf) as usize] as char);
+        }
+    }
+    out
 }
 async fn docker_error(r: Response) -> String {
     let status = r.status();
@@ -447,14 +452,21 @@ async fn docker_error(r: Response) -> String {
 }
 /// Docker multiplexed stream frames: [stream, 0,0,0, big-endian length, payload].
 pub fn drain_raw_log_lines(buffer: &mut Vec<u8>) -> Vec<String> {
+    // Collect the newline offsets, then drain the consumed prefix once. Draining
+    // per line reallocated the buffer and copied every remaining byte each time.
     let mut out = Vec::new();
-    while let Some(end) = buffer.iter().position(|b| *b == b'\n') {
-        let line = buffer.drain(..=end).collect::<Vec<_>>();
+    let mut start = 0;
+    while let Some(offset) = buffer[start..].iter().position(|b| *b == b'\n') {
+        let end = start + offset;
         out.push(
-            String::from_utf8_lossy(&line[..line.len().saturating_sub(1)])
+            String::from_utf8_lossy(&buffer[start..end])
                 .trim_end_matches('\r')
                 .to_owned(),
         );
+        start = end + 1;
+    }
+    if start > 0 {
+        buffer.drain(..start);
     }
     out
 }
@@ -529,6 +541,9 @@ mod tests {
         raw.extend_from_slice(b"ial\n");
         assert_eq!(drain_raw_log_lines(&mut raw), ["partial"]);
         assert!(raw.is_empty());
+        let mut carried = b"a\r\r\nb\r\nno-newline".to_vec();
+        assert_eq!(drain_raw_log_lines(&mut carried), ["a", "b"]);
+        assert_eq!(carried, b"no-newline");
     }
     #[test]
     fn url_encoded_ids_and_hazard_gates() {

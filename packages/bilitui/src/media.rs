@@ -26,21 +26,32 @@ pub struct Stream {
     pub quality: u64,
     pub choices: Vec<(u64, String)>,
 }
+const MEDIA_DOMAINS: [&str; 4] = ["bilivideo.com", "bilivideo.cn", "hdslb.com", "bilibili.com"];
+
+/// Matches `d` or any subdomain of it without allocating per candidate domain.
+fn is_media_host(host: &str) -> bool {
+    MEDIA_DOMAINS.iter().any(|domain| {
+        host == *domain
+            || (host.len() > domain.len()
+                && host.ends_with(domain)
+                && host.as_bytes()[host.len() - domain.len() - 1] == b'.')
+    })
+}
+
 pub fn trusted_url(raw: &str) -> Result<url::Url> {
-    let raw = if raw.starts_with("//") {
-        format!("https:{raw}")
-    } else {
-        raw.to_string()
-    };
-    let mut url = url::Url::parse(&raw).context("媒体地址格式无效")?;
+    // Parse the common absolute-URL case in place; only protocol-relative
+    // addresses need a temporary string.
+    let mut url = match raw.strip_prefix("//") {
+        Some(_) => url::Url::parse(&format!("https:{raw}")),
+        None => url::Url::parse(raw),
+    }
+    .context("媒体地址格式无效")?;
     if url.scheme() == "http" {
         let _ = url.set_scheme("https");
     }
     let host = url.host_str().unwrap_or("");
     if url.scheme() != "https"
-        || !["bilivideo.com", "bilivideo.cn", "hdslb.com", "bilibili.com"]
-            .iter()
-            .any(|d| host == *d || host.ends_with(&format!(".{d}")))
+        || !is_media_host(host)
         || !url.username().is_empty()
         || url.password().is_some()
         || url

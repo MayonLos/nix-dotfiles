@@ -639,31 +639,41 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
     let anchor = app.view_anchor();
     let matcher = Matcher::new(&app.filter);
     let total = view.records.len();
-    let matching = view
-        .records
-        .iter()
-        .filter(|r| {
-            r.kind != "RX"
-                || app.filter.trim().is_empty()
-                || app.search_cache.matches(&matcher, &codec::plain(&r.text))
-        })
-        .count();
-    let mut records: Vec<_> = view
-        .records
-        .iter()
-        .filter(|r| anchor.is_none_or(|anchor| r.id <= anchor))
-        .filter(|r| {
-            r.kind != "RX"
-                || app.filter.trim().is_empty()
-                || app.search_cache.matches(&matcher, &codec::plain(&r.text))
-        })
-        .collect();
+    let filtering = !app.filter.trim().is_empty();
+    // One pass shares each row's plain-text conversion between the match count
+    // and the visible set instead of converting every record twice per frame.
+    let mut matching = 0;
+    let mut records: Vec<&crate::app::Record> = Vec::new();
+    for record in &view.records {
+        let hit = record.kind != "RX"
+            || !filtering
+            || app
+                .search_cache
+                .matches(&matcher, &codec::plain(&record.text));
+        if !hit {
+            continue;
+        }
+        matching += 1;
+        if anchor.is_none_or(|anchor| record.id <= anchor) {
+            records.push(record);
+        }
+    }
     let height = capture.height.saturating_sub(2) as usize;
     let end = records.len().saturating_sub(app.scroll);
     let start = end.saturating_sub(height);
     records = records[start..end].to_vec();
     let width = capture.width.saturating_sub(2) as usize;
-    let mut lines: Vec<Line> = records.iter().map(|r| record_line(app, r, width)).collect();
+    let query = if app.search.is_empty() {
+        &app.filter
+    } else {
+        &app.search
+    };
+    let query_matcher = Matcher::new(query);
+    let search_matcher = (!app.search.is_empty()).then(|| Matcher::new(&app.search));
+    let mut lines: Vec<Line> = records
+        .iter()
+        .map(|r| record_line(app, r, width, &query_matcher, search_matcher.as_ref()))
+        .collect();
     if app.mode == 0 && app.anchor.is_none() && !app.framer.pending().is_empty() {
         let raw = app.framer.pending();
         let text = app.profile.encoding.decode(raw);
@@ -771,19 +781,27 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
     );
 }
 fn hex(raw: &[u8], limit: usize) -> String {
-    let text = raw
-        .iter()
-        .take(limit)
-        .map(|b| format!("{b:02X}"))
-        .collect::<Vec<_>>()
-        .join(" ");
-    if raw.len() > limit {
-        format!("{text} …")
-    } else {
-        text
+    use std::fmt::Write as _;
+    let shown = raw.len().min(limit);
+    let mut text = String::with_capacity(shown * 3 + 2);
+    for (index, byte) in raw[..shown].iter().enumerate() {
+        if index > 0 {
+            text.push(' ');
+        }
+        let _ = write!(text, "{byte:02X}");
     }
+    if raw.len() > limit {
+        text.push_str(" …");
+    }
+    text
 }
-fn record_line(app: &App, r: &crate::app::Record, width: usize) -> Line<'static> {
+fn record_line(
+    app: &App,
+    r: &crate::app::Record,
+    width: usize,
+    query_matcher: &Matcher,
+    search_matcher: Option<&Matcher>,
+) -> Line<'static> {
     let timestamp = match app.timestamp {
         0 => r.at.format("%H:%M:%S%.3f").to_string(),
         1 => format!("+{:9.3}", r.elapsed),
@@ -813,7 +831,11 @@ fn record_line(app: &App, r: &crate::app::Record, width: usize) -> Line<'static>
     };
     let mut spans = vec![ui::muted(prefix.clone())];
     let remaining = width.saturating_sub(Span::raw(&prefix).width());
-    if app.mode == 0 && r.kind == "RX" {
+    let mode0_rx = app.mode == 0 && r.kind == "RX";
+    // Rows rendered from raw text can share one plain conversion between the
+    // visible span and the highlight ranges.
+    let plain_body = (!mode0_rx).then(|| codec::plain(&body));
+    if mode0_rx {
         let ansi = codec::ansi_line(&body);
         let mut used = 0;
         for mut span in ansi.spans {
@@ -827,7 +849,7 @@ fn record_line(app: &App, r: &crate::app::Record, width: usize) -> Line<'static>
         }
     } else {
         spans.push(Span::styled(
-            clip(&codec::plain(&body), remaining),
+            clip(plain_body.as_deref().unwrap_or_default(), remaining),
             Style::default().fg(if r.kind == "TX" {
                 CYAN
             } else if r.kind == "错误" {
@@ -845,33 +867,37 @@ fn record_line(app: &App, r: &crate::app::Record, width: usize) -> Line<'static>
         &app.filter
     };
     if !query.is_empty() {
-        let text = clip(&codec::plain(&body), remaining);
-        let mut highlighted = Matcher::new(query).highlight(&text).spans;
+        let text = match &plain_body {
+            Some(plain_body) => clip(plain_body, remaining),
+            None => clip(&codec::plain(&body), remaining),
+        };
+        let mut highlighted = query_matcher.highlight(&text).spans;
         spans.truncate(1);
         spans.append(&mut highlighted);
     }
     let mut line = Line::from(spans);
-    let is_match = !app.search.is_empty()
-        && app
-            .search_cache
-            .matches(&Matcher::new(&app.search), &codec::plain(&r.text));
+    let is_match = search_matcher
+        .is_some_and(|matcher| app.search_cache.matches(matcher, &codec::plain(&r.text)));
     if app.found == Some(r.id) {
         line = line.style(Style::default().bg(SELECTION).fg(BLUE));
     } else if is_match {
         line = line.style(Style::default().bg(SELECTION));
     }
-    if app
-        .store
-        .config
-        .highlights
-        .iter()
-        .any(|needle| !needle.is_empty() && plain.to_uppercase().contains(&needle.to_uppercase()))
-    {
-        line = line.style(
-            Style::default()
-                .fg(if plain.contains("WARN") { YELLOW } else { RED })
-                .add_modifier(Modifier::BOLD),
-        );
+    if !app.store.config.highlights.is_empty() {
+        let plain_upper = plain.to_uppercase();
+        if app
+            .store
+            .config
+            .highlights
+            .iter()
+            .any(|needle| !needle.is_empty() && plain_upper.contains(&needle.to_uppercase()))
+        {
+            line = line.style(
+                Style::default()
+                    .fg(if plain.contains("WARN") { YELLOW } else { RED })
+                    .add_modifier(Modifier::BOLD),
+            );
+        }
     }
     line
 }
@@ -1043,7 +1069,19 @@ mod tests {
         assert_eq!(app.found, Some(2));
         assert!(screen(&app, 150, 24).contains("第 2/共 3 个"));
         let record = &app.capture.records[0];
-        let line = record_line(&app, record, 100);
+        let query = if app.search.is_empty() {
+            &app.filter
+        } else {
+            &app.search
+        };
+        let search_matcher = (!app.search.is_empty()).then(|| Matcher::new(&app.search));
+        let line = record_line(
+            &app,
+            record,
+            100,
+            &Matcher::new(query),
+            search_matcher.as_ref(),
+        );
         assert!(line
             .spans
             .iter()

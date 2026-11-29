@@ -101,17 +101,17 @@ pub fn convert(xml: &str, options: &Options) -> Result<String> {
     let mut emitted = 0usize;
 
     for item in items {
-        if blocked
-            .iter()
-            .any(|word| item.text.to_lowercase().contains(word))
-        {
-            continue;
+        if !blocked.is_empty() {
+            // Lowercase once per comment instead of once per blocked word.
+            let lowered = item.text.to_lowercase();
+            if blocked.iter().any(|word| lowered.contains(word)) {
+                continue;
+            }
         }
         let text = ass_text(&item.text);
         if text.is_empty() {
             continue;
         }
-        let color = ass_color(item.color);
         let item_font =
             ((u64::from(item.size) * u64::from(font) / 36) as u32).clamp(12, MAX_FONT_SIZE);
         let width = estimated_width(&text, item_font);
@@ -151,9 +151,10 @@ pub fn convert(xml: &str, options: &Options) -> Result<String> {
                     &mut out,
                     item.time,
                     duration,
-                    &color,
                     item_font,
-                    &format!("{{\\an7\\move({PLAY_RES_X},{y:.0},{x_start:.0},{y:.0})}}{text}"),
+                    item.color,
+                    format_args!("\\an7\\move({PLAY_RES_X},{y:.0},{x_start:.0},{y:.0})"),
+                    &text,
                 );
             }
             4 | 5 => {
@@ -184,9 +185,10 @@ pub fn convert(xml: &str, options: &Options) -> Result<String> {
                     &mut out,
                     item.time,
                     duration,
-                    &color,
                     item_font,
-                    &format!("{{\\an8\\pos(960,{y:.0})}}{text}"),
+                    item.color,
+                    format_args!("\\an8\\pos(960,{y:.0})"),
+                    &text,
                 );
             }
             _ => continue,
@@ -283,7 +285,9 @@ fn parse_attrs(event: &BytesStart<'_>) -> Result<(f64, u8, u32, u32)> {
     for attr in event.attributes().with_checks(true) {
         let attr = attr.context("解析弹幕属性")?;
         if attr.key.as_ref() == b"p" {
-            p = Some(attr.unescape_value().context("解码弹幕属性")?.into_owned());
+            // Borrow the attribute when no entity needs unescaping; the old
+            // `into_owned` allocation happened for every comment.
+            p = Some(attr.unescape_value().context("解码弹幕属性")?);
         }
     }
     let raw = p.context("弹幕 d 元素缺少 p 属性")?;
@@ -299,31 +303,34 @@ fn parse_attrs(event: &BytesStart<'_>) -> Result<(f64, u8, u32, u32)> {
 }
 
 fn ass_text(input: &str) -> String {
-    input
-        .chars()
-        .filter(|ch| !ch.is_control() || *ch == '\n' || *ch == '\t')
-        .map(|ch| match ch {
+    // Single pass: sanitize, collapse whitespace runs and trim in one buffer
+    // instead of collecting then `split_whitespace().join(" ")`.
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        let mapped = match ch {
             '{' | '}' => ' ', // Never allow user text to inject ASS override tags.
             '\\' => '／',     // ASS uses backslash for override commands.
-            '\n' | '\r' | '\t' => ' ',
+            '\n' | '\t' => ' ',
+            ch if ch.is_control() => continue,
             ch => ch,
-        })
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+        };
+        if mapped.is_whitespace() {
+            if !out.is_empty() && !out.ends_with(' ') {
+                out.push(' ');
+            }
+        } else {
+            out.push(mapped);
+        }
+    }
+    if out.ends_with(' ') {
+        out.pop();
+    }
+    out
 }
 
 fn estimated_width(text: &str, font_size: u32) -> f64 {
     let cells = text.width().max(1) as f64;
     (cells * f64::from(font_size) * 0.52 + 12.0).min(f64::from(PLAY_RES_X) * 3.0)
-}
-
-fn ass_color(rgb: u32) -> String {
-    let r = (rgb >> 16) & 0xff;
-    let g = (rgb >> 8) & 0xff;
-    let b = rgb & 0xff;
-    format!("&H00{b:02X}{g:02X}{r:02X}&")
 }
 
 fn ass_header(font_size: u32, alpha: u8) -> String {
@@ -332,21 +339,45 @@ fn ass_header(font_size: u32, alpha: u8) -> String {
     )
 }
 
-fn push_dialogue(out: &mut String, start: f64, duration: f64, color: &str, size: u32, text: &str) {
-    let end = ass_time(start + duration);
-    let start = ass_time(start);
-    out.push_str(&format!(
-        "Dialogue: 0,{start},{end},Default,,0,0,0,,{{\\fs{size}\\c{color}}}{text}\n"
-    ));
+/// Appends one dialogue event straight into the output buffer; the previous
+/// `format!`-based version allocated a temporary string per timestamp and line.
+fn push_dialogue(
+    out: &mut String,
+    start: f64,
+    duration: f64,
+    size: u32,
+    rgb: u32,
+    effect: std::fmt::Arguments<'_>,
+    text: &str,
+) {
+    use std::fmt::Write as _;
+    out.push_str("Dialogue: 0,");
+    push_ass_time(out, start);
+    out.push(',');
+    push_ass_time(out, start + duration);
+    out.push_str(",Default,,0,0,0,,{\\fs");
+    let _ = write!(
+        out,
+        "{size}\\c&H00{:02X}{:02X}{:02X}&}}",
+        (rgb >> 16) & 0xff,
+        (rgb >> 8) & 0xff,
+        rgb & 0xff
+    );
+    out.push('{');
+    let _ = write!(out, "{effect}");
+    out.push('}');
+    out.push_str(text);
+    out.push('\n');
 }
 
-fn ass_time(seconds: f64) -> String {
+fn push_ass_time(out: &mut String, seconds: f64) {
+    use std::fmt::Write as _;
     let centis = (seconds.max(0.0) * 100.0).round() as u64;
     let hours = centis / 360_000;
     let minutes = (centis / 6_000) % 60;
     let secs = (centis / 100) % 60;
     let fraction = centis % 100;
-    format!("{hours}:{minutes:02}:{secs:02}.{fraction:02}")
+    let _ = write!(out, "{hours}:{minutes:02}:{secs:02}.{fraction:02}");
 }
 
 #[cfg(test)]
@@ -408,6 +439,13 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn text_sanitizing_collapses_whitespace_in_one_pass() {
+        assert_eq!(ass_text("  a\tb\u{3000}c\n\nd  "), "a b c d");
+        assert_eq!(ass_text("{\\alpha}\u{7}"), "／alpha");
+        assert_eq!(ass_text(" \n\t "), "");
     }
 
     #[test]

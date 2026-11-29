@@ -19,18 +19,21 @@ fn filter_lines(
     cache: &SearchCache,
     help: bool,
 ) -> (Vec<usize>, Vec<Line<'static>>) {
-    let matcher = Matcher::new(if help { "" } else { filter.as_str() });
     let mut ids = Vec::new();
     let mut visible = Vec::new();
-    for (id, line) in lines.into_iter().enumerate() {
-        let text = line.to_string();
-        if let Some(hit) = cache.find(&matcher, &text) {
-            ids.push(id);
-            visible.push(if help || filter.is_empty() {
-                line
-            } else {
-                mayon_ui::search::highlight(&text, &hit.ranges)
-            });
+    if help || filter.is_empty() {
+        // Nothing to filter: keep the rows untouched instead of converting
+        // every line to a String on each frame.
+        ids.extend(0..lines.len());
+        visible = lines;
+    } else {
+        let matcher = Matcher::new(filter.as_str());
+        for (id, line) in lines.into_iter().enumerate() {
+            let text = line.to_string();
+            if let Some(hit) = cache.find(&matcher, &text) {
+                ids.push(id);
+                visible.push(mayon_ui::search::highlight(&text, &hit.ranges));
+            }
         }
     }
     if visible.is_empty() {

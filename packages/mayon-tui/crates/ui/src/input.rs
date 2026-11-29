@@ -70,7 +70,8 @@ impl TextInput {
 
     /// Insert a paste as one line. Newlines become spaces and other controls are dropped.
     pub fn paste(&mut self, text: &str) -> bool {
-        let mut changed = false;
+        let mut pending = String::new();
+        let mut len = self.len();
         let mut chars = text.chars().peekable();
         while let Some(ch) = chars.next() {
             let ch = if ch == '\r' {
@@ -83,15 +84,21 @@ impl TextInput {
             } else {
                 ch
             };
-            if ch.is_control() || self.len() >= MAX_INPUT_CHARS {
+            if ch.is_control() || len >= MAX_INPUT_CHARS {
                 continue;
             }
-            let byte = byte_at(&self.value, self.cursor);
-            self.value.insert(byte, ch);
-            self.cursor += 1;
-            changed = true;
+            pending.push(ch);
+            len += 1;
         }
-        changed
+        if pending.is_empty() {
+            return false;
+        }
+        // One insert_str keeps pastes linear instead of moving the tail once
+        // per character.
+        let byte = byte_at(&self.value, self.cursor);
+        self.cursor += pending.chars().count();
+        self.value.insert_str(byte, &pending);
+        true
     }
 
     /// Handle editing keys; return true only when the text content changed.

@@ -784,14 +784,15 @@ impl App {
         }
         let matcher = Matcher::new(&self.search);
         let filter = Matcher::new(&self.filter);
+        let filter_active = !self.filter.trim().is_empty();
         self.view_capture()
             .records
             .iter()
             .filter(|r| {
-                (r.kind != "RX"
-                    || self.filter.trim().is_empty()
-                    || self.search_cache.matches(&filter, &codec::plain(&r.text)))
-                    && self.search_cache.matches(&matcher, &codec::plain(&r.text))
+                // One plain conversion serves both matchers.
+                let plain = codec::plain(&r.text);
+                (r.kind != "RX" || !filter_active || self.search_cache.matches(&filter, &plain))
+                    && self.search_cache.matches(&matcher, &plain)
             })
             .map(|r| r.id)
             .collect()

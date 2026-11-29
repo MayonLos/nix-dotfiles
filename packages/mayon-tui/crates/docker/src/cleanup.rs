@@ -67,12 +67,18 @@ fn text<'a>(v: &'a Value, field: &str) -> &'a str {
 /// even when the referring container is stopped (deleting it is a separate plan).
 pub fn entries(disk: &Disk) -> Vec<Entry> {
     let mut out = vec![];
+    // Index references once instead of scanning every container per resource.
+    let used_images: HashSet<&str> = disk.containers.iter().map(|c| text(c, "ImageID")).collect();
+    let mounted_volumes: HashSet<&str> = disk
+        .containers
+        .iter()
+        .filter_map(|c| c.get("Mounts").and_then(Value::as_array))
+        .flatten()
+        .filter(|m| text(m, "Type") == "volume")
+        .map(|m| text(m, "Name"))
+        .collect();
     for image in &disk.images {
-        let used = image.containers != 0
-            || disk
-                .containers
-                .iter()
-                .any(|c| text(c, "ImageID") == image.id);
+        let used = image.containers != 0 || used_images.contains(image.id.as_str());
         out.push(Entry {
             kind: Kind::Image,
             id: image.id.clone(),
@@ -105,12 +111,7 @@ pub fn entries(disk: &Disk) -> Vec<Entry> {
         });
     }
     for v in &disk.volumes {
-        let referenced = disk.containers.iter().any(|c| {
-            c.get("Mounts").and_then(Value::as_array).is_some_and(|ms| {
-                ms.iter()
-                    .any(|m| text(m, "Type") == "volume" && text(m, "Name") == v.name)
-            })
-        });
+        let referenced = mounted_volumes.contains(v.name.as_str());
         let unused = v.usage.as_ref().is_some_and(|u| u.refs == 0) && !referenced;
         let size = v.usage.as_ref().and_then(|u| positive(Some(u.size)));
         out.push(Entry {

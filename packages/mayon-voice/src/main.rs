@@ -53,6 +53,25 @@ struct Engine {
     child: Child,
     input: std::process::ChildStdin,
     output: BufReader<std::process::ChildStdout>,
+    /// Reused worker response buffer; transcription runs once per capture, so
+    /// keeping it avoids one allocation on every request.
+    line: String,
+}
+/// Written straight to the worker pipe so a transcription request never needs
+/// an intermediate `serde_json::Value` or `String`.
+#[derive(Serialize)]
+struct TranscribeRequest<'a> {
+    wav: &'a Path,
+    hotwords: &'a [String],
+}
+fn write_transcribe_request<W: Write>(
+    out: &mut W,
+    wav: &Path,
+    hotwords: &[String],
+) -> io::Result<()> {
+    serde_json::to_writer(&mut *out, &TranscribeRequest { wav, hotwords })
+        .map_err(io::Error::other)?;
+    writeln!(out)
 }
 impl Engine {
     fn launch(config: &Config) -> Result<Self> {
@@ -83,10 +102,11 @@ impl Engine {
             child,
             input,
             output,
+            line: String::new(),
         })
     }
     fn transcribe(&mut self, wav: &Path, hotwords: &[String]) -> Result<String> {
-        writeln!(self.input, "{}", json!({"wav": wav, "hotwords":hotwords}))?;
+        write_transcribe_request(&mut self.input, wav, hotwords)?;
         self.input.flush()?;
         let mut readiness = libc::pollfd {
             fd: self.output.get_ref().as_raw_fd(),
@@ -96,12 +116,12 @@ impl Engine {
         if unsafe { libc::poll(&mut readiness, 1, 120_000) } <= 0 {
             return Err("本地识别超过 120 秒或被中断".into());
         }
-        let mut line = String::new();
+        self.line.clear();
         self.output
             .by_ref()
             .take(1024 * 1024)
-            .read_line(&mut line)?;
-        let value: Value = serde_json::from_str(&line)?;
+            .read_line(&mut self.line)?;
+        let value: Value = serde_json::from_str(&self.line)?;
         if value.get("error").is_some_and(|e| !e.is_null()) {
             return Err("识别引擎失败；请检查模型和配置".into());
         }
@@ -113,6 +133,23 @@ impl Drop for Engine {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+#[derive(Serialize)]
+struct PolishRequest<'a> {
+    text: &'a str,
+    key_file: &'a Path,
+    hotwords: &'a [String],
+}
+fn write_polish_request<W: Write>(out: &mut W, text: &str, config: &Config) -> io::Result<()> {
+    serde_json::to_writer(
+        out,
+        &PolishRequest {
+            text,
+            key_file: &config.key_file,
+            hotwords: &config.hotwords,
+        },
+    )
+    .map_err(io::Error::other)
 }
 fn polish(text: &str, config: &Config) -> String {
     if !config.polish || text.is_empty() {
@@ -126,11 +163,7 @@ fn polish(text: &str, config: &Config) -> String {
             .stderr(Stdio::null())
             .spawn()?;
         if let Some(mut input) = child.stdin.take() {
-            write!(
-                input,
-                "{}",
-                json!({"text":text,"key_file":config.key_file,"hotwords":config.hotwords})
-            )?;
+            write_polish_request(&mut input, text, config)?;
         }
         let deadline = Instant::now() + Duration::from_secs(3);
         loop {
@@ -525,12 +558,12 @@ fn finish(
             notify("录音结束失败");
             return Ok(());
         }
-        let wav = recording.wav.clone();
         // Transfer file ownership to the worker; Capture's drop removes only its empty marker.
-        recording.wav = PathBuf::new();
+        let wav = std::mem::take(&mut recording.wav);
+        let focus = std::mem::take(&mut recording.focus);
         status.phase = "transcribing".into();
         notify("识别中 · 本地模型");
-        tasks.send((wav, recording.focus.clone()))?;
+        tasks.send((wav, focus))?;
     }
     Ok(())
 }
@@ -629,5 +662,62 @@ mod tests {
     #[test]
     fn silence_is_not_delivered() {
         assert_eq!(deliver(" \n", "auto", "").unwrap(), "silence");
+    }
+    #[test]
+    fn transcribe_request_keeps_the_worker_json_contract() {
+        let mut bytes = Vec::new();
+        write_transcribe_request(
+            &mut bytes,
+            Path::new("/tmp/capture-1-2.wav"),
+            &["热词".into()],
+        )
+        .unwrap();
+        let value: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            value,
+            json!({"wav":"/tmp/capture-1-2.wav","hotwords":["热词"]})
+        );
+        assert!(bytes.ends_with(b"\n"));
+    }
+    #[test]
+    fn polish_request_keeps_the_worker_json_contract() {
+        let config = Config {
+            hotwords: vec!["甲".into()],
+            ..Config::default()
+        };
+        let mut bytes = Vec::new();
+        write_polish_request(&mut bytes, "你好", &config).unwrap();
+        let value: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            value,
+            json!({"text":"你好","key_file":config.key_file,"hotwords":["甲"]})
+        );
+    }
+    #[test]
+    fn finish_transfers_the_recording_without_copying_or_deleting_it() {
+        let wav = std::env::temp_dir().join(format!(
+            "mayon-voice-finish-{}-{}.wav",
+            std::process::id(),
+            0
+        ));
+        std::fs::write(&wav, b"RIFF").unwrap();
+        let child = Command::new("sleep").arg("30").spawn().unwrap();
+        let mut capture = Some(Capture {
+            child,
+            wav: wav.clone(),
+            started: Instant::now(),
+            focus: "token".into(),
+        });
+        let mut status = Status::new(&Config::default());
+        let (tasks, rx) = mpsc::channel::<(PathBuf, String)>();
+        finish(&mut capture, &mut status, &tasks).unwrap();
+        assert!(capture.is_none());
+        assert_eq!(status.phase, "transcribing");
+        let (path, focus) = rx.try_recv().unwrap();
+        assert_eq!(path, wav);
+        assert_eq!(focus, "token");
+        // The worker owns and deletes the file now; dropping Capture must not.
+        assert!(path.exists());
+        std::fs::remove_file(path).unwrap();
     }
 }

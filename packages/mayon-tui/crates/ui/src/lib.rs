@@ -181,6 +181,16 @@ fn clip_line(line: Line<'static>, width: usize) -> Line<'static> {
     use unicode_width::UnicodeWidthStr;
     let style = line.style;
     let alignment = line.alignment;
+    // Fitting rows are the norm while scrolling; skip rebuilding every span
+    // String when nothing needs clipping.
+    let cells: usize = line
+        .spans
+        .iter()
+        .map(|span| span.content.graphemes(true).map(str::width).sum::<usize>())
+        .sum();
+    if cells <= width {
+        return line;
+    }
     let mut remaining = width;
     let mut spans = Vec::new();
     for span in line.spans {

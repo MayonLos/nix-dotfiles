@@ -40,28 +40,35 @@ fn title(app: &App, text: &str, area: Rect) -> String {
     )
 }
 fn pane(frame: &mut Frame, app: &App, area: Rect, title: String, text: Vec<Line<'static>>) {
-    let matcher = mayon_ui::search::Matcher::new(app.filter());
-    let text: Vec<_> = text
-        .into_iter()
-        .map(|mut line| {
-            line.spans = line
-                .spans
-                .into_iter()
-                .flat_map(|span| {
-                    matcher
-                        .highlight(&span.content)
-                        .spans
-                        .into_iter()
-                        .map(move |mut hit| {
-                            hit.style = span.style.patch(hit.style);
-                            hit
-                        })
-                        .collect::<Vec<_>>()
-                })
-                .collect();
-            line
-        })
-        .collect();
+    // A query without terms matches every span unchanged, so the highlight pass
+    // would only clone each span once per frame. With a query, reuse the cached
+    // transliteration index instead of rebuilding SearchText per span per frame.
+    let query = app.filter();
+    let text: Vec<_> = if query.trim().is_empty() {
+        text
+    } else {
+        let matcher = mayon_ui::search::Matcher::new(query);
+        text.into_iter()
+            .map(|mut line| {
+                line.spans = line
+                    .spans
+                    .into_iter()
+                    .flat_map(|span| {
+                        app.search_cache
+                            .highlight(&matcher, &span.content)
+                            .spans
+                            .into_iter()
+                            .map(move |mut hit| {
+                                hit.style = span.style.patch(hit.style);
+                                hit
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .collect();
+                line
+            })
+            .collect()
+    };
     let focused = app.page != Page::Proxies
         || app.provider_mode
         || (area.x == frame.area().x) != app.nodes_focus;

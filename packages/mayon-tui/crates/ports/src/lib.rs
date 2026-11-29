@@ -41,6 +41,9 @@ impl Listener {
     fn key(&self) -> (String, u16, Option<i32>, u64) {
         (self.protocol.clone(), self.port, self.pid, self.inode)
     }
+    fn has_key(&self, key: &(String, u16, Option<i32>, u64)) -> bool {
+        self.protocol == key.0 && self.port == key.1 && self.pid == key.2 && self.inode == key.3
+    }
 }
 fn decode_addr(hex: &str, ipv6: bool) -> Option<String> {
     if ipv6 {
@@ -67,14 +70,24 @@ fn socket_rows(
     let src = fs::read_to_string(path)?;
     let mut out = vec![];
     for line in src.lines().skip(1) {
-        let c: Vec<_> = line.split_whitespace().collect();
-        if c.len() < 10 {
+        // Walk the columns once; `/proc/net` rows are fixed field positions and
+        // collecting them into a Vec per line dominates the scan cost.
+        let mut fields = line.split_whitespace();
+        let (Some(_slot), Some(local), Some(_remote), Some(state)) =
+            (fields.next(), fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        if fields.nth(4).is_none() {
             continue;
         }
-        if (proto == "TCP" && c[3] != "0A") || (proto == "UDP" && c[3] != "07") {
+        let Some(inode) = fields.next() else {
+            continue;
+        };
+        if (proto == "TCP" && state != "0A") || (proto == "UDP" && state != "07") {
             continue;
         }
-        let Some((addr, port)) = c[1].rsplit_once(':') else {
+        let Some((addr, port)) = local.rsplit_once(':') else {
             continue;
         };
         let Some(ip) = decode_addr(addr, ipv6) else {
@@ -86,7 +99,7 @@ fn socket_rows(
         if port == 0 {
             continue;
         }
-        let Ok(inode) = c[9].parse() else { continue };
+        let Ok(inode) = inode.parse() else { continue };
         out.push((proto.to_string(), ip, port, inode));
     }
     Ok(out)
@@ -104,7 +117,53 @@ type ProcDetails = (
 fn same_process(identity: &ProcDetails, uid: u32, start: u64) -> bool {
     identity.6 == uid && identity.5 == start
 }
-fn proc_details(pid: i32) -> Option<ProcDetails> {
+/// Per-scan system identity data. Reading `/etc/passwd`, `/proc/uptime` and
+/// `_SC_CLK_TCK` once per scan instead of once per listener removes the
+/// dominant per-row syscall cost of `scan_proc`.
+struct ProcContext {
+    users: HashMap<u32, String>,
+    uptime: f64,
+    ticks: f64,
+}
+impl ProcContext {
+    fn load() -> Self {
+        let users = fs::read_to_string("/etc/passwd")
+            .map(|passwd| users_from_passwd(&passwd))
+            .unwrap_or_default();
+        let uptime = fs::read_to_string("/proc/uptime")
+            .ok()
+            .and_then(|x| x.split_whitespace().next()?.parse::<f64>().ok())
+            .unwrap_or(0.0);
+        let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) }.max(1) as f64;
+        Self {
+            users,
+            uptime,
+            ticks,
+        }
+    }
+    fn user(&self, uid: u32) -> String {
+        self.users
+            .get(&uid)
+            .cloned()
+            .unwrap_or_else(|| uid.to_string())
+    }
+}
+fn users_from_passwd(passwd: &str) -> HashMap<u32, String> {
+    let mut users = HashMap::new();
+    for line in passwd.lines() {
+        let mut parts = line.split(':');
+        let (Some(name), Some(_password), Some(uid)) = (parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        // First entry per uid wins, matching the previous linear `/etc/passwd` scan.
+        if let Ok(uid) = uid.parse::<u32>() {
+            users.entry(uid).or_insert_with(|| name.to_owned());
+        }
+    }
+    users
+}
+fn proc_details(pid: i32, ctx: &ProcContext) -> Option<ProcDetails> {
     let root = Path::new("/proc").join(pid.to_string());
     let stat = fs::read_to_string(root.join("stat")).ok()?;
     let end = stat.rfind(')')?;
@@ -117,14 +176,7 @@ fn proc_details(pid: i32) -> Option<ProcDetails> {
         .find_map(|l| l.strip_prefix("Uid:"))
         .and_then(|v| v.split_whitespace().next())
         .and_then(|v| v.parse::<u32>().ok())?;
-    let user = fs::read_to_string("/etc/passwd")
-        .ok()
-        .and_then(|p| {
-            p.lines()
-                .find(|l| l.split(':').nth(2) == Some(&uid.to_string()))
-                .and_then(|l| l.split(':').next().map(str::to_owned))
-        })
-        .unwrap_or_else(|| uid.to_string());
+    let user = ctx.user(uid);
     let comm = fs::read_to_string(root.join("comm"))
         .ok()
         .unwrap_or_else(|| "?".into())
@@ -146,13 +198,8 @@ fn proc_details(pid: i32) -> Option<ProcDetails> {
         .unwrap_or_else(|_| "系统 / 不可见".into());
     Some((comm, command, user, cwd, parent, start, uid, stat))
 }
-fn boot_age(start: u64) -> String {
-    let uptime = fs::read_to_string("/proc/uptime")
-        .ok()
-        .and_then(|x| x.split_whitespace().next()?.parse::<f64>().ok())
-        .unwrap_or(0.0);
-    let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) }.max(1) as f64;
-    let secs = (uptime - start as f64 / ticks).max(0.0) as u64;
+fn boot_age(start: u64, ctx: &ProcContext) -> String {
+    let secs = (ctx.uptime - start as f64 / ctx.ticks).max(0.0) as u64;
     if secs < 60 {
         format!("{secs}s")
     } else if secs < 3600 {
@@ -175,6 +222,7 @@ pub fn scan_proc() -> io::Result<Vec<Listener>> {
             raw.append(&mut rows)
         }
     }
+    let ctx = ProcContext::load();
     let mut inode_pid = HashMap::new();
     if let Ok(entries) = fs::read_dir("/proc") {
         for ent in entries.flatten() {
@@ -201,7 +249,7 @@ pub fn scan_proc() -> io::Result<Vec<Listener>> {
     let mut out = vec![];
     for (protocol, address, port, inode) in raw {
         let pid = inode_pid.get(&inode).copied();
-        let details = pid.and_then(proc_details);
+        let details = pid.and_then(|pid| proc_details(pid, &ctx));
         let accessible = details.as_ref().is_some_and(|d| d.6 == own);
         let (process, command, user, cwd, parent, start_ticks, uid) = if let Some(d) = details {
             (
@@ -228,7 +276,9 @@ pub fn scan_proc() -> io::Result<Vec<Listener>> {
                 None,
             )
         };
-        let age = start_ticks.map(boot_age).unwrap_or_else(|| "--".into());
+        let age = start_ticks
+            .map(|start| boot_age(start, &ctx))
+            .unwrap_or_else(|| "--".into());
         out.push(Listener {
             protocol,
             address,
@@ -282,27 +332,36 @@ struct App {
     last_table_offset: usize,
     last_table_rows: usize,
 }
-fn search_text(row: &Listener) -> String {
-    format!(
-        "{} {} {} {} {} {} {}",
-        row.protocol,
-        row.address,
-        row.port,
-        row.process,
-        row.command,
-        row.pid.map(|pid| pid.to_string()).unwrap_or_default(),
-        row.user
-    )
+fn search_text(row: &Listener, out: &mut String) {
+    use std::fmt::Write as _;
+    out.clear();
+    let _ = write!(
+        out,
+        "{} {} {} {} {} ",
+        row.protocol, row.address, row.port, row.process, row.command
+    );
+    match row.pid {
+        Some(pid) => {
+            let _ = write!(out, "{pid} ");
+        }
+        None => out.push(' '),
+    }
+    out.push_str(&row.user);
 }
 
 impl App {
     fn visible(&self) -> Vec<usize> {
+        if self.filter.is_empty() {
+            return (0..self.rows.len()).collect();
+        }
         let matcher = Matcher::new(self.filter.as_str());
+        let mut search = String::with_capacity(128);
         self.rows
             .iter()
             .enumerate()
             .filter(|(_, row)| {
-                self.filter.is_empty() || self.search_cache.matches(&matcher, &search_text(row))
+                search_text(row, &mut search);
+                self.search_cache.matches(&matcher, &search)
             })
             .map(|(index, _)| index)
             .collect()
@@ -328,7 +387,7 @@ impl App {
             .and_then(|key| {
                 visible
                     .iter()
-                    .position(|index| self.rows[*index].key() == key)
+                    .position(|index| self.rows[*index].has_key(&key))
             })
             .unwrap_or(0);
         if !visible.is_empty() {
@@ -394,7 +453,8 @@ impl App {
     }
     fn send_signal(&mut self, pid: i32, start: u64, hard: bool) {
         let own = unsafe { libc::geteuid() };
-        let Some(d) = proc_details(pid) else {
+        let ctx = ProcContext::load();
+        let Some(d) = proc_details(pid, &ctx) else {
             self.message = "进程已退出或不可见".into();
             return;
         };
@@ -407,7 +467,7 @@ impl App {
             self.message = "pidfd_open 失败；为避免 PID 重用，没有发送信号".into();
             return;
         };
-        let same = proc_details(pid).is_some_and(|p| same_process(&p, own, start));
+        let same = proc_details(pid, &ctx).is_some_and(|p| same_process(&p, own, start));
         if !same {
             unsafe { libc::close(pidfd) };
             self.message = "pidfd 复核发现进程身份变化，已取消信号".into();
@@ -1637,5 +1697,25 @@ mod tests {
         };
         let b = a.clone();
         assert_eq!(a.key(), b.key());
+    }
+
+    #[test]
+    fn passwd_lookup_is_first_entry_wins_and_falls_back_to_uid() {
+        let users = users_from_passwd(
+            "root:x:0:0::/root:/bin/sh
+first:x:1000:1000::/home/first:/bin/sh
+second:x:1000:1000::/home/second:/bin/sh
+broken
+",
+        );
+        let ctx = ProcContext {
+            users,
+            uptime: 120.0,
+            ticks: 100.0,
+        };
+        assert_eq!(ctx.user(1000), "first");
+        assert_eq!(ctx.user(424242), "424242");
+        assert_eq!(boot_age(0, &ctx), "2m");
+        assert_eq!(boot_age(12_000, &ctx), "0s");
     }
 }

@@ -17,8 +17,9 @@ use mayon_ui::{
 };
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
-    path::PathBuf,
-    time::{Duration, Instant},
+    fmt::Write as _,
+    path::{Path, PathBuf},
+    time::{Duration, Instant, SystemTime},
 };
 use tokio::{
     sync::mpsc,
@@ -137,6 +138,22 @@ enum Update {
     Usage(String, Result<Usage, String>),
     NativeDone(Result<String, String>),
 }
+/// Cheap identity of a data file; `None` means it did not exist.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+struct FileStamp {
+    modified: Option<SystemTime>,
+    len: u64,
+}
+impl FileStamp {
+    fn read(path: &Path) -> Self {
+        std::fs::metadata(path)
+            .map(|meta| Self {
+                modified: meta.modified().ok(),
+                len: meta.len(),
+            })
+            .unwrap_or_default()
+    }
+}
 pub struct App {
     pub opts: Options,
     client: Client,
@@ -227,6 +244,10 @@ pub struct App {
     generation: u64,
     last_refresh: Instant,
     last_resources: Instant,
+    store_path: PathBuf,
+    settings_path: PathBuf,
+    store_stamp: FileStamp,
+    settings_stamp: FileStamp,
 }
 impl App {
     pub fn new(opts: Options) -> Result<Self, reqwest::Error> {
@@ -241,6 +262,8 @@ impl App {
             "name" => Sort::Name,
             _ => Sort::Default,
         };
+        let store_path = opts.native.data.join("subscriptions.toml");
+        let settings_path = opts.native.data.join("settings.toml");
         Ok(Self {
             opts,
             client,
@@ -331,6 +354,10 @@ impl App {
             generation: 0,
             last_refresh: Instant::now(),
             last_resources: Instant::now() - Duration::from_secs(31),
+            store_path,
+            settings_path,
+            store_stamp: FileStamp::default(),
+            settings_stamp: FileStamp::default(),
         })
     }
     pub fn filter(&self) -> &str {
@@ -391,26 +418,41 @@ impl App {
         let provider = self.provider_view.get(self.provider).cloned();
         let matcher = Matcher::new(self.filter());
         self.rebuild_nodes();
-        self.connection_view = self
-            .connections
-            .iter()
-            .enumerate()
-            .filter(|(_, c)| {
-                self.search_cache.matches(
-                    &Matcher::new(&self.filters[Page::Connections as usize]),
-                    &format!(
-                        "{} {} {} {} {} {}",
+        // Views are rebuilt on every keystroke while filtering. Write the
+        // searchable text into one reused buffer instead of a fresh
+        // format!/join allocation per row, and skip the pass when the query
+        // has no terms (an empty matcher matches every row).
+        let mut haystack = String::new();
+        let connection_filter = &self.filters[Page::Connections as usize];
+        self.connection_view = if connection_filter.trim().is_empty() {
+            (0..self.connections.len()).collect()
+        } else {
+            let matcher = Matcher::new(connection_filter);
+            self.connections
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| {
+                    haystack.clear();
+                    let _ = write!(
+                        haystack,
+                        "{} {} {} {} {} ",
                         c.metadata.host,
                         c.metadata.destination_ip,
                         c.rule,
                         c.rule_payload,
-                        c.metadata.process,
-                        c.chains.join(" ")
-                    ),
-                )
-            })
-            .map(|(i, _)| i)
-            .collect();
+                        c.metadata.process
+                    );
+                    for (index, chain) in c.chains.iter().enumerate() {
+                        if index > 0 {
+                            haystack.push(' ');
+                        }
+                        haystack.push_str(chain);
+                    }
+                    self.search_cache.matches(&matcher, &haystack)
+                })
+                .map(|(i, _)| i)
+                .collect()
+        };
         self.connection_view.sort_by(|a, b| {
             let (a, b) = (&self.connections[*a], &self.connections[*b]);
             let order = match self.connection_sort {
@@ -435,23 +477,27 @@ impl App {
                     .position(|i| self.connections[*i].id == id)
             })
             .unwrap_or(0);
-        self.rule_view = self
-            .rules
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| {
-                self.search_cache.matches(
-                    &Matcher::new(&self.filters[Page::Rules as usize]),
-                    &format!("{} {} {}", r.kind, r.payload, r.proxy),
-                )
-            })
-            .map(|(i, _)| i)
-            .collect();
+        let rule_filter = &self.filters[Page::Rules as usize];
+        self.rule_view = if rule_filter.trim().is_empty() {
+            (0..self.rules.len()).collect()
+        } else {
+            let matcher = Matcher::new(rule_filter);
+            self.rules
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| {
+                    haystack.clear();
+                    let _ = write!(haystack, "{} {} {}", r.kind, r.payload, r.proxy);
+                    self.search_cache.matches(&matcher, &haystack)
+                })
+                .map(|(i, _)| i)
+                .collect()
+        };
         self.rule = rule
-            .and_then(|key| {
+            .and_then(|(kind, payload, proxy)| {
                 self.rule_view.iter().position(|i| {
                     let r = &self.rules[*i];
-                    (r.kind.clone(), r.payload.clone(), r.proxy.clone()) == key
+                    r.kind == kind && r.payload == payload && r.proxy == proxy
                 })
             })
             .unwrap_or(0);
@@ -475,26 +521,34 @@ impl App {
             .get(self.log)
             .and_then(|i| self.logs.get(*i))
             .map(|l| l.id);
-        self.log_view = self
-            .logs
-            .iter()
-            .enumerate()
-            .filter(|(_, l)| {
-                let level = match l.level.as_str() {
-                    "debug" => 0,
-                    "info" => 1,
-                    "warning" | "warn" => 2,
-                    "error" => 3,
-                    _ => 1,
-                };
-                level >= self.log_level
-                    && self.search_cache.matches(
-                        &Matcher::new(&self.filters[Page::Logs as usize]),
-                        &l.payload,
-                    )
-            })
-            .map(|(i, _)| i)
-            .collect();
+        fn level(entry: &LogEntry) -> usize {
+            match entry.level.as_str() {
+                "debug" => 0,
+                "info" => 1,
+                "warning" | "warn" => 2,
+                "error" => 3,
+                _ => 1,
+            }
+        }
+        let log_filter = &self.filters[Page::Logs as usize];
+        self.log_view = if log_filter.trim().is_empty() {
+            self.logs
+                .iter()
+                .enumerate()
+                .filter(|(_, l)| level(l) >= self.log_level)
+                .map(|(i, _)| i)
+                .collect()
+        } else {
+            let matcher = Matcher::new(log_filter);
+            self.logs
+                .iter()
+                .enumerate()
+                .filter(|(_, l)| {
+                    level(l) >= self.log_level && self.search_cache.matches(&matcher, &l.payload)
+                })
+                .map(|(i, _)| i)
+                .collect()
+        };
         self.log = selected
             .and_then(|key| self.log_view.iter().position(|i| self.logs[*i].id == key))
             .unwrap_or(0);
@@ -618,7 +672,7 @@ impl App {
                             if let Ok(mut value) =
                                 serde_json::from_slice::<LogEntry>(&buffer[..end])
                             {
-                                value.payload = search::redact_log(&value.payload);
+                                search::redact_log_in_place(&mut value.payload);
                                 if tx.send(Update::Log(value)).await.is_err() {
                                     return;
                                 }
@@ -641,17 +695,40 @@ impl App {
         9
     }
     fn reload_profiles(&mut self) {
-        match self.opts.native.store() {
-            Ok(store) => {
-                self.store = store.view();
-                self.native_store = store;
-                self.profile = self.profile.min(self.store.items.len().saturating_sub(1));
+        self.reload_profiles_from_disk(true);
+    }
+    /// Idle-tick variant: the TUI polls native state every two seconds, so skip
+    /// re-reading and re-parsing both TOML files while their stamps are unchanged.
+    fn reload_profiles_if_changed(&mut self) {
+        self.reload_profiles_from_disk(false);
+    }
+    fn reload_profiles_from_disk(&mut self, force: bool) {
+        let store_stamp = FileStamp::read(&self.store_path);
+        if force || store_stamp != self.store_stamp {
+            self.store_stamp = store_stamp;
+            match self.opts.native.store() {
+                Ok(store) => {
+                    self.store = store.view();
+                    self.native_store = store;
+                    self.profile = self.profile.min(self.store.items.len().saturating_sub(1));
+                }
+                Err(e) => {
+                    self.status = e;
+                    // Keep retrying: an invalid file must be reported again until fixed.
+                    self.store_stamp = FileStamp::default();
+                }
             }
-            Err(e) => self.status = e,
         }
-        match self.opts.native.settings() {
-            Ok(settings) => self.native_settings = settings,
-            Err(e) => self.status = e,
+        let settings_stamp = FileStamp::read(&self.settings_path);
+        if force || settings_stamp != self.settings_stamp {
+            self.settings_stamp = settings_stamp;
+            match self.opts.native.settings() {
+                Ok(settings) => self.native_settings = settings,
+                Err(e) => {
+                    self.status = e;
+                    self.settings_stamp = FileStamp::default();
+                }
+            }
         }
     }
     fn refresh(&mut self) {
@@ -871,10 +948,10 @@ impl App {
                     self.rules = list;
                     self.rebuild_views();
                     self.rule = selected
-                        .and_then(|key| {
+                        .and_then(|(kind, payload, proxy)| {
                             self.rule_view.iter().position(|i| {
                                 let r = &self.rules[*i];
-                                (r.kind.clone(), r.payload.clone(), r.proxy.clone()) == key
+                                r.kind == kind && r.payload == payload && r.proxy == proxy
                             })
                         })
                         .unwrap_or(0);
@@ -1047,7 +1124,7 @@ impl App {
             }
         }
         if self.last_refresh.elapsed() >= Duration::from_secs(2) {
-            self.reload_profiles();
+            self.reload_profiles_if_changed();
             self.refresh();
         }
         if self.online && self.last_resources.elapsed() >= Duration::from_secs(30) {
@@ -2461,5 +2538,70 @@ mod tests {
         assert_eq!(usage.used_bytes(), 15);
         assert_eq!(usage.remaining_bytes(), Some(85));
         server.await.unwrap();
+    }
+    #[test]
+    fn native_state_reload_tracks_file_changes() {
+        let dir = std::env::temp_dir().join(format!("mayon-reload-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("settings.toml"), "tun = false\n").unwrap();
+        std::fs::write(
+            dir.join("subscriptions.toml"),
+            "current = \"s0\"\n[[items]]\nid = \"s0\"\nname = \"one\"\nurl = \"https://example.invalid/a\"\nupdated = 0\ninterval_hours = 24\nnodes = 1\n",
+        )
+        .unwrap();
+        let mut app = App::new(Options {
+            socket: "/nonexistent.sock".into(),
+            settings: Settings::default(),
+            usage_proxy: None,
+            native: crate::native::Native {
+                data: dir.clone(),
+                socket: "/nonexistent.sock".into(),
+                mihomo: "mihomo".into(),
+                systemctl: "systemctl".into(),
+            },
+        })
+        .unwrap();
+        app.reload_profiles();
+        assert_eq!(app.store.items.len(), 1);
+        assert!(!app.native_settings.tun);
+        // An idle poll leaves unchanged files alone.
+        app.reload_profiles_if_changed();
+        assert_eq!(app.store.items.len(), 1);
+        // A longer file always changes the stamp, even on a coarse mtime clock.
+        std::fs::write(
+            dir.join("subscriptions.toml"),
+            " current = \"s0\"\n[[items]]\nid = \"s0\"\nname = \"renamed item\"\nurl = \"https://example.invalid/a\"\nupdated = 0\ninterval_hours = 24\nnodes = 2\n",
+        )
+        .unwrap();
+        app.reload_profiles_if_changed();
+        assert_eq!(app.store.items[0].name.as_deref(), Some("renamed item"));
+        assert_eq!(app.native_store.items[0].nodes, 2);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    #[tokio::test]
+    async fn whitespace_filter_is_a_noop_and_highlighting_still_applies() {
+        let mut app = fixture_app();
+        app.page = Page::Connections;
+        app.filters[Page::Connections as usize].set("   ");
+        app.rebuild_views();
+        assert_eq!(app.connection_view.len(), app.connections.len());
+        app.filters[Page::Connections as usize].clear();
+        app.page = Page::Proxies;
+        app.group = app
+            .group_names
+            .iter()
+            .position(|g| g == "手动选择")
+            .unwrap();
+        app.rebuild_nodes();
+        app.filters[Page::Proxies as usize].set("香港");
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 34)).unwrap();
+        terminal.draw(|f| crate::ui::draw(f, &app)).unwrap();
+        assert!(terminal
+            .backend()
+            .buffer()
+            .content
+            .iter()
+            .any(|cell| cell.style().fg == Some(crate::theme::YELLOW)));
     }
 }

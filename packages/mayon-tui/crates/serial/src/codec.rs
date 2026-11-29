@@ -172,12 +172,20 @@ impl Framer {
 
 /// Strip ANSI/control sequences for matching and parsing.
 pub fn plain(text: &str) -> String {
+    // Most rows are already plain text: skip the segment walk and the
+    // intermediate `Vec<(String, Style)>` entirely.
+    if !text.chars().any(char::is_control) {
+        return text.to_owned();
+    }
     parse_ansi(text).into_iter().map(|(text, _)| text).collect()
 }
 
 /// Render a single safe terminal line. Only SGR color and emphasis survive;
 /// OSC, cursor movement, and other controls are discarded before rendering.
 pub fn ansi_line(text: &str) -> Line<'static> {
+    if !text.chars().any(char::is_control) {
+        return Line::raw(text.to_owned());
+    }
     let spans = parse_ansi(text)
         .into_iter()
         .filter(|(text, _)| !text.is_empty())

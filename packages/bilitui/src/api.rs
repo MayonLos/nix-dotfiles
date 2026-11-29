@@ -321,14 +321,15 @@ impl Api {
         if !status.is_success() {
             bail!("B 站请求失败（HTTP {}）", status.as_u16());
         }
-        if response
-            .content_length()
-            .is_some_and(|n| n > MAX_RESPONSE_BYTES as u64)
-        {
+        let declared = response.content_length();
+        if declared.is_some_and(|n| n > MAX_RESPONSE_BYTES as u64) {
             bail!("B 站响应超过 8 MiB 上限");
         }
+        // Size the body buffer once from the declared length instead of
+        // re-growing it chunk by chunk.
+        let mut bytes =
+            Vec::with_capacity(declared.map_or(0, |n| n.min(MAX_RESPONSE_BYTES as u64) as usize));
         let mut stream = response.bytes_stream();
-        let mut bytes = Vec::new();
         while let Some(chunk) = stream.next().await {
             let chunk = chunk.map_err(|_| anyhow::anyhow!("读取 B 站响应失败"))?;
             if bytes.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
@@ -478,17 +479,15 @@ fn parse_qr_generate(value: Value) -> Result<(String, String)> {
 }
 
 fn cookie_query_value(value: &str) -> String {
-    value
-        .as_bytes()
-        .iter()
-        .map(|byte| {
-            if is_cookie_value(*byte) {
-                (*byte as char).to_string()
-            } else {
-                format!("%{byte:02X}")
-            }
-        })
-        .collect()
+    let mut out = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if is_cookie_value(byte) {
+            out.push(byte as char);
+        } else {
+            push_percent_hex(&mut out, byte);
+        }
+    }
+    out
 }
 
 fn parse_qr_poll(previous: &str, value: Value) -> Result<(i64, Option<String>)> {
@@ -585,15 +584,23 @@ fn key_from_url(value: &str) -> Option<String> {
         .then(|| filename.to_owned())
 }
 
+const HEX_UPPER: &[u8; 16] = b"0123456789ABCDEF";
+
+fn push_percent_hex(out: &mut String, byte: u8) {
+    out.push('%');
+    out.push(HEX_UPPER[usize::from(byte >> 4)] as char);
+    out.push(HEX_UPPER[usize::from(byte & 0xf)] as char);
+}
+
 fn form_encode(value: &str) -> String {
-    let mut out = String::new();
+    let mut out = String::with_capacity(value.len());
     for byte in value.bytes() {
         match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
                 out.push(byte as char)
             }
             b' ' => out.push_str("%20"),
-            _ => out.push_str(&format!("%{byte:02X}")),
+            _ => push_percent_hex(&mut out, byte),
         }
     }
     out
@@ -634,9 +641,6 @@ fn has_cookie(cookie: &str, name: &str) -> bool {
     cookie_value(cookie, name).is_some_and(|value| !value.is_empty())
 }
 fn set_cookie(cookie: &mut String, name: &str, value: &str) {
-    if !valid_cookie_name(name) || !value.bytes().all(is_cookie_value) {
-        return;
-    }
     if !valid_cookie_name(name) || !value.bytes().all(is_cookie_value) {
         return;
     }
