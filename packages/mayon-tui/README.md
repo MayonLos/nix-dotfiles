@@ -3,6 +3,9 @@
 All custom TUI source lives here. `default.nix` is the public Nix package
 factory (`{ pkgs }`); `nix/pkgs.nix` publishes `pkgs.mayonTui`. One locked
 `buildRustPackage` builds all binaries and runs workspace tests and clippy.
+Every binary renders through the shared [mayon-ui](crates/ui/README.md) design
+system (one shell, cards, underlined tabs, selection markers, overlay modals);
+application state and behavior stay in each crate.
 The `out` output contains both commands; the `clash` output also exposes
 `mayon-clash-preflight` for the network service (source in `scripts/`). Separate `clash` and `tools` outputs allow features to install the independent
 Clash client or the shared toolbox.

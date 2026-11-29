@@ -1,19 +1,24 @@
 use crate::api::{
     drain_log_frames, drain_raw_log_lines, Container, Disk, Engine, Image, Info, StatView, Volume,
 };
-use crate::cleanup::{self, Entry, Flow, Kind, Report};
+use crate::cleanup::{self, Entry, Flow, Kind, Report, Stage};
 use crate::vm;
 use crossterm::event::{KeyCode, KeyEvent, MouseEvent, MouseEventKind};
 use futures_util::StreamExt;
 use mayon_ui::{
     self as ui,
     input::TextInput,
-    search::{Matcher, SearchCache},
+    modal,
+    search::{highlight, Matcher, SearchCache},
+    shell::{self, Shell, Tab},
+    style::{list_state, ListState, Tone},
     theme::*,
+    widgets::{self, DataTable, TableGeometry},
 };
 use ratatui::{
-    layout::Constraint,
-    text::Line,
+    layout::{Alignment, Constraint, Layout, Position, Rect},
+    style::Style,
+    text::{Line, Span},
     widgets::{Paragraph, Wrap},
     Frame,
 };
@@ -66,6 +71,137 @@ impl ApiJobs {
         while self.stats.join_next().await.is_some() {}
     }
 }
+/// Below this width the table drops secondary columns (CPU/memory, image
+/// markers, reclaimable sizes) so the remaining values stay readable.
+const WIDE_LAYOUT: u16 = 100;
+/// Ratatui's `Paragraph` adds the scroll offset to its content row counter in a
+/// `u16`; cap the offset before the dialog is built so a stale overshoot can
+/// never overflow. The dialog then reports the exact maximum to clamp to.
+const SCROLL_CAP: u16 = 32_000;
+static TABS: [Tab<'static>; 5] = [
+    Tab::numbered(1, "容器"),
+    Tab::numbered(2, "镜像"),
+    Tab::numbered(3, "卷"),
+    Tab::numbered(4, "概览"),
+    Tab::numbered(5, "清理"),
+];
+static CONTAINER_HEADERS: [(&str, Alignment); 6] = [
+    ("项目 / 容器", Alignment::Left),
+    ("镜像", Alignment::Left),
+    ("状态", Alignment::Left),
+    ("端口", Alignment::Left),
+    ("CPU", Alignment::Right),
+    ("内存", Alignment::Right),
+];
+static CONTAINER_WIDTHS: [Constraint; 6] = [
+    Constraint::Fill(24),
+    Constraint::Fill(17),
+    Constraint::Fill(16),
+    Constraint::Fill(18),
+    Constraint::Fill(8),
+    Constraint::Fill(13),
+];
+static CONTAINER_HEADERS_COMPACT: [(&str, Alignment); 4] = [
+    ("项目 / 容器", Alignment::Left),
+    ("镜像", Alignment::Left),
+    ("状态", Alignment::Left),
+    ("端口", Alignment::Left),
+];
+static CONTAINER_WIDTHS_COMPACT: [Constraint; 4] = [
+    Constraint::Fill(30),
+    Constraint::Fill(22),
+    Constraint::Fill(20),
+    Constraint::Fill(24),
+];
+static IMAGE_HEADERS: [(&str, Alignment); 4] = [
+    ("ID", Alignment::Left),
+    ("标签", Alignment::Left),
+    ("大小", Alignment::Right),
+    ("标记", Alignment::Left),
+];
+static IMAGE_WIDTHS: [Constraint; 4] = [
+    Constraint::Fill(28),
+    Constraint::Fill(42),
+    Constraint::Fill(18),
+    Constraint::Fill(12),
+];
+static IMAGE_HEADERS_COMPACT: [(&str, Alignment); 3] = [
+    ("ID", Alignment::Left),
+    ("标签", Alignment::Left),
+    ("大小", Alignment::Right),
+];
+static IMAGE_WIDTHS_COMPACT: [Constraint; 3] = [
+    Constraint::Fill(30),
+    Constraint::Fill(46),
+    Constraint::Fill(24),
+];
+static VOLUME_HEADERS: [(&str, Alignment); 3] = [
+    ("卷名", Alignment::Left),
+    ("大小", Alignment::Right),
+    ("状态", Alignment::Left),
+];
+static VOLUME_WIDTHS: [Constraint; 3] = [
+    Constraint::Fill(60),
+    Constraint::Fill(20),
+    Constraint::Fill(20),
+];
+static VM_HEADERS: [(&str, Alignment); 6] = [
+    ("连接", Alignment::Left),
+    ("类型", Alignment::Left),
+    ("虚拟机 / 池", Alignment::Left),
+    ("路径（Enter 完整）", Alignment::Left),
+    ("占用", Alignment::Right),
+    ("虚拟", Alignment::Right),
+];
+static VM_WIDTHS: [Constraint; 6] = [
+    Constraint::Length(7),
+    Constraint::Length(12),
+    Constraint::Length(15),
+    Constraint::Min(10),
+    Constraint::Length(9),
+    Constraint::Length(9),
+];
+static VM_HEADERS_COMPACT: [(&str, Alignment); 3] = [
+    ("虚拟机 / 池", Alignment::Left),
+    ("占用", Alignment::Right),
+    ("虚拟", Alignment::Right),
+];
+static VM_WIDTHS_COMPACT: [Constraint; 3] = [
+    Constraint::Fill(60),
+    Constraint::Length(10),
+    Constraint::Length(10),
+];
+static CLEANUP_HEADERS: [(&str, Alignment); 6] = [
+    ("选", Alignment::Left),
+    ("类型", Alignment::Left),
+    ("名称 / ID", Alignment::Left),
+    ("占用", Alignment::Right),
+    ("可回收", Alignment::Right),
+    ("状态", Alignment::Left),
+];
+static CLEANUP_WIDTHS: [Constraint; 6] = [
+    Constraint::Length(3),
+    Constraint::Length(8),
+    Constraint::Min(10),
+    Constraint::Length(9),
+    Constraint::Length(9),
+    Constraint::Length(18),
+];
+static CLEANUP_HEADERS_COMPACT: [(&str, Alignment); 5] = [
+    ("选", Alignment::Left),
+    ("类型", Alignment::Left),
+    ("名称 / ID", Alignment::Left),
+    ("占用", Alignment::Right),
+    ("状态", Alignment::Left),
+];
+static CLEANUP_WIDTHS_COMPACT: [Constraint; 5] = [
+    Constraint::Length(3),
+    Constraint::Length(8),
+    Constraint::Min(10),
+    Constraint::Length(9),
+    Constraint::Length(18),
+];
+const HELP: &str = "1-5 切页 · j/k 或方向键选择 · / 过滤\nEnter 查看容器完整镜像、状态与 IP 端口详情\ns 启动/停止容器 · r 单容器重启 · p 项目启停 · R 重启整个 Compose 项目\nl 跟随日志 · 日志内 j/k 滚动 / 过滤\ne 在新 Kitty 中进入容器 · d 删除并确认\n5 Docker + VM 空间：Tab/v 切分区\nVM：Enter 完整路径/详情 · y 复制路径 · r 刷新\nVM、镜像、快照、孤立候选和 ISO 均严格只读\nDocker：Space 多选 · Enter/d 冻结准确清单预览\nj/k 看完每项 → y 二次确认 → y 执行\n卷默认不选；需另行输入 DELETE 与完整卷名，数据不可恢复\n清理前重新验证引用；运行中容器与被引用镜像、卷不可选\nS 停止 Docker 与代理服务 · s 恢复连接\nq 退出 · ? 关闭帮助";
 pub struct App {
     engine: Engine,
     page: Page,
@@ -117,6 +253,10 @@ pub struct App {
     vm_scroll: u16,
     vm_job: Option<JoinHandle<()>>,
     last_vm: Instant,
+    /// Clickable navigation tabs from the last frame; `draw_in` refreshes it.
+    nav: Vec<Rect>,
+    /// List geometry from the last frame, used for mouse selection.
+    table: TableGeometry,
 }
 impl App {
     pub fn new(host: Option<String>) -> Result<Self, String> {
@@ -181,6 +321,8 @@ impl App {
             vm_scroll: 0,
             vm_job: None,
             last_vm: Instant::now() - Duration::from_secs(31),
+            nav: Vec::new(),
+            table: TableGeometry::default(),
         })
     }
     fn selected_container(&self) -> Option<&Container> {
@@ -1059,7 +1201,7 @@ impl App {
         }
         self.pause_hidden_vm();
     }
-    pub fn mouse(&mut self, m: MouseEvent, size: ratatui::layout::Size) {
+    pub fn mouse(&mut self, m: MouseEvent, _size: ratatui::layout::Size) {
         if self.confirm.is_some()
             || self.help
             || self.details
@@ -1098,23 +1240,18 @@ impl App {
                 }
             }
             MouseEventKind::Down(crossterm::event::MouseButton::Left) => {
-                if m.row == 1 {
-                    if let Some(p) = tab_at(m.column) {
-                        self.page = match p {
-                            0 => Page::Containers,
-                            1 => Page::Images,
-                            2 => Page::Volumes,
-                            3 => Page::Overview,
-                            _ => Page::Cleanup,
-                        };
-                        self.selected = 0
-                    }
-                } else if m.row >= if self.page == Page::Cleanup { 14 } else { 4 } {
-                    let first = if self.page == Page::Cleanup { 14 } else { 4 };
-                    let visible_rows = size.height.saturating_sub(first + 3) as usize;
-                    let visible_row = (m.row - first) as usize;
-                    self.selected =
-                        table_click_index(self.selected, visible_rows, visible_row, self.len());
+                let position = Position::new(m.column, m.row);
+                if let Some(index) = self.nav.iter().position(|area| area.contains(position)) {
+                    self.page = match index {
+                        0 => Page::Containers,
+                        1 => Page::Images,
+                        2 => Page::Volumes,
+                        3 => Page::Overview,
+                        _ => Page::Cleanup,
+                    };
+                    self.selected = 0;
+                } else if let Some(index) = self.table.row_at(m.column, m.row) {
+                    self.selected = index;
                 }
             }
             _ => {}
@@ -1207,39 +1344,14 @@ impl App {
         let area = f.area();
         self.draw_in(f, area);
     }
-    pub fn draw_in(&mut self, f: &mut Frame, viewport: ratatui::layout::Rect) {
-        let (title, tabs, page) = (
-            format!(
-                " 󰡨 {} · {} · {}",
-                if self.page == Page::Cleanup {
-                    "Docker + VM"
-                } else {
-                    "Docker"
-                },
-                if self.stopped_by_user {
-                    "已停止"
-                } else if self.online {
-                    "运行"
-                } else {
-                    "启动中"
-                },
-                if self.stopped_by_user {
-                    "s 重新连接"
-                } else if self.online {
-                    self.info.version.as_str()
-                } else {
-                    "等待 daemon"
-                }
-            ),
-            ["容器", "镜像", "卷", "概览", "空间"],
-            match self.page {
-                Page::Containers => 0,
-                Page::Images => 1,
-                Page::Volumes => 2,
-                Page::Overview => 3,
-                Page::Cleanup => 4,
-            },
-        );
+    pub fn draw_in(&mut self, f: &mut Frame, viewport: Rect) {
+        let active = match self.page {
+            Page::Containers => 0,
+            Page::Images => 1,
+            Page::Volumes => 2,
+            Page::Overview => 3,
+            Page::Cleanup => 4,
+        };
         let hint = if self.logs.is_some() {
             "j/k 滚动  G 跟随  / 过滤  Esc 返回"
         } else if self.page == Page::Cleanup && self.vm_section {
@@ -1249,137 +1361,121 @@ impl App {
         } else {
             "o 排序  j/k 选择  Enter 详情  1-5 页签  / 过滤  s 启停  r 单重启  p 项目启停  R 项目重启  l 日志  e exec  d 删除  ? 帮助"
         };
-        let area = ui::chrome_in(f, viewport, &title, &tabs, page, hint, &self.message);
+        let chrome = Shell::new("Docker")
+            .tabs(&TABS, active)
+            .context(self.context())
+            .hint(hint)
+            .notice(self.notice());
+        let layout = shell::shell(f, viewport, &chrome);
+        self.nav = layout.tab_areas.clone();
+        self.table = TableGeometry::default();
+        if layout.too_small {
+            return;
+        }
         if self.logs.is_some() {
-            self.draw_logs(f, area);
+            self.draw_logs(f, layout.body);
+            if self.filtering {
+                self.draw_filter(f, layout.footer);
+            }
             return;
         }
         if let Some(row) = &self.vm_details {
             let body = row.details();
-            use unicode_width::UnicodeWidthStr;
-            let lines: usize = body
-                .lines()
-                .map(|l| {
-                    l.width()
-                        .max(1)
-                        .div_ceil(area.width.saturating_sub(2).max(1) as usize)
-                })
-                .sum();
-            self.vm_scroll = self.vm_scroll.min(
-                lines
-                    .saturating_sub(area.height.saturating_sub(2) as usize)
-                    .min(u16::MAX as usize) as u16,
+            let scroll = self.vm_scroll.min(SCROLL_CAP);
+            let max = modal::scroll_dialog(
+                f,
+                "VM 详情 · 严格只读",
+                &body,
+                Tone::Info,
+                scroll,
+                "j/k 滚动 · y 复制路径 · Esc 返回",
             );
-            f.render_widget(
-                Paragraph::new(body)
-                    .style(ui::base())
-                    .block(ui::block(
-                        " VM 详情 · 严格只读 · j/k 滚动 · Esc 返回 ",
-                        true,
-                    ))
-                    .wrap(Wrap { trim: false })
-                    .scroll((self.vm_scroll, 0)),
-                area,
-            );
+            self.vm_scroll = scroll.min(max);
             return;
         }
         if let Some(flow) = &self.cleanup_flow {
-            f.render_widget(
-                Paragraph::new(flow.body())
-                    .style(ui::base())
-                    .block(ui::block(" 清理 · Esc 取消 ", true))
-                    .wrap(Wrap { trim: false }),
-                area,
-            );
-            if flow.stage == cleanup::Stage::Volumes {
-                flow.input.render(
-                    f,
-                    ratatui::layout::Rect::new(
-                        area.x.saturating_add(7),
-                        area.y.saturating_add(6),
-                        area.width.saturating_sub(8),
-                        1,
-                    ),
-                    ui::base().fg(BLUE),
-                );
-            }
+            draw_cleanup_flow(f, flow);
             return;
         }
         if let Some(report) = &self.cleanup_report {
             let body = report.body();
-            use unicode_width::UnicodeWidthStr;
-            let line_count: usize = body
-                .lines()
-                .map(|line| {
-                    line.width()
-                        .max(1)
-                        .div_ceil(area.width.saturating_sub(2).max(1) as usize)
-                })
-                .sum();
-            self.report_scroll = self.report_scroll.min(
-                line_count
-                    .saturating_sub(area.height.saturating_sub(2) as usize)
-                    .min(u16::MAX as usize) as u16,
+            let scroll = self.report_scroll.min(SCROLL_CAP);
+            let max = modal::scroll_dialog(
+                f,
+                "清理报告",
+                &body,
+                Tone::Info,
+                scroll,
+                "j/k 滚动 · Esc 关闭",
             );
-            f.render_widget(
-                Paragraph::new(body)
-                    .style(ui::base())
-                    .block(ui::block(" 清理报告 · j/k 滚动 · Esc 关闭 ", true))
-                    .wrap(Wrap { trim: false })
-                    .scroll((self.report_scroll, 0)),
-                area,
-            );
+            self.report_scroll = scroll.min(max);
             return;
         }
         match self.page {
-            Page::Containers => self.draw_containers(f, area),
-            Page::Images => self.draw_images(f, area),
-            Page::Volumes => self.draw_volumes(f, area),
-            Page::Overview => self.draw_overview(f, area),
-            Page::Cleanup => self.draw_cleanup(f, area),
+            Page::Containers => self.draw_containers(f, layout.body),
+            Page::Images => self.draw_images(f, layout.body),
+            Page::Volumes => self.draw_volumes(f, layout.body),
+            Page::Overview => self.draw_overview(f, layout.body),
+            Page::Cleanup => self.draw_cleanup(f, layout.body),
         }
         if self.filtering {
-            self.draw_filter(f, &self.filter, viewport);
+            self.draw_filter(f, layout.footer);
         }
         if self.help {
-            ui::help(
-                f,
-                "1-5 切页 · j/k 或方向键选择 · / 过滤\nEnter 查看容器完整镜像、状态与 IP 端口详情\ns 启动/停止容器 · r 单容器重启 · p 项目启停 · R 重启整个 Compose 项目\nl 跟随日志 · 日志内 j/k 滚动 / 过滤\ne 在新 Kitty 中进入容器 · d 删除并确认\n5 Docker + VM 空间：Tab/v 切分区\nVM：Enter 完整路径/详情 · y 复制路径 · r 刷新\nVM、镜像、快照、孤立候选和 ISO 均严格只读\nDocker：Space 多选 · Enter/d 冻结准确清单预览\nj/k 看完每项 → y 二次确认 → y 执行\n卷默认不选；需另行输入 DELETE 与完整卷名，数据不可恢复\n清理前重新验证引用；运行中容器与被引用镜像、卷不可选\nS 停止 Docker 与代理服务 · s 恢复连接\nq 退出 · ? 关闭帮助",
-            )
+            modal::help(f, HELP);
         }
         if self.details {
             if let Some(container) = self.selected_container() {
-                ui::dialog(f, " 容器详情 · Esc 关闭 ", &container_details(container));
+                let body = container_details(container);
+                modal::dialog(f, "容器详情", &body, Tone::Action, "Esc 关闭");
             }
         }
-        if let Some(c) = self.confirm.as_ref() {
-            ui::dialog(f, " 确认操作 ", &confirm_body(c))
+        if let Some(confirm) = self.confirm.as_ref() {
+            let body = confirm_body(confirm);
+            modal::dialog(f, "确认操作", &body, Tone::Warning, "y 确认 · Esc 取消");
         }
     }
-    fn draw_filter(&self, f: &mut Frame, input: &TextInput, area: ratatui::layout::Rect) {
-        let row = area.bottom().saturating_sub(2);
-        f.render_widget(
-            ratatui::widgets::Clear,
-            ratatui::layout::Rect::new(area.x, row, area.width, 1),
-        );
-        f.render_widget(
-            Paragraph::new(" 过滤 /").style(ui::base().fg(BLUE)),
-            ratatui::layout::Rect::new(area.x, row, area.width, 1),
-        );
-        input.render(
-            f,
-            ratatui::layout::Rect::new(
-                area.x.saturating_add(7),
-                row,
-                area.width.saturating_sub(8),
-                1,
-            ),
-            ui::base().fg(BLUE),
-        );
+    /// Right-hand header summary: engine state, version and resource counts.
+    fn context(&self) -> Vec<Span<'static>> {
+        let (mark, color, label) = if self.stopped_by_user {
+            ("○", YELLOW, "已停止")
+        } else if self.online {
+            ("●", GREEN, "运行")
+        } else {
+            ("◌", MUTED, "启动中")
+        };
+        let mut spans = vec![Span::styled(
+            format!("{mark} {label}"),
+            Style::default().fg(color),
+        )];
+        if !self.info.version.is_empty() {
+            spans.push(ui::muted(format!(" · {}", self.info.version)));
+        }
+        spans.push(ui::muted(format!(
+            " · 容器 {} · 镜像 {} · 卷 {}",
+            self.containers.len(),
+            self.images.len(),
+            self.volumes.len()
+        )));
+        if self.page == Page::Cleanup {
+            spans.push(ui::muted(format!(" · VM {}", self.vm.rows.len())));
+        }
+        spans
     }
-    fn draw_containers(&self, f: &mut Frame, a: ratatui::layout::Rect) {
-        let xs = self.filtered_containers();
-        let rows = xs
+    fn notice(&self) -> Option<(Tone, String)> {
+        (!self.message.is_empty()).then(|| (tone_for(&self.message), self.message.clone()))
+    }
+    fn draw_filter(&self, f: &mut Frame, footer: Rect) {
+        let (input, placeholder) = if self.logs.is_some() {
+            (&self.log_filter, "日志过滤 · Enter 保留 · Esc 取消")
+        } else {
+            (&self.filter, "输入后 Enter 保留 · Esc 取消")
+        };
+        widgets::filter_bar(f, footer, "过滤", input, placeholder);
+    }
+    fn draw_containers(&mut self, f: &mut Frame, area: Rect) {
+        let rows = self
+            .filtered_containers()
             .iter()
             .map(|c| {
                 let project = c
@@ -1387,86 +1483,65 @@ impl App {
                     .get("com.docker.compose.project")
                     .map(String::as_str)
                     .unwrap_or("-");
-                let n = c
+                let name = c
                     .names
                     .first()
                     .map(|s| s.trim_start_matches('/'))
                     .unwrap_or(&c.id);
-                let ports = compact_port_mappings(c);
                 let stat = self.stats.get(&c.id);
                 vec![
-                    format!("{project}/{n}"),
+                    format!("{project}/{name}"),
                     c.image.clone(),
                     compact_status(&c.status),
-                    ports,
+                    compact_port_mappings(c),
                     stat.map(|s| format!("{:.1}%", s.cpu))
                         .unwrap_or_else(|| "--".into()),
-                    stat.map(|s| {
-                        format!(
-                            "{}/{}",
-                            ui::theme::bytes(s.memory),
-                            ui::theme::bytes(s.limit)
-                        )
-                    })
-                    .unwrap_or_else(|| "--".into()),
+                    stat.map(|s| format!("{}/{}", bytes(s.memory), bytes(s.limit)))
+                        .unwrap_or_else(|| "--".into()),
                 ]
             })
             .collect();
-        self.draw_table(
-            f,
-            a,
-            &format!(" 容器 {} ", xs.len()),
-            vec!["项目 / 容器", "镜像", "状态", "端口", "CPU", "内存"],
-            rows,
-            &[
-                Constraint::Percentage(24),
-                Constraint::Percentage(17),
-                Constraint::Percentage(17),
-                Constraint::Percentage(19),
-                Constraint::Percentage(8),
-                Constraint::Percentage(13),
-            ],
-            self.selected,
-        )
+        let geometry = if area.width >= WIDE_LAYOUT {
+            self.draw_table(
+                f,
+                area,
+                "容器",
+                &CONTAINER_HEADERS,
+                rows,
+                &CONTAINER_WIDTHS,
+                self.selected,
+            )
+        } else {
+            let rows = rows
+                .into_iter()
+                .map(|mut row| {
+                    row.truncate(4);
+                    row
+                })
+                .collect();
+            self.draw_table(
+                f,
+                area,
+                "容器",
+                &CONTAINER_HEADERS_COMPACT,
+                rows,
+                &CONTAINER_WIDTHS_COMPACT,
+                self.selected,
+            )
+        };
+        self.table = geometry;
     }
     #[allow(clippy::too_many_arguments)]
     fn draw_table(
         &self,
         f: &mut Frame,
-        area: ratatui::layout::Rect,
+        area: Rect,
         title: &str,
-        headers: Vec<&str>,
+        headers: &[(&str, Alignment)],
         rows: Vec<Vec<String>>,
         widths: &[Constraint],
         selected: usize,
-    ) {
-        let matcher = Matcher::new(&self.filter);
-        let unfiltered = self.filter.is_empty();
-        let rows = rows
-            .into_iter()
-            .map(|row| {
-                row.into_iter()
-                    .enumerate()
-                    .map(|(index, cell)| {
-                        let line = if unfiltered {
-                            Line::from(cell)
-                        } else {
-                            self.search_cache.highlight(&matcher, &cell)
-                        };
-                        if headers.get(index).is_some_and(|label| {
-                            matches!(
-                                *label,
-                                "大小" | "占用" | "可回收" | "CPU" | "内存" | "虚拟" | "引用"
-                            )
-                        }) {
-                            line.right_aligned()
-                        } else {
-                            line
-                        }
-                    })
-                    .collect()
-            })
-            .collect();
+    ) -> TableGeometry {
         let total = match self.page {
             Page::Containers => self.containers.len(),
             Page::Images => self.images.len(),
@@ -1475,58 +1550,102 @@ impl App {
             Page::Cleanup => cleanup::entries(&self.disk).len(),
             Page::Overview => 0,
         };
-        ui::table_highlighted(
-            f,
-            area,
-            &if self.filter.is_empty() {
-                format!("{title} · {}", self.len())
-            } else {
-                format!("{title} · {}/{} · /{}", self.len(), total, self.filter)
-            },
-            headers,
-            rows,
-            widths,
-            selected,
-        );
-        if self.len() == 0 {
-            let inner = ratatui::layout::Rect::new(
-                area.x.saturating_add(1),
-                area.y.saturating_add(2),
-                area.width.saturating_sub(2),
-                area.height.saturating_sub(3),
+        let len = rows.len();
+        let count = if self.filter.is_empty() {
+            format!("{len} 项")
+        } else {
+            format!("{len}/{total}")
+        };
+        let title = if self.filter.is_empty() {
+            title.to_owned()
+        } else {
+            format!("{title} · /{}", self.filter.as_str())
+        };
+        let unfiltered = self.filter.is_empty();
+        let matcher = Matcher::new(&self.filter);
+        let rows = rows
+            .into_iter()
+            .map(|row| {
+                row.into_iter()
+                    .map(|cell| {
+                        if unfiltered {
+                            Line::from(cell)
+                        } else {
+                            self.search_cache.highlight(&matcher, &cell)
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        // Sorting only applies to the container list; the arrow marks the column
+        // whose order the `o` key cycles through.
+        let sort = match self.page {
+            Page::Containers if self.sort > 0 => Some((self.sort, true)),
+            _ => None,
+        };
+        let geometry = DataTable::new(&title, headers, widths, rows)
+            .count(Some(ui::muted(count)))
+            .selected(Some(selected))
+            .sort(sort)
+            .draw(f, area);
+        if geometry.len == 0 {
+            self.draw_list_state(f, geometry.body);
+        }
+        geometry
+    }
+    fn draw_list_state(&self, f: &mut Frame, area: Rect) {
+        if area.width == 0 || area.height == 0 {
+            return;
+        }
+        if self.page == Page::Cleanup && self.vm_section {
+            list_state(
+                f,
+                area,
+                ListState::Empty,
+                "暂无 VM 项目 · r 刷新 · Tab 返回 Docker",
             );
-            if self.page == Page::Cleanup && self.vm_section {
-                ui::list_state(
-                    f,
-                    inner,
-                    ui::ListState::Empty,
-                    "暂无 VM 项目 · r 刷新 · Tab 返回 Docker",
-                );
-            } else if let Some(reason) = &self.load_error {
-                ui::list_state(
-                    f,
-                    inner,
-                    ui::ListState::Error,
-                    &format!("{reason} · 检查 Docker socket；自动重试中"),
-                );
-            } else if !self.online {
-                ui::list_state(
-                    f,
-                    inner,
-                    ui::ListState::Loading,
-                    "正在连接 Docker · 可用 1–5 切换子页",
-                );
-            } else {
-                ui::list_state(
-                    f,
-                    inner,
-                    ui::ListState::Empty,
-                    "无匹配项 · Esc 清除过滤；1–5 切换子页",
-                );
-            }
+        } else if let Some(reason) = &self.load_error {
+            list_state(
+                f,
+                area,
+                ListState::Error,
+                &format!("{reason} · 检查 Docker socket；自动重试中"),
+            );
+        } else if !self.online {
+            list_state(
+                f,
+                area,
+                ListState::Loading,
+                "正在连接 Docker · 可用 1–5 切换子页",
+            );
+        } else if !self.filter.is_empty() {
+            list_state(
+                f,
+                area,
+                ListState::Empty,
+                "无匹配项 · Esc 清除过滤；1–5 切换子页",
+            );
+        } else {
+            // A real empty list is not a filter miss: give it its own wording and
+            // a next step instead of the misleading "clear the filter" hint.
+            let (title, hint) = match self.page {
+                Page::Containers => ("没有容器", "运行容器后自动刷新 · 1–5 切换子页"),
+                Page::Images => ("没有镜像", "构建或拉取镜像后自动刷新 · 1–5 切换子页"),
+                Page::Volumes => ("没有卷", "创建容器或卷后自动刷新 · 1–5 切换子页"),
+                Page::Cleanup => ("没有可清理项", "空间已是最简 · Tab 切换 Docker / VM"),
+                Page::Overview => ("暂无数据", ""),
+            };
+            widgets::empty_state(
+                f,
+                area,
+                ListState::Empty.symbol(),
+                title,
+                hint,
+                ListState::Empty.tone(),
+            );
         }
     }
-    fn draw_images(&self, f: &mut Frame, a: ratatui::layout::Rect) {
+    fn draw_images(&mut self, f: &mut Frame, area: Rect) {
         let rows = self
             .filtered_images()
             .iter()
@@ -1534,7 +1653,7 @@ impl App {
                 vec![
                     short(&i.id).to_string(),
                     i.tags.first().cloned().unwrap_or_else(|| "<悬空>".into()),
-                    ui::theme::bytes(i.size),
+                    bytes(i.size),
                     if crate::api::is_dangling(&i.tags) {
                         "悬空".to_string()
                     } else {
@@ -1543,22 +1662,37 @@ impl App {
                 ]
             })
             .collect();
-        self.draw_table(
-            f,
-            a,
-            &format!(" 镜像 {} ", self.images.len()),
-            vec!["ID", "标签", "大小", "标记"],
-            rows,
-            &[
-                Constraint::Percentage(30),
-                Constraint::Percentage(42),
-                Constraint::Percentage(16),
-                Constraint::Percentage(12),
-            ],
-            self.selected,
-        )
+        let geometry = if area.width >= WIDE_LAYOUT {
+            self.draw_table(
+                f,
+                area,
+                "镜像",
+                &IMAGE_HEADERS,
+                rows,
+                &IMAGE_WIDTHS,
+                self.selected,
+            )
+        } else {
+            let rows = rows
+                .into_iter()
+                .map(|mut row| {
+                    row.truncate(3);
+                    row
+                })
+                .collect();
+            self.draw_table(
+                f,
+                area,
+                "镜像",
+                &IMAGE_HEADERS_COMPACT,
+                rows,
+                &IMAGE_WIDTHS_COMPACT,
+                self.selected,
+            )
+        };
+        self.table = geometry;
     }
-    fn draw_volumes(&self, f: &mut Frame, a: ratatui::layout::Rect) {
+    fn draw_volumes(&mut self, f: &mut Frame, area: Rect) {
         let rows = self
             .filtered_volumes()
             .iter()
@@ -1571,7 +1705,7 @@ impl App {
                             if u.size < 0 {
                                 "未知".into()
                             } else {
-                                ui::theme::bytes(u.size as u64)
+                                bytes(u.size as u64)
                             }
                         })
                         .unwrap_or_else(|| "未知".into()),
@@ -1591,19 +1725,16 @@ impl App {
                 ]
             })
             .collect();
-        self.draw_table(
+        let geometry = self.draw_table(
             f,
-            a,
-            &format!(" 卷 {}  · d 预览 · 卷需输入名称确认 ", self.volumes.len()),
-            vec!["卷名", "大小", "状态"],
+            area,
+            "卷",
+            &VOLUME_HEADERS,
             rows,
-            &[
-                Constraint::Percentage(62),
-                Constraint::Percentage(18),
-                Constraint::Percentage(20),
-            ],
+            &VOLUME_WIDTHS,
             self.selected,
-        )
+        );
+        self.table = geometry;
     }
     fn vm_rows(&self) -> Vec<&vm::Row> {
         let empty = self.filter.is_empty();
@@ -1684,77 +1815,105 @@ impl App {
             let _ = tx.send(Update::Cleaned(report)).await;
         }));
     }
-    fn draw_cleanup(&self, f: &mut Frame, a: ratatui::layout::Rect) {
-        let areas = ratatui::layout::Layout::vertical([Constraint::Length(10), Constraint::Min(3)])
-            .split(a);
+    fn draw_cleanup(&mut self, f: &mut Frame, area: Rect) {
+        let chunks = Layout::vertical([
+            Constraint::Length(1),
+            Constraint::Length(1),
+            Constraint::Length(8),
+            Constraint::Length(1),
+            Constraint::Min(3),
+        ])
+        .split(area);
+        let sub_tabs = [Tab::new("Docker"), Tab::new("VM")];
+        f.render_widget(
+            Paragraph::new(widgets::tabs_line(&sub_tabs, usize::from(self.vm_section))),
+            chunks[0],
+        );
         let plan = cleanup::selected(&cleanup::entries(&self.disk), &self.picked);
-        let summary = format!(
-            "{}\n{}\nDocker 所选 {} 项 · 预计释放 {} · 卷数据不可恢复",
-            cleanup::summary(&self.disk),
-            self.vm.summary(),
+        // The aligned header of `cleanup::summary` is redundant inside the card;
+        // the per-kind lines stay so no accounting information is lost.
+        let mut summary: Vec<String> = cleanup::summary(&self.disk)
+            .lines()
+            .skip(1)
+            .map(str::to_owned)
+            .collect();
+        summary.push(self.vm.summary());
+        summary.push(format!(
+            "Docker 所选 {} 项 · 预计释放 {} · 卷数据不可恢复",
             plan.len(),
             cleanup::estimate(&plan)
+        ));
+        let inner = widgets::card_titled(
+            f,
+            chunks[2],
+            "Docker + VM 空间",
+            false,
+            Some(ui::muted("VM 严格只读")),
         );
         f.render_widget(
-            Paragraph::new(summary)
-                .style(ui::base())
-                .block(ui::block(" Docker + VM 空间 · VM 严格只读 ", true)),
-            areas[0],
+            Paragraph::new(summary.join("\n")).style(widgets::body_style()),
+            inner,
         );
+        let wide = area.width >= WIDE_LAYOUT;
         if self.vm_section {
             let rows = self
                 .vm_rows()
                 .iter()
                 .map(|r| {
+                    let path = r
+                        .path
+                        .as_ref()
+                        .map(|p| {
+                            format!(
+                                "…/{}/{}",
+                                p.parent()
+                                    .and_then(|d| d.file_name())
+                                    .unwrap_or_default()
+                                    .to_string_lossy(),
+                                p.file_name().unwrap_or_default().to_string_lossy()
+                            )
+                        })
+                        .unwrap_or_else(|| r.note.clone());
                     vec![
                         r.uri.trim_start_matches("qemu:///").into(),
                         r.kind.clone(),
                         r.owner.clone(),
-                        r.path
-                            .as_ref()
-                            .map(|p| {
-                                format!(
-                                    "…/{}/{}",
-                                    p.parent()
-                                        .and_then(|d| d.file_name())
-                                        .unwrap_or_default()
-                                        .to_string_lossy(),
-                                    p.file_name().unwrap_or_default().to_string_lossy()
-                                )
-                            })
-                            .unwrap_or_else(|| r.note.clone()),
+                        path,
                         cleanup::bytes(r.actual).replace(".0 ", " "),
                         cleanup::bytes(r.virtual_size).replace(".0 ", " "),
                     ]
                 })
                 .collect();
-            self.draw_table(
-                f,
-                areas[1],
-                &format!(" VM · 大小降序 · Tab 返回 Docker · /{} ", self.filter),
-                vec![
-                    "连接",
-                    "类型",
-                    "虚拟机/池",
-                    "路径（Enter 完整）",
-                    "占用",
-                    "虚拟",
-                ],
-                rows,
-                &[
-                    Constraint::Length(7),
-                    Constraint::Length(12),
-                    Constraint::Length(15),
-                    Constraint::Min(10),
-                    Constraint::Length(9),
-                    Constraint::Length(9),
-                ],
-                self.selected,
-            );
+            let geometry = if wide {
+                self.draw_table(
+                    f,
+                    chunks[4],
+                    "清理 · VM",
+                    &VM_HEADERS,
+                    rows,
+                    &VM_WIDTHS,
+                    self.selected,
+                )
+            } else {
+                let rows = rows
+                    .into_iter()
+                    .map(|row| vec![row[2].clone(), row[4].clone(), row[5].clone()])
+                    .collect();
+                self.draw_table(
+                    f,
+                    chunks[4],
+                    "清理 · VM",
+                    &VM_HEADERS_COMPACT,
+                    rows,
+                    &VM_WIDTHS_COMPACT,
+                    self.selected,
+                )
+            };
+            self.table = geometry;
             return;
         }
-        let entries = self.cleanup_entries();
-        let rows = entries
+        let rows = self
+            .cleanup_entries()
             .iter()
             .map(|e| {
                 vec![
@@ -1787,84 +1946,106 @@ impl App {
                 ]
             })
             .collect();
-        self.draw_table(
-            f,
-            areas[1],
-            &format!(
-                " Docker · 大小降序 · /{} · Space 多选 · Tab VM ",
-                self.filter
-            ),
-            vec!["选", "类型", "名称 / ID", "占用", "可回收", "状态"],
-            rows,
-            &[
-                Constraint::Length(3),
-                Constraint::Length(8),
-                Constraint::Min(10),
-                Constraint::Length(9),
-                Constraint::Length(9),
-                Constraint::Length(18),
-            ],
-            self.selected,
-        );
+        let geometry = if wide {
+            self.draw_table(
+                f,
+                chunks[4],
+                "清理 · Docker",
+                &CLEANUP_HEADERS,
+                rows,
+                &CLEANUP_WIDTHS,
+                self.selected,
+            )
+        } else {
+            let rows = rows
+                .into_iter()
+                .map(|row| {
+                    vec![
+                        row[0].clone(),
+                        row[1].clone(),
+                        row[2].clone(),
+                        row[3].clone(),
+                        row[5].clone(),
+                    ]
+                })
+                .collect();
+            self.draw_table(
+                f,
+                chunks[4],
+                "清理 · Docker",
+                &CLEANUP_HEADERS_COMPACT,
+                rows,
+                &CLEANUP_WIDTHS_COMPACT,
+                self.selected,
+            )
+        };
+        self.table = geometry;
     }
-    fn draw_overview(&self, f: &mut Frame, a: ratatui::layout::Rect) {
-        let body = format!("Docker Engine {}\n\n{}\n{}\n\n5 Docker + VM 空间：Tab/v 切分区，VM 严格只读。\nS 停止 daemon + docker-proxy（另行确认）。", self.info.version, cleanup::summary(&self.disk),self.vm.summary());
+    fn draw_overview(&self, f: &mut Frame, area: Rect) {
+        let body = format!(
+            "Docker Engine {}\n\n{}\n\n{}\n\n5 Docker + VM 空间：Tab/v 切分区，VM 严格只读。\nS 停止 daemon + docker-proxy（另行确认）。",
+            self.info.version,
+            cleanup::summary(&self.disk),
+            self.vm.summary()
+        );
+        let count =
+            (!self.info.version.is_empty()).then(|| ui::muted(format!("v{}", self.info.version)));
+        let inner = widgets::card_titled(f, area, "Docker Engine 概览", false, count);
         f.render_widget(
             Paragraph::new(body)
-                .style(ui::base())
-                .block(ui::block(" Docker Engine 概览 ", true))
+                .style(widgets::body_style())
                 .wrap(Wrap { trim: false }),
-            a,
+            inner,
         );
     }
-    fn draw_logs(&self, f: &mut Frame, a: ratatui::layout::Rect) {
+    fn draw_logs(&self, f: &mut Frame, area: Rect) {
         let matcher = Matcher::new(&self.log_filter);
         let visible: Vec<_> = self
             .log_lines
             .iter()
-            .filter(|s| self.search_cache.matches(&matcher, s))
+            .filter(|line| self.search_cache.matches(&matcher, line))
             .collect();
+        let mut title = format!(
+            "实时日志 · {} · {}/{}",
+            self.logs.as_deref().map(short).unwrap_or(""),
+            visible.len(),
+            self.log_lines.len()
+        );
+        if !self.log_filter.is_empty() {
+            title.push_str(&format!(" · /{}", self.log_filter.as_str()));
+        }
+        let inner = widgets::card(f, area, &title, true);
+        if inner.width == 0 || inner.height == 0 {
+            return;
+        }
+        let width = inner.width as usize;
         let end = visible.len().saturating_sub(self.log_scroll);
-        let start = end.saturating_sub((a.height as usize).saturating_sub(2));
-        let mut body = visible
+        let start = end.saturating_sub(inner.height as usize);
+        let lines: Vec<Line> = visible
             .iter()
             .skip(start)
             .take(end - start)
-            .map(|s| {
-                let text = ui::theme::clip(s, (a.width as usize).saturating_sub(2));
+            .map(|line| {
+                let text = clip(line, width);
                 let ranges = self
                     .search_cache
                     .find(&matcher, &text)
-                    .map(|m| m.ranges)
+                    .map(|found| found.ranges)
                     .unwrap_or_default();
-                ui::search::highlight(&text, &ranges)
+                highlight(&text, &ranges)
             })
-            .collect::<Vec<_>>();
-        if visible.is_empty() {
-            body.push(Line::from("无匹配日志 · Esc 清除过滤"));
-        }
-        f.render_widget(
-            Paragraph::new(body)
-                .style(ui::base())
-                .block(ui::block(
-                    format!(
-                        " 实时日志 · {} · {}/{} · /{} ",
-                        self.logs.as_deref().map(short).unwrap_or(""),
-                        visible.len(),
-                        self.log_lines.len(),
-                        self.log_filter
-                    ),
-                    true,
-                ))
-                .wrap(Wrap { trim: false }),
-            a,
-        );
-        if self.filtering {
-            self.draw_filter(
+            .collect();
+        if lines.is_empty() {
+            widgets::empty_state(
                 f,
-                &self.log_filter,
-                ratatui::layout::Rect::new(a.x, a.y, a.width, a.height.saturating_add(2)),
+                inner,
+                "·",
+                "无匹配日志",
+                "Esc 清除过滤 · / 修改过滤",
+                Tone::Info,
             );
+        } else {
+            f.render_widget(Paragraph::new(lines).style(widgets::body_style()), inner);
         }
     }
 }
@@ -1879,20 +2060,75 @@ fn compose_project_ids(containers: &[Container], project: &str) -> Vec<String> {
         .map(|c| c.id.clone())
         .collect()
 }
-fn tab_at(column: u16) -> Option<usize> {
-    use unicode_width::UnicodeWidthStr;
-    let mut start = 1u16;
-    for (index, label) in ["1 容器", "2 镜像", "3 卷", "4 概览", "5 空间"]
-        .iter()
-        .enumerate()
+/// Semantic tone of a transient application message. The symbol that comes with
+/// the tone carries the meaning, so the mapping only needs to be a useful hint.
+fn tone_for(message: &str) -> Tone {
+    if message.contains("失败")
+        || message.contains("无法")
+        || message.contains("错误")
+        || message.contains("不可")
     {
-        let width = label.width() as u16 + 2;
-        if (start..start + width).contains(&column) {
-            return Some(index);
-        }
-        start += width + 2;
+        Tone::Error
+    } else if message.starts_with('已') || message.contains("完成") {
+        Tone::Success
+    } else {
+        Tone::Info
     }
-    None
+}
+/// The frozen cleanup flow is a modal: preview/confirm are plain text dialogs,
+/// the volume stage needs a real input field next to the phrase to retype.
+fn draw_cleanup_flow(f: &mut Frame, flow: &Flow) {
+    if flow.stage != Stage::Volumes {
+        let (title, tone) = match flow.stage {
+            Stage::Preview => ("清理预览", Tone::Action),
+            _ => ("清理二次确认", Tone::Warning),
+        };
+        modal::dialog(f, title, &flow.body(), tone, "Esc 取消");
+        return;
+    }
+    let height = 10.min(f.area().height.saturating_sub(2).max(4));
+    let rect = modal::centered(f.area(), 72, height);
+    let inner = modal::panel(f, rect, "确认清理卷", Tone::Warning);
+    if inner.width == 0 || inner.height < 7 {
+        return;
+    }
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            clip(
+                "卷数据不可恢复！每个卷均需单独确认。输入以下完整文本，再按 Enter：",
+                inner.width as usize,
+            ),
+            Style::default().fg(BRIGHTFG),
+        )),
+        Rect::new(inner.x, inner.y, inner.width, 1),
+    );
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            clip(&flow.volume_phrase(), inner.width as usize),
+            Style::default().fg(YELLOW),
+        )),
+        Rect::new(inner.x, inner.y + 2, inner.width, 1),
+    );
+    modal::field(
+        f,
+        Rect::new(inner.x, inner.y + 4, inner.width, 1),
+        "输入",
+        true,
+        &flow.input,
+    );
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            clip("Enter 确认 · Esc 取消", inner.width as usize),
+            Style::default().fg(MUTED),
+        ))
+        .alignment(Alignment::Right),
+        Rect::new(
+            inner.x,
+            inner.y + inner.height.saturating_sub(1),
+            inner.width,
+            1,
+        ),
+    );
 }
 fn api_update_is_current(update_epoch: u64, current_epoch: u64, stopped: bool) -> bool {
     !stopped && update_epoch == current_epoch
@@ -1904,18 +2140,6 @@ fn cap_log_buffer(buffer: &mut Vec<u8>, max_bytes: usize) -> bool {
     } else {
         false
     }
-}
-fn table_click_index(
-    selected: usize,
-    visible_rows: usize,
-    clicked_row: usize,
-    len: usize,
-) -> usize {
-    if len == 0 || visible_rows == 0 {
-        return 0;
-    }
-    let offset = selected.saturating_add(1).saturating_sub(visible_rows);
-    offset.saturating_add(clicked_row).min(len - 1)
 }
 fn stopped_key_allowed(code: KeyCode) -> bool {
     matches!(
@@ -2216,17 +2440,94 @@ mod stop_policy_tests {
         }
     }
     #[test]
-    fn tabs_follow_rendered_unicode_cell_widths() {
-        assert_eq!(tab_at(2), Some(0));
-        assert_eq!(tab_at(14), Some(1));
-        assert_eq!(tab_at(26), Some(2));
-        assert_eq!(tab_at(34), Some(3));
+    fn mouse_navigation_uses_the_rendered_shell_and_table_geometry() {
+        let mut app = test_app();
+        app.online = true;
+        app.containers = (0..20)
+            .map(|index| {
+                serde_json::from_value(serde_json::json!({
+                    "Id": format!("id{index}"),
+                    "Names": [format!("/c{index}")],
+                    "Image": "img",
+                    "State": "running",
+                    "Status": "Up",
+                }))
+                .unwrap()
+            })
+            .collect();
+        app.selected = 19;
+        let size = ratatui::layout::Size::new(100, 24);
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 24)).unwrap();
+        terminal.draw(|f| app.draw(f)).unwrap();
+        assert_eq!(app.nav.len(), 5);
+        let tab = app.nav[1];
+        app.mouse(
+            MouseEvent {
+                kind: MouseEventKind::Down(crossterm::event::MouseButton::Left),
+                column: tab.x + 1,
+                row: tab.y,
+                modifiers: KeyModifiers::NONE,
+            },
+            size,
+        );
+        assert!(app.page == Page::Images);
+        app.page = Page::Containers;
+        app.selected = 19;
+        terminal.draw(|f| app.draw(f)).unwrap();
+        let geometry = app.table;
+        assert_eq!(geometry.len, 20);
+        assert!(geometry.offset > 0);
+        app.mouse(
+            MouseEvent {
+                kind: MouseEventKind::Down(crossterm::event::MouseButton::Left),
+                column: geometry.area.x + 4,
+                row: geometry.body.y,
+                modifiers: KeyModifiers::NONE,
+            },
+            size,
+        );
+        assert_eq!(app.selected, geometry.offset);
     }
     #[test]
-    fn table_click_uses_the_scroll_offset_for_long_lists() {
-        assert_eq!(table_click_index(0, 10, 7, 30), 7);
-        assert_eq!(table_click_index(19, 10, 4, 30), 14);
-        assert_eq!(table_click_index(29, 10, 9, 30), 29);
+    fn logs_cleanup_flow_and_report_overlays_render_without_panics() {
+        let mut app = test_app();
+        app.online = true;
+        app.logs = Some("abcdef1234567890".into());
+        app.log_lines = vec!["first log".into(), "香港 日志".into()];
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+        terminal.draw(|f| app.draw(f)).unwrap();
+        app.filtering = true;
+        app.log_filter.set("香港");
+        terminal.draw(|f| app.draw(f)).unwrap();
+        app.filtering = false;
+        app.logs = None;
+        let entry = Entry {
+            kind: Kind::Cache,
+            id: "cache:1".into(),
+            name: "build cache".into(),
+            size: Some(1024),
+            reclaim: Some(1024),
+            blocked: None,
+        };
+        let mut flow = Flow::new(vec![entry]).unwrap();
+        app.cleanup_flow = Some(flow.clone());
+        terminal.draw(|f| app.draw(f)).unwrap();
+        flow.stage = Stage::Volumes;
+        app.cleanup_flow = Some(flow);
+        terminal.draw(|f| app.draw(f)).unwrap();
+        app.cleanup_flow = None;
+        app.cleanup_report = Some(Report {
+            lines: vec!["done".into(), "skipped 1".into()],
+            failed: 0,
+        });
+        terminal.draw(|f| app.draw(f)).unwrap();
+        app.cleanup_report = None;
+        app.help = true;
+        terminal.draw(|f| app.draw(f)).unwrap();
+        let mut tiny = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 14)).unwrap();
+        tiny.draw(|f| app.draw(f)).unwrap();
     }
     #[test]
     fn long_log_fragments_are_bounded_and_cleared() {

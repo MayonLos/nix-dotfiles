@@ -1,8 +1,8 @@
 ---
 summary: One Dark 配色令牌、用色规则、字体和桌面现行尺寸
 read_when: 调整任何界面的颜色、字体、圆角、间距、透明度或动效
-code: [aspects/appearance/appearance/onedark.nix, aspects/desktop/mango-session/mango.nix, aspects/desktop/noctalia-shell/noctalia.nix, aspects/desktop/noctalia-shell/services.nix, aspects/desktop/session-support/gtk.nix]
-checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session]
+code: [aspects/appearance/appearance/onedark.nix, aspects/desktop/mango-session/mango.nix, aspects/desktop/noctalia-shell/noctalia.nix, aspects/desktop/noctalia-shell/services.nix, aspects/desktop/session-support/gtk.nix, packages/mayon-tui/crates/ui]
+checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session, mayon-tui, bilitui]
 ---
 
 # 视觉规范
@@ -65,6 +65,10 @@ checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session]
 | OSD | Noctalia 音量/亮度/麦克风胶囊：底部居中（`bottom_center`，`offset_y` 48），避开右上通知；锁定键提示由合成器 IPC 转发 | `noctalia-shell/noctalia.nix` |
 | 壁纸 | Noctalia 绘制当前壁纸，背景色 bg；默认图由 appearance 提供。壁纸面板浏览 `~/Pictures/Wallpapers`：`managed/` 为 18 张内置图，`local/` 归用户 | `noctalia-shell/noctalia.nix` |
 | 锁屏 | Noctalia 锁屏覆盖层，认证走登录 PAM 栈 | `noctalia-shell/services.nix` |
+
+## TUI（mayon-ui）
+
+Rust TUI（`packages/mayon-tui` 与 `bilitui`）共用 `packages/mayon-tui/crates/ui` 设计系统：整屏 `Color::Reset` 画布继承 Kitty 的 One Dark 背景与 0.96 透明度；卡片用 `BG`、浮层 `SURFACE`、选中底 `SELECTION`，焦点边框 blue、其余 selection；顶部是标题 + 下划线导航（当前项蓝色编号 + brightFg 文本）与右对齐上下文，底部一条快捷键栏，通知在右下；选中行为 `SELECTION` 底 + 蓝色 `▎` 标记；状态色只染文字/符号。最小 72×18，<100 列隐藏编号与上下文，窄屏由各页隐藏次要列。组件与行为以 `crates/ui/src/shell.rs`、`widgets.rs` 为准（`checks.mayon-tui`、`checks.bilitui` 覆盖构建与测试）。
 
 ## 顶栏透明度
 

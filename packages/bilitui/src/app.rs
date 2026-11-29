@@ -14,13 +14,17 @@ use mayon_ui::{
     self as ui,
     input::TextInput,
     search::{Matcher, SearchCache},
+    shell::Shell,
+    text,
     theme::*,
+    widgets::{self, DataTable},
+    ListState, Tone,
 };
 use ratatui::{
-    layout::{Constraint, Layout, Rect},
+    layout::{Alignment, Constraint, Layout, Rect},
     style::Style,
     text::{Line, Span},
-    widgets::{Block, Paragraph, Wrap},
+    widgets::{Paragraph, Wrap},
     Frame,
 };
 use serde_json::Value;
@@ -31,8 +35,18 @@ use std::{
 };
 use tokio::sync::mpsc;
 
-const TABS: [&str; 9] = [
-    "推荐", "热门", "排行", "动态", "搜索", "收藏", "稍后", "历史", "下载",
+/// Page tabs: the shell numbers them on wide terminals and drops the numbers on
+/// compact ones. Labels keep the historical page order (1–9 shortcuts).
+const TABS: [ui::Tab<'static>; 9] = [
+    ui::Tab::numbered(1, "推荐"),
+    ui::Tab::numbered(2, "热门"),
+    ui::Tab::numbered(3, "排行"),
+    ui::Tab::numbered(4, "动态"),
+    ui::Tab::numbered(5, "搜索"),
+    ui::Tab::numbered(6, "收藏"),
+    ui::Tab::numbered(7, "稍后"),
+    ui::Tab::numbered(8, "历史"),
+    ui::Tab::numbered(9, "下载"),
 ];
 const HELP:&str="1–9 切页 · j/k / ↑↓ / 滚轮 移动 · Enter 详情 / 打开 UP / 收藏夹\np 播放 · [ / ] 分 P · Q 清晰度（0 最高可用） · r 相关推荐\nu UP 投稿 · g 合集 · n / N 下一页 / 上一页 · R 刷新\ns 搜索 · Tab 切换视频/UP · / 本地过滤 · Esc 返回/清除过滤\nl 点赞 · c 投币（确认后投 1 枚） · f 选择收藏夹 · w 稍后再看\nv 下载视频 · a 下载音频 · A 下载当前视频全部分 P · G 下载合集\ny 复制链接（OSC52） · d 下次播放弹幕开关 · h 历史回报开关\nL 扫码登录（Esc 取消） · ? 帮助 · q 退出\n搜索输入：↑↓ 选历史/建议 · Tab 获取建议（单次请求）\n下载串行执行；退出会取消未完成任务，不覆盖已有文件。";
 #[derive(Clone)]
@@ -155,7 +169,12 @@ pub struct App {
     image_requested: String,
     image_rect: Option<Rect>,
     list_rect: Rect,
+    /// Data-row region of the last drawn list card, used for mouse hit testing.
+    list_body: Rect,
+    /// Absolute index of the first visible data row (from the table geometry).
     list_offset: usize,
+    /// Clickable tab rectangles reported by the shell header of this frame.
+    tab_areas: Vec<Rect>,
     context_mid: Option<u64>,
     context_folder: Option<u64>,
     kitty: bool,
@@ -245,7 +264,9 @@ impl App {
             image_requested: String::new(),
             image_rect: None,
             list_rect: Rect::default(),
+            list_body: Rect::default(),
             list_offset: 0,
+            tab_areas: Vec::new(),
             context_mid: None,
             context_folder: None,
             kitty: std::env::var("TERM").is_ok_and(|s| s.contains("kitty"))
@@ -1308,32 +1329,23 @@ impl App {
                 MouseEventKind::ScrollDown => self.select(1),
                 MouseEventKind::ScrollUp => self.select(-1),
                 MouseEventKind::Down(event::MouseButton::Left) => {
-                    if mouse.row == 1 {
-                        let mut x = 1;
-                        for (page, label) in TABS.iter().enumerate() {
-                            let width = unicode_width::UnicodeWidthStr::width(*label) as u16 + 4;
-                            if mouse.column >= x && mouse.column < x + width {
-                                self.page = page;
-                                self.pn = 1;
-                                self.context_mid = None;
-                                self.context_folder = None;
-                                self.detail = None;
-                                self.selected = 0;
-                                self.filter.clear();
-                                self.filtering = false;
-                                self.refresh();
-                                break;
-                            }
-                            x += width;
-                        }
-                    } else if self.list_rect.contains((mouse.column, mouse.row).into())
-                        && mouse.row >= self.list_rect.y.saturating_add(2)
-                        && mouse.row < self.list_rect.bottom().saturating_sub(1)
-                        && mouse.column > self.list_rect.x
-                        && mouse.column < self.list_rect.right().saturating_sub(1)
-                    {
-                        self.selected =
-                            self.list_offset + (mouse.row - self.list_rect.y - 2) as usize;
+                    let tab = self
+                        .tab_areas
+                        .iter()
+                        .position(|area| area.contains((mouse.column, mouse.row).into()));
+                    if let Some(page) = tab {
+                        self.page = page;
+                        self.pn = 1;
+                        self.context_mid = None;
+                        self.context_folder = None;
+                        self.detail = None;
+                        self.selected = 0;
+                        self.filter.clear();
+                        self.filtering = false;
+                        self.refresh();
+                    } else if self.list_body.contains((mouse.column, mouse.row).into()) {
+                        self.selected = self.list_offset
+                            + usize::from(mouse.row.saturating_sub(self.list_body.y));
                         let len = if self.page == 8 {
                             self.filtered_queue().len()
                         } else {
@@ -1430,6 +1442,64 @@ impl App {
         Ok(())
     }
     fn draw(&mut self, frame: &mut Frame) {
+        self.sync_notice();
+        self.image_rect = None;
+        let chrome = self.chrome();
+        let layout = ui::shell::shell(frame, frame.area(), &chrome);
+        self.tab_areas = layout.tab_areas;
+        if layout.too_small {
+            self.list_rect = Rect::default();
+            self.list_body = Rect::default();
+            return;
+        }
+        if self.page == 8 {
+            self.draw_downloads(frame, layout.body);
+        } else {
+            let wide = layout.body.width >= 110 && self.current().is_some();
+            if wide {
+                let parts =
+                    Layout::horizontal([Constraint::Percentage(58), Constraint::Percentage(42)])
+                        .spacing(1)
+                        .split(layout.body);
+                self.draw_list(frame, parts[0]);
+                self.draw_detail(frame, parts[1]);
+            } else if self.detail.is_some() {
+                self.draw_detail(frame, layout.body);
+            } else {
+                self.draw_list(frame, layout.body);
+            }
+        }
+        if self.filtering {
+            // Keep the five-second notice visible: the input takes the footer
+            // space the hint would use, not the whole row.
+            let mut footer = layout.footer;
+            if let Some((text, tone)) = self.notice_display.visible() {
+                let text = text::clip(text, layout.footer.width.saturating_sub(6) as usize);
+                let cells = text::width(tone.symbol()) + 1 + text::width(&text);
+                let start = layout
+                    .footer
+                    .right()
+                    .saturating_sub(1 + u16::try_from(cells).unwrap_or(u16::MAX));
+                footer.width = start.saturating_sub(layout.footer.x + 3);
+            }
+            ui::widgets::filter_bar(
+                frame,
+                footer,
+                "过滤",
+                &self.filter,
+                "输入后 Enter 保留 · Esc 恢复",
+            );
+        }
+        if self.modal.is_some() {
+            self.draw_modal(frame);
+        }
+    }
+
+    /// Shell description for the current frame: title, underlined page tabs, a
+    /// short right-hand status context and the mode-dependent hint.
+    fn chrome(&self) -> Shell<'static> {
+        let logged_in = !self.demo && self.api.logged_in();
+        let tone = if logged_in { Tone::Success } else { Tone::Info };
         let auth = if self.demo {
             "离线样例"
         } else if self.api.logged_in() {
@@ -1437,65 +1507,42 @@ impl App {
         } else {
             "游客"
         };
-        let area = frame.area();
-        frame.render_widget(Block::default().style(ui::base()), area);
-        let layout = Layout::vertical([
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Min(1),
-            Constraint::Length(2),
-        ])
-        .split(area);
-        self.sync_notice();
-        let auth_tone = if self.api.logged_in() && !self.demo {
-            ui::Tone::Success
+        let mut context = vec![if logged_in {
+            Span::styled(
+                format!("{} {auth}", tone.symbol()),
+                Style::default().fg(tone.color()),
+            )
         } else {
-            ui::Tone::Info
-        };
-        frame.render_widget(
-            Paragraph::new(Line::from(vec![
-                Span::styled(" 哔哩哔哩", Style::default().fg(BRIGHTFG)),
-                ui::muted(" · "),
-                Span::styled(
-                    if matches!(auth_tone, ui::Tone::Info) {
-                        auth.to_string()
-                    } else {
-                        format!("{} {auth}", auth_tone.symbol())
-                    },
-                    Style::default().fg(auth_tone.color()),
-                ),
-                ui::muted(format!(
-                    " · 弹幕 {}",
-                    if self.config.danmaku { "开" } else { "关" }
-                )),
-            ]))
-            .style(ui::base()),
-            layout[0],
-        );
-        let spans = TABS
-            .iter()
-            .enumerate()
-            .flat_map(|(i, t)| {
-                [
-                    Span::styled(
-                        format!("{} {t}", i + 1),
-                        if i == self.page {
-                            Style::default()
-                                .fg(BLUE)
-                                .add_modifier(ratatui::style::Modifier::UNDERLINED)
-                        } else {
-                            Style::default().fg(MUTED)
-                        },
-                    ),
-                    Span::raw("  "),
-                ]
-            })
-            .collect::<Vec<_>>();
-        let mut tabs = vec![Span::raw(" ")];
-        tabs.extend(spans);
-        frame.render_widget(Paragraph::new(Line::from(tabs)), layout[1]);
-        let hint = if self.filtering {
-            "↑/↓ 选择  Enter 保留  Esc 恢复"
+            ui::muted(auth)
+        }];
+        context.push(ui::muted(format!(
+            " · 弹幕 {}",
+            if self.config.danmaku { "开" } else { "关" }
+        )));
+        if !self.query.is_empty() {
+            context.push(ui::muted(format!(
+                " · 搜索 {}{}",
+                text::clip(&self.query, 12),
+                if self.up_search { " · UP" } else { "" }
+            )));
+        } else if !self.queue.is_empty() {
+            context.push(ui::muted(format!(" · 下载 {} 项", self.queue.len())));
+        }
+        Shell::new("Bilibili")
+            .tabs(&TABS, self.page)
+            .context(context)
+            .hint(self.hint())
+            .notice(
+                self.notice_display
+                    .visible()
+                    .map(|(text, tone)| (tone, text.to_owned())),
+            )
+    }
+
+    fn hint(&self) -> &'static str {
+        if self.filtering {
+            // filter_bar() replaces the footer hint while editing.
+            ""
         } else if matches!(self.modal, Some(Modal::Input { .. })) {
             if self.demo {
                 "Enter 搜索  ↑/↓ 历史  Esc 取消"
@@ -1518,347 +1565,249 @@ impl App {
             "Enter 详情  / 过滤  s 搜索  ↑/↓ 选择  ? 帮助  q 退出"
         } else {
             "Enter 详情  p 播放  s 搜索  / 过滤  v 下载  ? 帮助  q 退出"
-        };
-        let mut footer = vec![ui::hint_line(hint, layout[3].width as usize)];
-        if let Some((text, tone)) = self.notice_display.visible() {
-            footer.push(Line::from(Span::styled(
-                format!(
-                    "{} {}",
-                    tone.symbol(),
-                    ui::theme::clip(text, layout[3].width.saturating_sub(2) as usize)
-                ),
-                Style::default().fg(tone.color()),
-            )));
-        }
-        frame.render_widget(Paragraph::new(footer).style(ui::base()), layout[3]);
-        if self.filtering {
-            self.filter.render(
-                frame,
-                Rect::new(
-                    layout[1].x,
-                    layout[1].bottom().saturating_sub(1),
-                    layout[1].width,
-                    1,
-                ),
-                ui::base().fg(BLUE),
-            );
-        }
-        self.image_rect = None;
-        let body = layout[2];
-        if self.page == 8 {
-            self.list_rect = body;
-            let ids = self.filtered_queue();
-            self.list_offset = self
-                .selected
-                .saturating_sub(body.height.saturating_sub(4) as usize);
-            let matcher = Matcher::new(&self.filter);
-            let rows = ids
-                .iter()
-                .map(|i| {
-                    let q = &self.queue[*i];
-                    let tone = if q.state.starts_with("失败") {
-                        ui::Tone::Error
-                    } else if q.state == "已完成" {
-                        ui::Tone::Success
-                    } else {
-                        ui::Tone::Info
-                    };
-                    vec![
-                        self.search.highlight(&matcher, &q.title),
-                        Line::styled(q.state.clone(), Style::default().fg(tone.color())),
-                        ui::numeric(format!("{:.1} MiB", q.bytes as f64 / 1048576.)),
-                    ]
-                })
-                .collect();
-            ui::table_highlighted(
-                frame,
-                body,
-                &format!(
-                    "下载队列 · {}/{} · /{}",
-                    ids.len(),
-                    self.queue.len(),
-                    self.filter
-                ),
-                vec!["内容", "状态", "已传输"],
-                rows,
-                &[
-                    Constraint::Min(12),
-                    Constraint::Length(16),
-                    Constraint::Length(12),
-                ],
-                self.selected,
-            );
-            if ids.is_empty() {
-                ui::list_state(
-                    frame,
-                    body.inner(ratatui::layout::Margin {
-                        horizontal: 1,
-                        vertical: 2,
-                    }),
-                    ui::ListState::Empty,
-                    "/ 修改过滤 · Esc 清除；选择视频后 v 下载",
-                );
-            }
-        } else {
-            let wide = body.width >= 110 && self.current().is_some();
-            let parts =
-                Layout::horizontal([Constraint::Percentage(60), Constraint::Percentage(40)])
-                    .split(body);
-            if wide {
-                self.draw_list(frame, parts[0]);
-                self.draw_detail(frame, parts[1]);
-            } else if self.detail.is_some() {
-                self.draw_detail(frame, body);
-            } else {
-                self.draw_list(frame, body);
-            }
-        }
-        if let Some(modal) = &self.modal {
-            match modal {
-                Modal::Help => ui::help(frame, HELP),
-                Modal::Error(error) => ui::error_dialog(
-                    frame,
-                    "请求失败",
-                    &format!("{error}\n\nEnter / Esc 关闭；返回列表后 R 重试或 L 登录"),
-                ),
-                Modal::Input {
-                    value,
-                    choices,
-                    selected,
-                    ..
-                } => {
-                    let inner = ui::modal(
-                        frame,
-                        if self.demo {
-                            "搜索 · ↑/↓ 历史"
-                        } else {
-                            "搜索 · Tab 建议 · ↑/↓ 历史"
-                        },
-                        76,
-                        18,
-                        ui::Tone::Action,
-                    );
-                    let mut lines = vec![Line::raw(""), Line::raw("")];
-                    lines.extend(choices.iter().take(10).enumerate().map(|(i, c)| {
-                        Line::from(Span::styled(
-                            format!("{} {}", if *selected == Some(i) { "›" } else { " " }, c),
-                            Style::default().fg(if *selected == Some(i) { BLUE } else { MUTED }),
-                        ))
-                    }));
-                    lines.push(Line::raw(""));
-                    lines.push(ui::hint_line("Enter 搜索  Esc 取消", inner.width as usize));
-                    frame.render_widget(Paragraph::new(lines).style(ui::base().bg(SURFACE)), inner);
-                    value.render(
-                        frame,
-                        Rect::new(inner.x, inner.y, inner.width, 1),
-                        ui::base().bg(SURFACE).fg(FG),
-                    );
-                }
-                Modal::Confirm(v) => ui::dialog(
-                    frame,
-                    " 确认投币 ",
-                    &format!(
-                        "{}\n\n向该视频投 1 枚硬币？\nEnter / y 确认 · n / Esc 取消",
-                        v.title
-                    ),
-                ),
-                Modal::Favourite(folders, selected, target) => {
-                    let text = if folders.is_empty() {
-                        format!("视频：{}\n\n没有收藏夹，请先在官方客户端创建", target.title)
-                    } else {
-                        format!(
-                            "视频：{}\n\n{}",
-                            target.title,
-                            folders
-                                .iter()
-                                .enumerate()
-                                .map(|(i, f)| format!(
-                                    "{} {} · {} 项",
-                                    if i == *selected { "▏" } else { " " },
-                                    f.title,
-                                    f.count
-                                ))
-                                .collect::<Vec<_>>()
-                                .join("\n")
-                        )
-                    };
-                    ui::dialog(frame, " 收藏到 · j/k 选择 · Enter 确认 ", &text);
-                }
-                Modal::Quality(choices, selected) => ui::dialog(
-                    frame,
-                    " 清晰度 · j/k 选择 · Enter 确认 ",
-                    &choices
-                        .iter()
-                        .enumerate()
-                        .map(|(i, (q, n))| {
-                            format!("{} {} · Q{}", if i == *selected { "▏" } else { " " }, n, q)
-                        })
-                        .collect::<Vec<_>>()
-                        .join("\n"),
-                ),
-                Modal::Qr { art, status, .. } => {
-                    let width = art
-                        .lines()
-                        .next()
-                        .map_or(50, unicode_width::UnicodeWidthStr::width)
-                        as u16
-                        + 4;
-                    let height = art.lines().count() as u16 + 5;
-                    let inner = ui::modal(
-                        frame,
-                        "手机扫码登录",
-                        width.max(58),
-                        height,
-                        ui::Tone::Action,
-                    );
-                    if art.lines().count() as u16 > inner.height.saturating_sub(2)
-                        || art.lines().next().is_some_and(|line| {
-                            unicode_width::UnicodeWidthStr::width(line) > inner.width as usize
-                        })
-                    {
-                        frame.render_widget(
-                            Paragraph::new("请放大终端以完整显示二维码\n\nEsc 取消登录")
-                                .style(ui::base().bg(SURFACE).fg(YELLOW))
-                                .wrap(Wrap { trim: false }),
-                            inner,
-                        );
-                    } else {
-                        let art_height = art.lines().count() as u16;
-                        frame.render_widget(
-                            Paragraph::new(art.clone()).style(
-                                Style::default()
-                                    .fg(ratatui::style::Color::White)
-                                    .bg(ratatui::style::Color::Black),
-                            ),
-                            Rect::new(inner.x, inner.y, inner.width, art_height),
-                        );
-                        let tone = if status.contains("过期") {
-                            ui::Tone::Warning
-                        } else {
-                            ui::Tone::Action
-                        };
-                        frame.render_widget(
-                            Paragraph::new(format!("{} {status}\nEsc 取消登录", tone.symbol()))
-                                .style(ui::base().bg(SURFACE).fg(tone.color()))
-                                .wrap(Wrap { trim: false }),
-                            Rect::new(
-                                inner.x,
-                                inner.y + art_height,
-                                inner.width,
-                                inner.height.saturating_sub(art_height),
-                            ),
-                        );
-                    }
-                }
-            }
         }
     }
+
     fn draw_list(&mut self, frame: &mut Frame, area: Rect) {
-        self.list_rect = area;
-        let visible = area.height.saturating_sub(3) as usize;
-        self.list_offset = self.selected.saturating_add(1).saturating_sub(visible);
-        let matcher = Matcher::new(&self.filter);
-        let list = self.filtered();
-        let rows = list
-            .iter()
-            .map(|v| {
-                vec![
-                    self.search.highlight(&matcher, &v.title),
-                    self.search.highlight(&matcher, &v.up),
-                    ui::numeric(model::count(v.views)),
-                    ui::numeric(v.duration.clone()),
-                ]
-            })
-            .collect();
-        ui::table_highlighted(
-            frame,
-            area,
-            &format!(
-                "{}/{}{} · {} · 第 {} 页{}",
-                list.len(),
-                self.list.len(),
-                if self.filter.is_empty() {
-                    String::new()
-                } else {
-                    format!(" · /{}", self.filter)
-                },
-                self.heading,
-                self.pn,
-                if self.loading {
-                    " · 加载中…"
-                } else if self.error.is_some() {
-                    " · × 请求失败"
-                } else {
-                    ""
-                }
-            ),
-            vec!["标题", "UP 主", "播放", "时长"],
-            rows,
-            &[
+        // Column budget follows the terminal, not the (possibly split) card: the
+        // spec hides secondary columns below 100 columns of terminal width.
+        let terminal_width = frame.area().width;
+        let full = terminal_width >= 100;
+        let medium = terminal_width >= 84;
+        let headers: Vec<(&str, Alignment)> = if full {
+            vec![
+                ("标题", Alignment::Left),
+                ("UP 主", Alignment::Left),
+                ("播放", Alignment::Right),
+                ("时长", Alignment::Right),
+            ]
+        } else if medium {
+            vec![
+                ("标题", Alignment::Left),
+                ("UP 主", Alignment::Left),
+                ("播放", Alignment::Right),
+            ]
+        } else {
+            vec![("标题", Alignment::Left), ("UP 主", Alignment::Left)]
+        };
+        let widths: Vec<Constraint> = if full {
+            vec![
                 Constraint::Min(14),
-                Constraint::Length(if area.width < 80 { 12 } else { 18 }),
+                Constraint::Length(20),
+                Constraint::Length(8),
                 Constraint::Length(7),
-                Constraint::Length(6),
-            ],
-            self.selected,
+            ]
+        } else if medium {
+            vec![
+                Constraint::Min(14),
+                Constraint::Length(14),
+                Constraint::Length(8),
+            ]
+        } else {
+            vec![Constraint::Min(14), Constraint::Length(12)]
+        };
+        let (rows, shown, total) = {
+            let list = self.filtered();
+            let matcher = Matcher::new(&self.filter);
+            let rows = list
+                .iter()
+                .map(|video| {
+                    let mut row = vec![
+                        self.search.highlight(&matcher, &video.title),
+                        self.search.highlight(&matcher, &video.up),
+                    ];
+                    if medium {
+                        row.push(ui::numeric(model::count(video.views)));
+                    }
+                    if full {
+                        row.push(ui::numeric(video.duration.clone()));
+                    }
+                    row
+                })
+                .collect::<Vec<_>>();
+            (rows, list.len(), self.list.len())
+        };
+        let mut title = self.heading.clone();
+        if !self.filter.is_empty() {
+            title.push_str(&format!(" · /{}", self.filter));
+        }
+        title.push_str(&format!(" · 第 {} 页", self.pn));
+        if self.loading {
+            title.push_str(" · 加载中…");
+        } else if self.error.is_some() {
+            title.push_str(" · × 请求失败");
+        }
+        let title = text::clip(&title, area.width.saturating_sub(4) as usize);
+        let table = DataTable::new(&title, &headers, &widths, rows)
+            .count(Some(ui::muted(format!("{shown}/{total}"))))
+            .selected((shown > 0).then(|| self.selected.min(shown - 1)));
+        let geometry = table.draw(frame, area);
+        self.list_rect = area;
+        self.list_body = Rect::new(
+            area.x + 2,
+            geometry.body.y,
+            area.width.saturating_sub(4),
+            geometry.body.height,
         );
-        if list.is_empty() {
-            let inner = area.inner(ratatui::layout::Margin {
-                horizontal: 1,
-                vertical: 2,
-            });
-            let (state, detail) = if self.loading {
+        self.list_offset = geometry.offset;
+        if shown == 0 {
+            let (state, details) = if self.loading {
                 (
-                    ui::ListState::Loading,
-                    "正在请求 B 站；Esc 取消本次请求".to_owned(),
+                    ListState::Loading,
+                    vec!["正在请求 B 站；Esc 取消本次请求".to_owned()],
                 )
             } else if let Some(error) = &self.error {
                 (
-                    ui::ListState::Error,
-                    format!("{error}\nR 重试 · s 搜索 · L 登录"),
+                    ListState::Error,
+                    vec![
+                        text::clip(&error.replace('\n', " · "), area.width as usize),
+                        "R 重试 · s 搜索 · L 登录".to_owned(),
+                    ],
                 )
             } else if !self.filter.is_empty() {
                 (
-                    ui::ListState::Empty,
-                    format!("过滤：{}\nEsc 清除过滤 · / 修改", self.filter),
+                    ListState::Empty,
+                    vec![
+                        format!("过滤：{}", self.filter),
+                        "Esc 清除过滤 · / 修改".to_owned(),
+                    ],
                 )
             } else {
                 (
-                    ui::ListState::Empty,
-                    if self.page == 4 {
-                        "s 输入搜索词 · Tab 视频 / UP 主".into()
+                    ListState::Empty,
+                    vec![if self.page == 4 {
+                        "s 输入搜索词 · Tab 视频 / UP 主".to_owned()
                     } else {
-                        "R 刷新 · s 搜索 · L 登录；访客可浏览推荐、热门和排行".into()
-                    },
+                        "R 刷新 · s 搜索 · L 登录；访客可浏览推荐、热门和排行".to_owned()
+                    }],
                 )
             };
-            ui::list_state(frame, inner, state, &detail);
+            let inner = Rect::new(
+                area.x + 2,
+                geometry.body.y,
+                area.width.saturating_sub(4),
+                geometry.body.height,
+            );
+            self.empty(frame, inner, state, &details);
         }
     }
-    fn draw_detail(&mut self, frame: &mut Frame, area: Rect) {
-        frame.render_widget(ui::block(" 视频 · Enter 详情 / p 播放 ", false), area);
-        let inner = Rect::new(
+
+    fn draw_downloads(&mut self, frame: &mut Frame, area: Rect) {
+        let full = frame.area().width >= 100;
+        let headers: Vec<(&str, Alignment)> = vec![
+            ("内容", Alignment::Left),
+            ("状态", Alignment::Left),
+            ("已传输", Alignment::Right),
+        ];
+        let widths: Vec<Constraint> = if full {
+            vec![
+                Constraint::Min(12),
+                Constraint::Length(16),
+                Constraint::Length(12),
+            ]
+        } else {
+            vec![
+                Constraint::Min(12),
+                Constraint::Length(14),
+                Constraint::Length(10),
+            ]
+        };
+        let (rows, shown, total) = {
+            let ids = self.filtered_queue();
+            let matcher = Matcher::new(&self.filter);
+            let rows = ids
+                .iter()
+                .map(|index| {
+                    let item = &self.queue[*index];
+                    let tone = if item.state.starts_with("失败") {
+                        Tone::Error
+                    } else if item.state == "已完成" {
+                        Tone::Success
+                    } else {
+                        Tone::Info
+                    };
+                    vec![
+                        self.search.highlight(&matcher, &item.title),
+                        Line::styled(item.state.clone(), Style::default().fg(tone.color())),
+                        ui::numeric(format!("{:.1} MiB", item.bytes as f64 / 1048576.)),
+                    ]
+                })
+                .collect::<Vec<_>>();
+            (rows, ids.len(), self.queue.len())
+        };
+        let mut title = "下载队列".to_owned();
+        if !self.filter.is_empty() {
+            title.push_str(&format!(" · /{}", self.filter));
+        }
+        let title = text::clip(&title, area.width.saturating_sub(4) as usize);
+        let table = DataTable::new(&title, &headers, &widths, rows)
+            .count(Some(ui::muted(format!("{shown}/{total}"))))
+            .selected((shown > 0).then_some(self.selected.min(shown.saturating_sub(1))));
+        let geometry = table.draw(frame, area);
+        self.list_rect = area;
+        self.list_body = Rect::new(
             area.x + 2,
-            area.y + 1,
+            geometry.body.y,
             area.width.saturating_sub(4),
-            area.height.saturating_sub(2),
+            geometry.body.height,
         );
-        let Some(v) = self.current() else {
-            ui::list_state(
+        self.list_offset = geometry.offset;
+        if shown == 0 {
+            let inner = Rect::new(
+                area.x + 2,
+                geometry.body.y,
+                area.width.saturating_sub(4),
+                geometry.body.height,
+            );
+            self.empty(
                 frame,
                 inner,
-                ui::ListState::Empty,
-                "↑/↓ 选择视频 · Enter 查看详情",
+                ListState::Empty,
+                &["/ 修改过滤 · Esc 清除；选择视频后 v 下载".to_owned()],
+            );
+        }
+    }
+
+    fn draw_detail(&mut self, frame: &mut Frame, area: Rect) {
+        let Some(video) = self.current() else {
+            let inner = widgets::card(frame, area, "视频", false);
+            self.empty(
+                frame,
+                inner,
+                ListState::Empty,
+                &["↑/↓ 选择视频 · Enter 查看详情".to_owned()],
             );
             return;
         };
+        let loaded = self.detail.is_some();
+        let quality = if self.quality == 0 {
+            "AUTO".to_owned()
+        } else {
+            self.quality.to_string()
+        };
+        let count = loaded.then(|| {
+            ui::muted(format!(
+                "P{} / {} · Q{quality}",
+                self.part + 1,
+                video.pages.len().max(1)
+            ))
+        });
+        let title = if loaded {
+            "视频详情"
+        } else {
+            "视频 · Enter 详情 / p 播放"
+        };
+        let inner = widgets::card_titled(frame, area, title, false, count);
+        if inner.width == 0 || inner.height == 0 {
+            return;
+        }
         let has_image = self.kitty
             && area.width >= 38
             && frame.area().width >= 110
             && self
                 .image
                 .as_ref()
-                .is_some_and(|image| image.url == v.cover);
+                .is_some_and(|image| image.url == video.cover);
         let cover_height = if has_image {
             ((inner.width as f32 * 0.30) as u16)
                 .clamp(6, 13)
@@ -1868,46 +1817,61 @@ impl App {
         };
         let mut y = inner.y;
         if cover_height > 0 {
+            // paint_cover() writes the Kitty image over this rect after the frame
+            // flush; the rows below stay text so a missing kitty protocol degrades.
             self.image_rect = Some(Rect::new(inner.x, y, inner.width, cover_height));
             y += cover_height + 1;
         }
+        let cells = inner.width as usize;
         let mut lines = vec![
-            Line::from(Span::styled(v.title.clone(), Style::default().fg(BRIGHTFG))),
+            Line::from(Span::styled(
+                text::clip(&video.title, cells),
+                Style::default().fg(BRIGHTFG),
+            )),
             Line::default(),
-            Line::from(ui::blue(format!("{}  ·  {}", v.up, v.bvid))),
-            Line::from(ui::muted(format!(
-                "播放 {}    弹幕 {}    赞 {}",
-                model::count(v.views),
-                model::count(v.danmaku),
-                model::count(v.likes)
+            Line::from(ui::blue(text::clip(
+                &format!("{}  ·  {}", video.up, video.bvid),
+                cells,
+            ))),
+            Line::from(ui::muted(text::clip(
+                &format!(
+                    "播放 {}    弹幕 {}    赞 {}",
+                    model::count(video.views),
+                    model::count(video.danmaku),
+                    model::count(video.likes)
+                ),
+                cells,
             ))),
             Line::default(),
         ];
-        if self.detail.is_some() {
+        if loaded {
             lines.push(Line::from(ui::blue(format!(
                 "P{} / {}   ·   Q{}",
                 self.part + 1,
-                v.pages.len().max(1),
-                if self.quality == 0 {
-                    "AUTO".into()
-                } else {
-                    self.quality.to_string()
-                }
+                video.pages.len().max(1),
+                quality
             ))));
-            if let Some(p) = v.pages.get(self.part) {
-                lines.push(Line::from(p.part.clone()));
+            if let Some(part) = video.pages.get(self.part) {
+                lines.push(Line::from(text::clip(&part.part, cells)));
             }
             lines.push(Line::default());
             lines.extend(
-                v.description
+                video
+                    .description
                     .lines()
                     .take(12)
-                    .map(|s| Line::from(s.to_owned())),
+                    .map(|line| Line::from(text::clip(line, cells))),
             );
-            if !v.collection.is_empty() {
+            if !video.collection.is_empty() {
                 lines.push(Line::from(ui::blue(format!(
                     "合集 · {} 集 · g 浏览 / G 下载",
-                    v.collection.len()
+                    video.collection.len()
+                ))));
+            }
+            if !self.related.is_empty() {
+                lines.push(Line::from(ui::muted(format!(
+                    "相关推荐 · {} 个 · r 应用",
+                    self.related.len()
                 ))));
             }
         } else {
@@ -1924,11 +1888,291 @@ impl App {
         }
         frame.render_widget(
             Paragraph::new(lines)
-                .style(ui::base())
+                .style(widgets::body_style())
                 .wrap(Wrap { trim: false }),
             Rect::new(inner.x, y, inner.width, inner.bottom().saturating_sub(y)),
         );
     }
+
+    fn draw_modal(&self, frame: &mut Frame) {
+        let Some(modal) = &self.modal else {
+            return;
+        };
+        match modal {
+            Modal::Help => ui::modal::help(frame, HELP),
+            Modal::Error(error) => ui::modal::error(
+                frame,
+                "请求失败",
+                &format!("{error}\n\nEnter / Esc 关闭；返回列表后 R 重试或 L 登录"),
+            ),
+            Modal::Input {
+                value,
+                choices,
+                selected,
+                ..
+            } => {
+                let title = if self.demo {
+                    "搜索 · ↑/↓ 历史"
+                } else {
+                    "搜索 · Tab 建议 · ↑/↓ 历史"
+                };
+                let rect = ui::modal::centered(frame.area(), 72, 18);
+                let content = ui::modal::panel(frame, rect, title, Tone::Action);
+                if content.width == 0 || content.height < 3 {
+                    return;
+                }
+                ui::modal::field(
+                    frame,
+                    Rect::new(content.x, content.y, content.width, 1),
+                    "搜索词",
+                    true,
+                    value,
+                );
+                let available = content.height.saturating_sub(3) as usize;
+                if choices.is_empty() && available > 0 {
+                    frame.render_widget(
+                        Paragraph::new(Span::styled(
+                            "输入关键词后 Enter 搜索；↑/↓ 选择历史",
+                            Style::default().fg(MUTED),
+                        )),
+                        Rect::new(content.x, content.y + 2, content.width, 1),
+                    );
+                }
+                for (index, choice) in choices.iter().take(10).take(available).enumerate() {
+                    let is_selected = *selected == Some(index);
+                    frame.render_widget(
+                        Paragraph::new(Line::from(vec![
+                            ui::widgets::row_marker(is_selected),
+                            Span::styled(
+                                text::clip(choice, content.width.saturating_sub(2) as usize),
+                                Style::default().fg(if is_selected { BLUE } else { MUTED }),
+                            ),
+                        ])),
+                        Rect::new(
+                            content.x,
+                            content.y + 2 + u16::try_from(index).unwrap_or(u16::MAX),
+                            content.width,
+                            1,
+                        ),
+                    );
+                }
+                frame.render_widget(
+                    Paragraph::new("Enter 搜索  Esc 取消")
+                        .style(Style::default().fg(MUTED))
+                        .alignment(Alignment::Right),
+                    Rect::new(content.x, content.bottom() - 1, content.width, 1),
+                );
+            }
+            Modal::Confirm(video) => ui::modal::confirm(
+                frame,
+                "确认投币",
+                &format!("{}\n\n向该视频投 1 枚硬币？", text::clip(&video.title, 56)),
+            ),
+            Modal::Favourite(folders, selected, target) => {
+                let mut lines = vec![
+                    Line::from(ui::muted(text::clip(
+                        &format!("视频：{}", target.title),
+                        48,
+                    ))),
+                    Line::default(),
+                ];
+                if folders.is_empty() {
+                    lines.push(Line::from(Span::styled(
+                        "没有收藏夹，请先在官方客户端创建",
+                        Style::default().fg(YELLOW),
+                    )));
+                } else {
+                    lines.extend(folders.iter().enumerate().map(|(index, folder)| {
+                        let is_selected = index == *selected;
+                        Line::from(vec![
+                            ui::widgets::row_marker(is_selected),
+                            Span::styled(
+                                text::clip(&folder.title, 40),
+                                Style::default().fg(if is_selected { BRIGHTFG } else { FG }),
+                            ),
+                            ui::muted(format!(" · {} 项", folder.count)),
+                        ])
+                    }));
+                }
+                self.text_modal(
+                    frame,
+                    "收藏到 · j/k 选择 · Enter 确认",
+                    Tone::Action,
+                    lines,
+                    "Enter 确认  Esc 取消",
+                );
+            }
+            Modal::Quality(choices, selected) => {
+                let lines = choices
+                    .iter()
+                    .enumerate()
+                    .map(|(index, (quality, name))| {
+                        let is_selected = index == *selected;
+                        Line::from(vec![
+                            ui::widgets::row_marker(is_selected),
+                            Span::styled(
+                                text::clip(name, 40),
+                                Style::default().fg(if is_selected { BRIGHTFG } else { FG }),
+                            ),
+                            ui::muted(format!(" · Q{quality}")),
+                        ])
+                    })
+                    .collect::<Vec<_>>();
+                self.text_modal(
+                    frame,
+                    "清晰度 · j/k 选择 · Enter 确认",
+                    Tone::Action,
+                    lines,
+                    "Enter 确认  Esc 取消",
+                );
+            }
+            Modal::Qr { art, status, .. } => {
+                let area = frame.area();
+                let art_width = art.lines().next().map_or(50, text::width);
+                let art_height = u16::try_from(art.lines().count()).unwrap_or(u16::MAX);
+                let width = (u16::try_from(art_width)
+                    .unwrap_or(u16::MAX)
+                    .saturating_add(4))
+                .max(58)
+                .min(area.width.saturating_sub(2).max(4));
+                let height = art_height
+                    .saturating_add(5)
+                    .min(area.height.saturating_sub(2).max(4));
+                let rect = ui::modal::centered(area, width, height);
+                let content = ui::modal::panel(frame, rect, "手机扫码登录", Tone::Action);
+                if content.width == 0 || content.height == 0 {
+                    return;
+                }
+                let clipped = art
+                    .lines()
+                    .next()
+                    .is_some_and(|line| text::width(line) > content.width as usize);
+                if clipped || art_height > content.height.saturating_sub(2) {
+                    frame.render_widget(
+                        Paragraph::new("请放大终端以完整显示二维码\n\nEsc 取消登录")
+                            .style(Style::default().fg(YELLOW))
+                            .wrap(Wrap { trim: false }),
+                        content,
+                    );
+                    return;
+                }
+                let art_rect = Rect::new(
+                    content.x,
+                    content.y,
+                    content.width,
+                    art_height.min(content.height),
+                );
+                frame.render_widget(
+                    Paragraph::new(art.clone()).style(Style::default().fg(BRIGHTFG).bg(BLACK)),
+                    art_rect,
+                );
+                let tone = if status.contains("过期") {
+                    Tone::Warning
+                } else {
+                    Tone::Action
+                };
+                let status_height = content.height.saturating_sub(art_height).saturating_sub(1);
+                if status_height > 0 && !status.is_empty() {
+                    frame.render_widget(
+                        Paragraph::new(Line::from(vec![
+                            Span::styled(
+                                format!("{} ", tone.symbol()),
+                                Style::default().fg(tone.color()),
+                            ),
+                            Span::styled(
+                                text::clip(status, content.width.saturating_sub(2) as usize),
+                                Style::default().fg(tone.color()),
+                            ),
+                        ])),
+                        Rect::new(
+                            content.x,
+                            content.y + art_height.min(content.height),
+                            content.width,
+                            status_height,
+                        ),
+                    );
+                }
+            }
+        }
+    }
+
+    /// Centered muted detail lines below a tone-colored state label. The shared
+    /// `empty_state` renders one hint line; list errors keep two (cause + retry)
+    /// and filter empties keep the current filter visible, so they need a tiny
+    /// vertical stack that still matches the shared empty-state styling.
+    fn empty(&self, frame: &mut Frame, area: Rect, state: ListState, details: &[String]) {
+        if area.width < 4 || area.height == 0 {
+            return;
+        }
+        let mut lines = vec![Line::from(vec![
+            Span::styled(
+                format!("{} ", state.symbol()),
+                Style::default().fg(state.tone().color()),
+            ),
+            Span::styled(state.label(), Style::default().fg(BRIGHTFG)),
+        ])];
+        lines.extend(details.iter().map(|detail| {
+            Line::styled(
+                text::clip(detail, area.width as usize),
+                Style::default().fg(MUTED),
+            )
+        }));
+        if lines.len() as u16 > area.height {
+            lines.truncate(area.height as usize);
+        }
+        let height = lines.len() as u16;
+        let y = area.y + area.height.saturating_sub(height) / 2;
+        frame.render_widget(
+            Paragraph::new(lines).alignment(Alignment::Center),
+            Rect::new(area.x, y, area.width, height),
+        );
+    }
+
+    /// Small centered choice list with a `SURFACE` card, one-cell padding and a
+    /// right-aligned muted hint. Used by the per-action pickers so they match the
+    /// shared overlays instead of growing their own borders.
+    fn text_modal(
+        &self,
+        frame: &mut Frame,
+        title: &str,
+        tone: Tone,
+        body: Vec<Line<'static>>,
+        hint: &str,
+    ) {
+        let area = frame.area();
+        if area.width < 6 || area.height < 5 {
+            return;
+        }
+        let width = 60u16.min(area.width.saturating_sub(4));
+        let rows = body.len().min(area.height.saturating_sub(4) as usize);
+        let height = u16::try_from(rows)
+            .unwrap_or(u16::MAX)
+            .saturating_add(3)
+            .min(area.height);
+        let rect = ui::modal::centered(area, width, height);
+        let content = ui::modal::panel(frame, rect, title, tone);
+        if content.width == 0 || content.height < 2 {
+            return;
+        }
+        frame.render_widget(
+            Paragraph::new(body),
+            Rect::new(
+                content.x,
+                content.y,
+                content.width,
+                content.height.saturating_sub(1),
+            ),
+        );
+        if !hint.is_empty() {
+            frame.render_widget(
+                Paragraph::new(text::clip(hint, content.width as usize))
+                    .style(Style::default().fg(MUTED))
+                    .alignment(Alignment::Right),
+                Rect::new(content.x, content.bottom() - 1, content.width, 1),
+            );
+        }
+    }
+
     fn paint_cover(&self) -> Result<()> {
         delete_image()?;
         if self.modal.is_some() {
@@ -2308,6 +2552,7 @@ fn demo_videos() -> Vec<Video> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ratatui::style::Modifier;
     fn app() -> App {
         App::new(
             Api::new(String::new()).unwrap(),
@@ -2564,6 +2809,57 @@ mod tests {
             COVER_ENCODES.load(std::sync::atomic::Ordering::Relaxed) - before,
             1
         );
+    }
+
+    #[test]
+    fn draw_uses_the_shared_shell_cards_and_selection_tokens() {
+        let mut app = app();
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+        terminal.draw(|frame| app.draw(frame)).unwrap();
+        let buffer = terminal.backend().buffer();
+        // Shell header: active tab number is blue and its label is underlined.
+        let active = (0..120)
+            .find(|x| buffer[(*x, 0)].symbol() == "推")
+            .expect("active tab label");
+        assert_eq!(buffer[(active.saturating_sub(2), 0)].fg, BLUE);
+        assert!(buffer[(active, 0)].modifier.contains(Modifier::UNDERLINED));
+        // Rounded card border and selection fill + blue marker.
+        assert_eq!(buffer[(0, 2)].symbol(), "╭");
+        let first_row = (2..30)
+            .find(|y| buffer[(2, *y)].symbol() == "▎")
+            .expect("selected row marker");
+        assert_eq!(buffer[(2, first_row)].fg, BLUE);
+        assert_eq!(buffer[(2, first_row)].bg, SELECTION);
+        assert_eq!(buffer[(60, first_row)].bg, SELECTION);
+        // Footer hint keys use the blue token, then the muted description.
+        let enter = (0..40)
+            .find(|x| buffer[(*x, 29)].symbol() == "E")
+            .expect("hint key");
+        assert_eq!(buffer[(enter, 29)].fg, BLUE);
+        assert_eq!(buffer[(enter + 5, 29)].fg, MUTED);
+    }
+
+    #[test]
+    fn draw_hides_secondary_columns_below_100_columns() {
+        let mut app = app();
+        let wide = screen(&mut app, 120, 30);
+        assert!(wide.contains("标题") && wide.contains("UP主") && wide.contains("时长"));
+        let narrow = screen(&mut app, 90, 24);
+        assert!(narrow.contains("标题") && narrow.contains("UP主"));
+        assert!(!narrow.contains("时长"));
+    }
+
+    #[test]
+    fn draw_shows_the_shared_too_small_hint_and_download_empty_state() {
+        let mut app = app();
+        let too_small = screen(&mut app, 60, 15);
+        assert!(too_small.contains("终端窗口太小"));
+        app.page = 8;
+        let downloads = screen(&mut app, 120, 24);
+        assert!(downloads.contains("下载队列"));
+        assert!(downloads.contains("0/0"));
+        assert!(downloads.contains("选择视频后v下载"));
     }
 
     #[test]

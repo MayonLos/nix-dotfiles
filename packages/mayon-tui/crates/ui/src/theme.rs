@@ -1,8 +1,22 @@
+//! One Dark palette tokens and byte/latency formatting.
+//!
+//! `build.rs` reads the palette from Nix (`MAYON_TUI_PALETTE`) or from the
+//! repository's `aspects/appearance/appearance/onedark.nix` for plain Cargo
+//! builds, then writes the `Color::Rgb` constants into Cargo's OUT_DIR. There is
+//! no second embedded scheme and no runtime configuration.
+//!
+//! Application code must use these tokens instead of literal colors. The
+//! hierarchy is `DEEP` (terminal surface, overlay fields), `BG` (cards), then
+//! `SURFACE` (overlays above cards); `SELECTION` is the low-saturation fill and
+//! `BLUE` is reserved for focus, short markers and navigation.
+
 use ratatui::style::Color;
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
 include!(concat!(env!("OUT_DIR"), "/palette.rs"));
 
+pub use crate::text::clip;
+
+/// Latency threshold color: green under 250 ms, blue under 400 ms, yellow under
+/// 10 s and red for timeouts or errors.
 pub fn delay_color(delay: Option<u64>) -> Color {
     match delay {
         Some(1..=249) => GREEN,
@@ -12,28 +26,7 @@ pub fn delay_color(delay: Option<u64>) -> Color {
     }
 }
 
-/// Clip by terminal cells, never by UTF-8 bytes (Chinese names occupy two).
-pub fn clip(text: &str, width: usize) -> String {
-    if text.width() <= width {
-        return text.into();
-    }
-    if width == 0 {
-        return String::new();
-    }
-    let mut used = 0;
-    let mut out = String::new();
-    for ch in text.graphemes(true) {
-        let cells = ch.width();
-        if used + cells > width - 1 {
-            break;
-        }
-        out.push_str(ch);
-        used += cells;
-    }
-    out.push('…');
-    out
-}
-
+/// Human readable binary byte count with one decimal place.
 pub fn bytes(value: u64) -> String {
     let mut size = value as f64;
     let mut unit = "B";
@@ -50,6 +43,7 @@ pub fn bytes(value: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn latency_boundaries() {
         assert_eq!(delay_color(Some(249)), GREEN);
@@ -61,24 +55,22 @@ mod tests {
         assert_eq!(delay_color(None), RED);
         assert_eq!(delay_color(Some(0)), RED);
     }
+
     #[test]
-    fn emoji_clusters_are_never_split() {
-        for text in ["🇭🇰 香港", "👩‍💻工程师", "e\u{301}xyz", "🏳️‍🌈节点"]
-        {
-            for width in 0..12 {
-                let clipped = clip(text, width);
-                assert!(clipped.width() <= width);
-                if let Some(prefix) = clipped.strip_suffix('…') {
-                    assert!(text.grapheme_indices(true).any(|(i, _)| i == prefix.len()));
-                }
-            }
-        }
+    fn bytes_round_to_binary_units() {
+        assert_eq!(bytes(512), "512.0 B");
+        assert_eq!(bytes(1536), "1.5 KiB");
+        assert_eq!(bytes(5 * 1024 * 1024), "5.0 MiB");
     }
+
     #[test]
-    fn chinese_clipping() {
-        assert_eq!(clip("香港 Tokyo", 6), "香港 …");
-        assert_eq!(clip("上海", 1), "…");
-        assert_eq!(clip("上海", 0), "");
-        assert_eq!(clip("上海", 4), "上海");
+    fn palette_keeps_surface_hierarchy_distinct() {
+        // The overlay/card/canvas hierarchy only works if the three surfaces are
+        // different colors; a palette edit that collapses them would silently
+        // flatten every panel.
+        assert_ne!(DEEP, BG);
+        assert_ne!(BG, SURFACE);
+        assert_ne!(SURFACE, SELECTION);
+        assert_ne!(BLUE, SELECTION);
     }
 }

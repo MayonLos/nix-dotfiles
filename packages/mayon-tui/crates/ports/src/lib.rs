@@ -1,17 +1,16 @@
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEventKind};
 use mayon_ui::{
-    base, block, dialog, help,
+    self as ui,
     input::TextInput,
-    marker,
+    modal,
     search::{Matcher, SearchCache},
+    shell::{self, Shell, Tab},
+    style::Tone,
     theme::*,
+    widgets::{self, DataTable, TableGeometry},
 };
-use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::{
-    style::Style,
-    text::Line,
-    widgets::{Cell, Paragraph, Row, Table, TableState, Wrap},
-};
+use ratatui::layout::{Alignment, Constraint, Rect};
+use ratatui::{style::Style, text::Line};
 use serde::Serialize;
 use std::{
     collections::HashMap,
@@ -328,9 +327,8 @@ struct App {
     detail: bool,
     confirm: Option<(i32, u64, bool)>,
     detail_scroll: u16,
-    last_body: Rect,
-    last_table_offset: usize,
-    last_table_rows: usize,
+    /// Card and row geometry from the last frame, used for mouse hit testing.
+    last_table: TableGeometry,
 }
 fn search_text(row: &Listener, out: &mut String) {
     use std::fmt::Write as _;
@@ -380,6 +378,9 @@ impl App {
     fn selected_row(&self) -> Option<&Listener> {
         let ids = self.visible();
         ids.get(self.selected).and_then(|i| self.rows.get(*i))
+    }
+    fn notice(&self) -> Option<(Tone, String)> {
+        (!self.message.is_empty()).then(|| (tone_for(&self.message), self.message.clone()))
     }
     fn keep_selection(&mut self, key: Option<SelectionKey>) {
         let visible = self.visible();
@@ -558,8 +559,8 @@ impl App {
             KeyCode::Char('/') => self.begin_filter(),
             KeyCode::Char('j') | KeyCode::Down => self.move_by(1),
             KeyCode::Char('k') | KeyCode::Up => self.move_by(-1),
-            KeyCode::PageUp => self.move_by(-(self.last_table_rows.max(1) as isize)),
-            KeyCode::PageDown => self.move_by(self.last_table_rows.max(1) as isize),
+            KeyCode::PageUp => self.move_by(-(self.last_table.rows.max(1) as isize)),
+            KeyCode::PageDown => self.move_by(self.last_table.rows.max(1) as isize),
             KeyCode::Char('g') => self.selected = 0,
             KeyCode::Char('G') => self.selected = self.visible().len().saturating_sub(1),
             KeyCode::Char('d') | KeyCode::Enter => {
@@ -618,6 +619,21 @@ impl App {
         }
     }
 }
+/// Semantic tone of a transient message; the tone symbol carries the meaning.
+fn tone_for(message: &str) -> Tone {
+    if message.contains("失败")
+        || message.contains("无法")
+        || message.contains("错误")
+        || message.contains("不可")
+        || message.contains("不允许")
+    {
+        Tone::Error
+    } else if message.starts_with('已') || message.contains("完成") {
+        Tone::Success
+    } else {
+        Tone::Info
+    }
+}
 fn scope(address: &str) -> &'static str {
     match address.parse::<std::net::IpAddr>() {
         Ok(std::net::IpAddr::V4(ip)) if ip.is_unspecified() => "对外",
@@ -656,7 +672,7 @@ fn docker_socket_path(
 }
 fn detail_text(r: &Listener) -> String {
     format!(
-        "{} {}:{}\nPID：{}  用户：{}  运行：{}\n进程：{}\n工作目录：{}\n父 PID：{}\nDocker：{}\n\n完整命令行：\n{}\n\n j/k 或 ↑↓ 滚动  PgUp/PgDn 翻页  Esc 返回",
+        "{} {}:{}\nPID：{}  用户：{}  运行：{}\n进程：{}\n工作目录：{}\n父 PID：{}\nDocker：{}\n\n完整命令行：\n{}",
         r.protocol,
         r.address,
         r.port,
@@ -679,233 +695,236 @@ fn render(f: &mut ratatui::Frame, app: &mut App) {
     let area = f.area();
     render_in(f, app, area);
 }
+/// Below this width the listener table drops the user and duration columns so
+/// address, PID, process and exposure stay readable.
+const WIDE_LAYOUT: u16 = 100;
+static TABS: [Tab<'static>; 1] = [Tab::new("监听")];
+static WIDE_HEADERS: [(&str, Alignment); 7] = [
+    ("协议", Alignment::Left),
+    ("监听地址", Alignment::Left),
+    ("PID", Alignment::Right),
+    ("进程", Alignment::Left),
+    ("用户", Alignment::Left),
+    ("时长", Alignment::Right),
+    ("范围", Alignment::Left),
+];
+static WIDE_WIDTHS: [Constraint; 7] = [
+    Constraint::Fill(7),
+    Constraint::Fill(25),
+    Constraint::Fill(7),
+    Constraint::Fill(22),
+    Constraint::Fill(10),
+    Constraint::Fill(9),
+    Constraint::Fill(20),
+];
+static COMPACT_HEADERS: [(&str, Alignment); 5] = [
+    ("协议", Alignment::Left),
+    ("监听地址", Alignment::Left),
+    ("PID", Alignment::Right),
+    ("进程", Alignment::Left),
+    ("范围", Alignment::Left),
+];
+static COMPACT_WIDTHS: [Constraint; 5] = [
+    Constraint::Fill(8),
+    Constraint::Fill(30),
+    Constraint::Fill(8),
+    Constraint::Fill(26),
+    Constraint::Fill(28),
+];
+const HELP: &str = "j/k 或 ↑↓ 选择；滚轮滚动。/ 输入过滤；输入中的 ↑↓ 仍可移动选中项，Enter 保留过滤，Esc 取消本次输入。列表 Esc 清除过滤。s 循环按端口/协议/PID/进程/地址排序。d/Enter 查看完整命令、cwd 与父进程。o 打开 localhost:<port>，c 复制端口。x 进入确认；确认中 y 发 SIGTERM，k 再确认后才能发 SIGKILL。系统进程显示为“系统”，不发送信号。\nIPv4/IPv6 TCP 与 UDP 来自 /proc/net；每 2 秒刷新并按 socket 保留选择。0.0.0.0/:: 标为对外，127/8 与 ::1 标为本机，其他绑定标为指定接口。";
 fn render_in(f: &mut ratatui::Frame, app: &mut App, viewport: Rect) {
     let ids = app.visible();
-    let body = mayon_ui::chrome_in(
-        f,
-        viewport,
-        &format!(
-            " 󰈀 端口监听  ·  {}/{} 匹配  ·  排序 {}",
-            ids.len(),
-            app.rows.len(),
-            match app.sort {
-                Sort::Port => "端口",
-                Sort::Protocol => "协议",
-                Sort::Pid => "PID",
-                Sort::Process => "进程",
-                Sort::Address => "地址",
-            }
-        ),
-        &["监听"],
-        0,
-        "j/k 选择  / 过滤  s 排序  d 详情  o 浏览器  c 复制  x 确认结束  ? 帮助  q 退出",
-        &app.message,
-    );
-    let (filter_area, table_area) = if app.filtering {
-        let areas = Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).split(body);
-        (Some(areas[0]), areas[1])
-    } else {
-        (None, body)
-    };
-    if let Some(area) = filter_area {
-        app.filter.render(f, area, base().fg(BRIGHTFG));
+    let chrome = Shell::new("Ports")
+        .tabs(&TABS, 0)
+        .context(vec![
+            ui::muted(format!("{}/{} 匹配", ids.len(), app.rows.len())),
+            ui::muted(format!(" · 排序 {}", sort_label(app.sort))),
+        ])
+        .hint("j/k 选择  / 过滤  s 排序  d 详情  o 浏览器  c 复制  x 确认结束  ? 帮助  q 退出")
+        .notice(app.notice());
+    let layout = shell::shell(f, viewport, &chrome);
+    if layout.too_small {
+        return;
     }
-    let compact = viewport.width < 108;
-    let widths = if compact {
-        [5, 22, 5, 14, 8, 6, 9]
+    let wide = layout.body.width >= WIDE_LAYOUT;
+    let (headers, widths): (&[(&str, Alignment)], &[Constraint]) = if wide {
+        (&WIDE_HEADERS, &WIDE_WIDTHS)
     } else {
-        [8, 27, 7, 22, 12, 9, 10]
+        (&COMPACT_HEADERS, &COMPACT_WIDTHS)
     };
-    let headers = ["协议", "监听地址", "PID", "进程", "用户", "时长", "范围"];
-    let column_widths = widths.map(|w| Constraint::Length(w as u16));
     let matcher = Matcher::new(app.filter.as_str());
-    if ids.is_empty() {
-        let text = if app.message.starts_with("读取监听失败：") {
-            app.message.as_str()
-        } else if app.filter.is_empty() {
-            "没有监听项 · r 刷新 / 检查进程是否监听"
-        } else {
-            "没有匹配的监听项 · Esc 清除过滤"
-        };
-        f.render_widget(
-            Paragraph::new(text)
-                .style(Style::default().fg(MUTED))
-                .block(block(
-                    format!(
-                        " {}/{} 匹配{} ",
-                        ids.len(),
-                        app.rows.len(),
-                        if app.filter.is_empty() {
-                            String::new()
-                        } else {
-                            format!("· /{}", app.filter)
-                        }
-                    ),
-                    true,
-                )),
-            table_area,
+    let unfiltered = app.filter.is_empty();
+    let mut rows = Vec::with_capacity(ids.len());
+    for index in &ids {
+        let row = &app.rows[*index];
+        let dev = is_dev_port(row.port);
+        let address = format!(
+            "{}:{}{}",
+            row.address,
+            row.port,
+            if dev { " · DEV" } else { "" }
         );
-        app.last_table_offset = 0;
-        app.last_table_rows = 0;
-    } else {
-        let rows = ids.iter().enumerate().map(|(visible_index, i)| {
-            let r = &app.rows[*i];
-            let label = scope(&r.address);
-            let address = format!(
-                "{}:{}{}",
-                r.address,
-                r.port,
-                if matches!(
-                    r.port,
-                    3000 | 5173 | 8000 | 8080 | 8081 | 4200 | 5000 | 9000
-                ) {
-                    " · DEV"
-                } else {
-                    ""
-                }
-            );
-            let process = if r.docker.is_empty() {
-                r.process.clone()
+        let process = if row.docker.is_empty() {
+            row.process.clone()
+        } else {
+            format!("{} · {}", row.process, row.docker)
+        };
+        let pid = row
+            .pid
+            .map(|x| x.to_string())
+            .unwrap_or_else(|| "系统".into());
+        let label = scope(&row.address);
+        let scope_color = match label {
+            "对外" => RED,
+            "本机" => GREEN,
+            _ => YELLOW,
+        };
+        let cell = |text: &str| -> Line<'static> {
+            if unfiltered {
+                Line::raw(text.to_owned())
             } else {
-                format!("{} · {}", r.process, r.docker)
-            };
-            let pid = r
-                .pid
-                .map(|x| x.to_string())
-                .unwrap_or_else(|| "系统".into());
-            let dev = matches!(
-                r.port,
-                3000 | 5173 | 8000 | 8080 | 8081 | 4200 | 5000 | 9000
-            );
-            let address_style = if dev {
-                Style::default().fg(CYAN)
-            } else {
-                Style::default().fg(FG)
-            };
-            let scope_style = if label == "对外" {
-                RED
-            } else if label == "本机" {
-                GREEN
-            } else {
-                YELLOW
-            };
-            let mut cells = vec![
-                Cell::from(app.search_cache.highlight(&matcher, &r.protocol)),
-                Cell::from(if app.filter.is_empty() {
-                    Line::styled(address, address_style)
-                } else {
-                    app.search_cache.highlight(&matcher, &address)
-                }),
-                Cell::from(app.search_cache.highlight(&matcher, &pid).right_aligned()),
-                Cell::from(app.search_cache.highlight(&matcher, &process)),
-                Cell::from(app.search_cache.highlight(&matcher, &r.user)),
-                Cell::from(app.search_cache.highlight(&matcher, &r.age).right_aligned()),
-                Cell::from(if app.filter.is_empty() {
-                    Line::styled(label, Style::default().fg(scope_style))
-                } else {
-                    app.search_cache.highlight(&matcher, label)
-                }),
+                app.search_cache.highlight(&matcher, text)
+            }
+        };
+        let address_line = if dev && unfiltered {
+            Line::styled(address, Style::default().fg(CYAN))
+        } else {
+            cell(&address)
+        };
+        let scope_line = if unfiltered {
+            Line::styled(label, Style::default().fg(scope_color))
+        } else {
+            cell(label)
+        };
+        let mut cells = vec![
+            cell(&row.protocol),
+            address_line,
+            cell(&pid),
+            cell(&process),
+            cell(&row.user),
+            cell(&row.age),
+            scope_line,
+        ];
+        if !wide {
+            // Compact keeps protocol/address/PID/process/scope: ownership and
+            // exposure are safety-relevant, user and age are supplementary.
+            cells = vec![
+                cells.remove(0),
+                cells.remove(0),
+                cells.remove(0),
+                cells.remove(0),
+                cells.remove(2),
             ];
-            let mut all = vec![Cell::from(marker(visible_index == app.selected))];
-            all.append(&mut cells);
-            Row::new(all).style(if visible_index == app.selected {
-                base().bg(SELECTION)
-            } else {
-                base()
-            })
-        });
-        let mut table_widths = vec![Constraint::Length(1)];
-        table_widths.extend(column_widths);
-        let mut table_headers = vec![Cell::from("")];
-        table_headers.extend(headers.map(|label| {
-            Cell::from(if matches!(label, "PID" | "时长") {
-                Line::raw(label).right_aligned()
-            } else {
-                Line::raw(label)
-            })
-        }));
-        let table = Table::new(rows, table_widths)
-            .header(Row::new(table_headers).style(Style::default().fg(MUTED)))
-            .column_spacing(1)
-            .block(block(
-                format!(
-                    " {}/{} 匹配{} ",
-                    ids.len(),
-                    app.rows.len(),
-                    if app.filter.is_empty() {
-                        String::new()
-                    } else {
-                        format!("· /{}", app.filter)
-                    }
-                ),
-                true,
-            ));
-        let mut state = TableState::default()
-            .with_selected(Some(app.selected.min(ids.len().saturating_sub(1))));
-        f.render_stateful_widget(table, table_area, &mut state);
-        app.last_table_offset = state.offset();
-        app.last_table_rows = table_area.height.saturating_sub(3) as usize;
+        }
+        rows.push(cells);
     }
-    app.last_body = table_area;
+    let count = if unfiltered {
+        format!("{} 项", ids.len())
+    } else {
+        format!("{}/{}", ids.len(), app.rows.len())
+    };
+    let title = if unfiltered {
+        "监听".to_owned()
+    } else {
+        format!("监听 · /{}", app.filter.as_str())
+    };
+    let geometry = DataTable::new(&title, headers, widths, rows)
+        .count(Some(ui::muted(count)))
+        .selected(Some(app.selected))
+        .sort(Some((sort_column(app.sort), true)))
+        .draw(f, layout.body);
+    app.last_table = geometry;
+    if ids.is_empty() {
+        let (symbol, title, hint, tone) = if app.message.starts_with("读取监听失败：") {
+            (
+                "×",
+                "读取监听失败".to_owned(),
+                format!("{} · r 重试", app.message),
+                Tone::Error,
+            )
+        } else if unfiltered {
+            (
+                "◌",
+                "没有监听项".to_owned(),
+                "r 刷新 · 检查进程是否监听".to_owned(),
+                Tone::Info,
+            )
+        } else {
+            (
+                "·",
+                "没有匹配的监听项".to_owned(),
+                "Esc 清除过滤 · r 刷新".to_owned(),
+                Tone::Info,
+            )
+        };
+        widgets::empty_state(f, geometry.body, symbol, &title, &hint, tone);
+    }
+    if app.filtering {
+        widgets::filter_bar(
+            f,
+            layout.footer,
+            "过滤",
+            &app.filter,
+            "输入后 Enter 保留 · Esc 取消",
+        );
+    }
     if app.help {
-        help(f, "j/k 或 ↑↓ 选择；滚轮滚动。/ 输入过滤；输入中的 ↑↓ 仍可移动选中项，Enter 保留过滤，Esc 取消本次输入。列表 Esc 清除过滤。s 循环按端口/协议/PID/进程/地址排序。d/Enter 查看完整命令、cwd 与父进程。o 打开 localhost:<port>，c 复制端口。x 进入确认；确认中 y 发 SIGTERM，k 再确认后才能发 SIGKILL。系统进程显示为“系统”，不发送信号。
-IPv4/IPv6 TCP 与 UDP 来自 /proc/net；每 2 秒刷新并按 socket 保留选择。0.0.0.0/:: 标为对外，127/8 与 ::1 标为本机，其他绑定标为指定接口.");
+        modal::help(f, HELP);
     }
     if app.detail {
-        if let Some(r) = app.selected_row() {
-            let a = mayon_ui::centered(f.area(), 88, f.area().height.saturating_sub(2).min(40));
-            f.render_widget(ratatui::widgets::Clear, a);
-            f.render_widget(
-                Paragraph::new(detail_text(r))
-                    .style(base())
-                    .block(block(" 监听详情 ", true))
-                    .wrap(Wrap { trim: false })
-                    .scroll((app.detail_scroll, 0)),
-                a,
+        if let Some(body) = app.selected_row().map(detail_text) {
+            let scroll = app.detail_scroll.min(SCROLL_CAP);
+            let max = modal::scroll_dialog(
+                f,
+                "监听详情",
+                &body,
+                Tone::Action,
+                scroll,
+                "j/k 滚动  PgUp/PgDn 翻页  Esc 返回",
             );
+            app.detail_scroll = scroll.min(max);
         }
     }
     if let Some((pid, _, hard)) = app.confirm {
-        dialog(
-            f,
+        let title = if hard {
+            "二次确认 · SIGKILL"
+        } else {
+            "确认结束进程"
+        };
+        let body = format!(
+            "PID {pid}\n{}\n按 y 确认 · Esc 取消",
             if hard {
-                " 二次确认 · SIGKILL "
+                "发送 SIGKILL，进程将立即终止。"
             } else {
-                " 确认结束进程 "
-            },
-            &format!(
-                "PID {pid}\n{}\n按 y 确认 · Esc 取消",
-                if hard {
-                    "发送 SIGKILL，进程将立即终止。"
-                } else {
-                    "向当前用户的进程发送 SIGTERM。按 k 可进入 SIGKILL 二次确认。"
-                }
-            ),
+                "向当前用户的进程发送 SIGTERM。按 k 可进入 SIGKILL 二次确认。"
+            }
         );
+        modal::dialog(f, title, &body, Tone::Warning, "y 确认 · Esc 取消");
     }
 }
-
-fn clicked_visible_row(
-    body: Rect,
-    offset: usize,
-    visible_len: usize,
-    table_rows: usize,
-    x: u16,
-    y: u16,
-) -> Option<usize> {
-    if !body.contains((x, y).into()) {
-        return None;
+/// Ratatui's `Paragraph` adds the scroll offset to its content row counter in a
+/// `u16`; cap the offset before the dialog is built so a stale overshoot can
+/// never overflow. The dialog then reports the exact maximum to clamp to.
+const SCROLL_CAP: u16 = 32_000;
+fn is_dev_port(port: u16) -> bool {
+    matches!(port, 3000 | 5173 | 8000 | 8080 | 8081 | 4200 | 5000 | 9000)
+}
+fn sort_label(sort: Sort) -> &'static str {
+    match sort {
+        Sort::Port => "端口",
+        Sort::Protocol => "协议",
+        Sort::Pid => "PID",
+        Sort::Process => "进程",
+        Sort::Address => "地址",
     }
-    let data_y = body.y.saturating_add(2);
-    if y < data_y {
-        return None;
+}
+fn sort_column(sort: Sort) -> usize {
+    match sort {
+        Sort::Protocol => 0,
+        Sort::Port | Sort::Address => 1,
+        Sort::Pid => 2,
+        Sort::Process => 3,
     }
-    let row = y.saturating_sub(data_y) as usize;
-    if row >= table_rows {
-        return None;
-    }
-    let index = offset.saturating_add(row);
-    (index < visible_len).then_some(index)
 }
 pub fn command(args: &[String]) -> bool {
     if args.iter().any(|x| x == "--help" || x == "-h") {
@@ -948,9 +967,7 @@ impl Screen {
             detail: false,
             confirm: None,
             detail_scroll: 0,
-            last_body: Rect::default(),
-            last_table_offset: 0,
-            last_table_rows: 0,
+            last_table: TableGeometry::default(),
         };
         let (tx, rx) = tokio::sync::mpsc::channel(1);
         Self {
@@ -1080,24 +1097,17 @@ impl Screen {
             {
                 match m.kind {
                     MouseEventKind::ScrollDown
-                        if app.last_body.contains((m.column, m.row).into()) =>
+                        if app.last_table.area.contains((m.column, m.row).into()) =>
                     {
                         app.move_by(3)
                     }
                     MouseEventKind::ScrollUp
-                        if app.last_body.contains((m.column, m.row).into()) =>
+                        if app.last_table.area.contains((m.column, m.row).into()) =>
                     {
                         app.move_by(-3)
                     }
                     MouseEventKind::Down(_) => {
-                        if let Some(index) = clicked_visible_row(
-                            app.last_body,
-                            app.last_table_offset,
-                            app.visible().len(),
-                            app.last_table_rows,
-                            m.column,
-                            m.row,
-                        ) {
+                        if let Some(index) = app.last_table.row_at(m.column, m.row) {
                             app.selected = index;
                         }
                     }
@@ -1277,9 +1287,7 @@ mod tests {
             detail: false,
             confirm: None,
             detail_scroll: 0,
-            last_body: Rect::default(),
-            last_table_offset: 0,
-            last_table_rows: 0,
+            last_table: TableGeometry::default(),
         };
         app.handle_key(KeyEvent::new(KeyCode::Char('G'), KeyModifiers::SHIFT));
         assert_eq!(app.selected_row().unwrap().process, "beta");
@@ -1467,9 +1475,7 @@ mod tests {
             detail: false,
             confirm: None,
             detail_scroll: 0,
-            last_body: Rect::default(),
-            last_table_offset: 0,
-            last_table_rows: 0,
+            last_table: TableGeometry::default(),
         };
         app.key(KeyCode::Char('x'));
         assert_eq!(app.confirm, Some((1, 1, false)));
@@ -1510,9 +1516,7 @@ mod tests {
                 detail: false,
                 confirm: None,
                 detail_scroll: 0,
-                last_body: Rect::default(),
-                last_table_offset: 0,
-                last_table_rows: 0,
+                last_table: TableGeometry::default(),
             };
             let mut term = TestTerminal::new(TestBackend::new(width, 32)).unwrap();
             term.draw(|f| render(f, &mut app)).unwrap();
@@ -1555,6 +1559,9 @@ mod tests {
                 !details.contains("tail_marker"),
                 "long command unexpectedly fits without scrolling"
             );
+            // The modal is 22 rows tall, so two page-downs (clamped to the
+            // reported maximum on draw) reach the command tail.
+            app.key(KeyCode::PageDown);
             app.key(KeyCode::PageDown);
             term.draw(|f| render(f, &mut app)).unwrap();
             let tail = term
@@ -1570,6 +1577,59 @@ mod tests {
                 "scroll did not expose command tail at width {width}"
             );
         }
+    }
+    #[test]
+    fn detail_help_confirm_and_filter_overlays_render_without_panics() {
+        use ratatui::{backend::TestBackend, Terminal as TestTerminal};
+        let listener = Listener {
+            protocol: "TCP".into(),
+            address: "127.0.0.1".into(),
+            port: 8080,
+            pid: Some(4321),
+            process: "vite".into(),
+            command: "node --port 8080 ".repeat(60),
+            user: "mayon".into(),
+            age: "2m".into(),
+            inode: 9,
+            start_ticks: Some(1),
+            uid: Some(unsafe { libc::geteuid() }),
+            cwd: "/project".into(),
+            parent: Some(123),
+            docker: String::new(),
+        };
+        let mut app = App {
+            rows: vec![listener],
+            selected: 0,
+            filter: TextInput::default(),
+            filtering: false,
+            filter_snapshot: None,
+            search_cache: SearchCache::default(),
+            sort: Sort::Port,
+            message: String::new(),
+            help: false,
+            detail: false,
+            confirm: None,
+            detail_scroll: u16::MAX,
+            last_table: TableGeometry::default(),
+        };
+        let mut term = TestTerminal::new(TestBackend::new(90, 20)).unwrap();
+        app.detail = true;
+        term.draw(|f| render(f, &mut app)).unwrap();
+        assert!(app.detail_scroll <= SCROLL_CAP);
+        app.detail = false;
+        app.help = true;
+        term.draw(|f| render(f, &mut app)).unwrap();
+        app.help = false;
+        app.confirm = Some((4321, 1, false));
+        term.draw(|f| render(f, &mut app)).unwrap();
+        app.confirm = Some((4321, 1, true));
+        term.draw(|f| render(f, &mut app)).unwrap();
+        app.confirm = None;
+        app.filtering = true;
+        app.filter = "tcp".into();
+        app.message = "已发送 SIGTERM 给 4321".into();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        assert!(app.last_table.row_at(10, app.last_table.body.y).is_some());
     }
     #[test]
     fn filtered_first_row_gets_blue_selected_marker() {
@@ -1603,35 +1663,74 @@ mod tests {
             detail: false,
             confirm: None,
             detail_scroll: 0,
-            last_body: Rect::default(),
-            last_table_offset: 0,
-            last_table_rows: 0,
+            last_table: TableGeometry::default(),
         };
         let mut term = TestTerminal::new(TestBackend::new(90, 20)).unwrap();
         term.draw(|f| render(f, &mut app)).unwrap();
+        let geometry = app.last_table;
+        let data_y = geometry.body.y;
         let marker_cell = term
             .backend()
             .buffer()
-            .cell((app.last_body.x + 1, app.last_body.y + 2))
+            .cell((geometry.area.x + 2, data_y))
             .unwrap();
-        assert_eq!(marker_cell.symbol(), "▏");
+        assert_eq!(marker_cell.symbol(), "▎");
         assert_eq!(marker_cell.fg, BLUE);
         let selected_text = term
             .backend()
             .buffer()
-            .cell((app.last_body.x + 3, app.last_body.y + 2))
+            .cell((geometry.area.x + 4, data_y))
             .unwrap();
         assert_eq!(selected_text.bg, SELECTION);
     }
     #[test]
-    fn mouse_click_uses_table_offset_and_ignores_header_padding_and_overlay_space() {
-        let body = Rect::new(0, 3, 90, 15);
-        assert_eq!(clicked_visible_row(body, 10, 40, 11, 3, 5), Some(10));
-        assert_eq!(clicked_visible_row(body, 10, 40, 11, 3, 6), Some(11));
-        assert_eq!(clicked_visible_row(body, 10, 40, 11, 3, 4), None); // table header
-        assert_eq!(clicked_visible_row(body, 10, 40, 11, 3, 14), Some(19));
-        assert_eq!(clicked_visible_row(body, 10, 40, 12, 3, 16), Some(21)); // last visible data row
-        assert_eq!(clicked_visible_row(body, 10, 40, 12, 3, 17), None); // blank row after table data
+    fn mouse_click_maps_to_visible_rows_through_rendered_geometry() {
+        use ratatui::{backend::TestBackend, Terminal as TestTerminal};
+        let rows = (0..40u16)
+            .map(|port| Listener {
+                protocol: "TCP".into(),
+                address: "127.0.0.1".into(),
+                port: 1000 + port,
+                pid: Some(i32::from(port)),
+                process: format!("proc{port}"),
+                command: "fixture".into(),
+                user: "me".into(),
+                age: "1s".into(),
+                inode: u64::from(port),
+                start_ticks: Some(1),
+                uid: Some(unsafe { libc::geteuid() }),
+                cwd: "/tmp".into(),
+                parent: None,
+                docker: String::new(),
+            })
+            .collect();
+        let mut app = App {
+            rows,
+            selected: 30,
+            filter: TextInput::default(),
+            filtering: false,
+            filter_snapshot: None,
+            search_cache: SearchCache::default(),
+            sort: Sort::Port,
+            message: String::new(),
+            help: false,
+            detail: false,
+            confirm: None,
+            detail_scroll: 0,
+            last_table: TableGeometry::default(),
+        };
+        let mut term = TestTerminal::new(TestBackend::new(90, 20)).unwrap();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let geometry = app.last_table;
+        assert_eq!(geometry.len, 40);
+        assert!(geometry.offset > 0);
+        let first = (geometry.area.x + 5, geometry.body.y);
+        assert_eq!(geometry.row_at(first.0, first.1), Some(geometry.offset));
+        // Header and rule rows are not clickable.
+        assert_eq!(
+            geometry.row_at(geometry.area.x + 5, geometry.body.y - 1),
+            None
+        );
     }
     #[test]
     fn docker_mapping_respects_protocol_and_published_address() {

@@ -6,10 +6,10 @@ use crossterm::event::{
 use futures_util::StreamExt;
 use mayon_ui::{self as ui, theme::*};
 use ratatui::{
-    layout::{Rect, Size},
-    style::Modifier,
+    layout::{Constraint, Layout, Rect, Size},
+    style::{Modifier, Style},
     text::{Line, Span},
-    widgets::Paragraph,
+    widgets::{Paragraph, Wrap},
     Frame,
 };
 use std::{
@@ -21,6 +21,9 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const NAMES: [&str; 5] = ["docker", "ports", "serial", "keys", "voice"];
 const LABELS: [&str; 5] = ["Docker", "Ports", "Serial", "Keys", "Voice"];
 const FRAME_TIME: Duration = Duration::from_millis(70);
+/// The launcher strip is the only row this container owns; each page below it
+/// draws a complete `mayon-ui` shell of its own.
+const STRIP_HEIGHT: u16 = 1;
 
 enum Screen {
     Docker(Box<dockertui_mayon::app::App>),
@@ -115,6 +118,16 @@ impl Screen {
             Self::Error(_) => false,
         }
     }
+    /// One-line page summary for the launcher strip; the pages that own a full
+    /// shell show their detailed context there, so this stays short. Returning a
+    /// span keeps the page's tone (for example a red voice error) in the strip.
+    fn summary(&self) -> Option<Span<'static>> {
+        match self {
+            Self::Keys(app) => app.summary(),
+            Self::Voice(app) => app.summary(),
+            _ => None,
+        }
+    }
     fn draw(&mut self, f: &mut Frame, area: Rect) {
         match self {
             Self::Docker(app) => app.draw_in(f, area),
@@ -122,12 +135,7 @@ impl Screen {
             Self::Serial(app) => serial_mayon::tui::draw_in(f, app, area),
             Self::Keys(app) => app.draw(f, area),
             Self::Voice(app) => app.draw(f, area),
-            Self::Error(error) => ui::list_state(
-                f,
-                area,
-                ui::ListState::Error,
-                &format!("{error}\nR 重试 · [ / ] 切换工具"),
-            ),
+            Self::Error(error) => draw_error(f, area, error),
         }
     }
     fn event(&mut self, event: Event, size: Size) -> bool {
@@ -161,49 +169,111 @@ fn open_screen(screens: &mut [Option<Screen>], page: usize, args: &[String]) {
     }
 }
 fn local_size(size: Size) -> Size {
-    Size::new(size.width, size.height.saturating_sub(1))
+    Size::new(size.width, size.height.saturating_sub(STRIP_HEIGHT))
 }
 fn local_event(event: Event) -> Event {
     match event {
         Event::Mouse(mut mouse) => {
-            mouse.row = mouse.row.saturating_sub(1);
+            mouse.row = mouse.row.saturating_sub(STRIP_HEIGHT);
             Event::Mouse(mouse)
         }
         other => other,
     }
 }
-fn tabs(f: &mut Frame, page: usize) {
-    let area = f.area();
-    let mut spans = vec![ui::muted(" 工具箱  ")];
-    for (i, label) in LABELS.iter().enumerate() {
+
+/// Right-hand side of the launcher strip: the active page summary plus the
+/// container-level switch hint, or the red error marker when a tool failed to
+/// start. Detailed context stays in each page's own shell header.
+fn strip_context(screen: &Screen) -> Vec<Span<'static>> {
+    let mut spans = Vec::new();
+    if let Screen::Error(_) = screen {
+        spans.push(Span::styled("× 工具启动失败", Style::default().fg(RED)));
+    } else if let Some(summary) = screen.summary() {
+        spans.push(summary);
+    }
+    spans.push(Span::styled(
+        if spans.is_empty() {
+            "[ / ] 切换".to_owned()
+        } else {
+            "  ·  [ / ] 切换".to_owned()
+        },
+        Style::default().fg(MUTED),
+    ));
+    spans
+}
+
+/// The container header: bold `工具箱` title, the five tool tabs in the same
+/// underlined-navigation language as page shells, and a muted right summary.
+///
+/// The tool tabs deliberately carry no numbers: digits stay reserved for the
+/// active page. `ui::shell::header` always prints `Tab::number` (falling back to
+/// the 1-based index), so this strip renders the same tokens and metrics itself
+/// and returns the click rectangles.
+fn tool_strip(f: &mut Frame, area: Rect, page: usize, context: &[Span<'static>]) -> Vec<Rect> {
+    let row = Rect::new(area.x, area.y, area.width, 1);
+    if row.height == 0 {
+        return Vec::new();
+    }
+    let mut spans = vec![Span::raw(" ")];
+    let mut x = row.x + 1;
+    const TITLE: &str = "工具箱";
+    spans.push(Span::styled(
+        TITLE,
+        Style::default().fg(BRIGHTFG).add_modifier(Modifier::BOLD),
+    ));
+    x = x.saturating_add(u16::try_from(ui::text::width(TITLE)).unwrap_or(u16::MAX));
+    spans.push(Span::raw("  "));
+    x = x.saturating_add(2);
+    let mut areas = Vec::with_capacity(LABELS.len());
+    for (index, label) in LABELS.iter().enumerate() {
+        let active = index == page;
+        if index > 0 {
+            spans.push(Span::raw("  "));
+            x = x.saturating_add(2);
+        }
+        // No digit prefix: those keys belong to the active page. The active
+        // tool mirrors the label half of a page tab, bright and underlined.
+        let cells = u16::try_from(ui::text::width(label)).unwrap_or(u16::MAX);
+        if x.saturating_add(cells) > row.right() {
+            // Tabs are atomic targets; never draw half a label.
+            break;
+        }
         spans.push(Span::styled(
-            format!(" {label} "),
-            if i == page {
-                ui::base().fg(BLUE).add_modifier(Modifier::UNDERLINED)
+            *label,
+            if active {
+                Style::default()
+                    .fg(BRIGHTFG)
+                    .underline_color(BLUE)
+                    .add_modifier(Modifier::UNDERLINED)
             } else {
-                ui::base().fg(MUTED)
+                Style::default().fg(MUTED)
             },
         ));
-        spans.push(Span::raw(" "));
+        areas.push(Rect::new(x, row.y, cells, 1));
+        x = x.saturating_add(cells);
     }
-    spans.push(ui::muted(" [ / ] 切换"));
     f.render_widget(
-        Paragraph::new(Line::from(spans)).style(ui::base()),
-        Rect::new(area.x, area.y, area.width, 1),
+        Paragraph::new(ui::text::clip_line(Line::from(spans), row.width as usize)),
+        row,
     );
-}
-fn tab_at(x: u16) -> Option<usize> {
-    let mut left = 9;
-    for (i, name) in LABELS.iter().enumerate() {
-        let width = name.len() as u16 + 3;
-        if (left..left + width).contains(&x) {
-            return Some(i);
+    if row.width >= ui::shell::COMPACT_WIDTH && !context.is_empty() {
+        let line = Line::from(context.to_vec());
+        let cells = u16::try_from(ui::text::line_width(&line)).unwrap_or(u16::MAX);
+        // The summary is dropped as a whole rather than truncated mid-sentence.
+        let start = row.right().saturating_sub(cells.saturating_add(1));
+        if start > x.saturating_add(2) {
+            f.render_widget(Paragraph::new(line), Rect::new(start, row.y, cells, 1));
         }
-        left += width;
     }
-    None
+    areas
 }
-fn top_switch(event: &Event, current: usize, editing: bool) -> Option<usize> {
+
+fn tab_at(tabs: &[Rect], x: u16) -> Option<usize> {
+    tabs.iter()
+        .position(|area| area.contains((x, area.y).into()))
+}
+
+fn top_switch(event: &Event, current: usize, editing: bool, tabs: &[Rect]) -> Option<usize> {
     match event {
         Event::Key(key)
             if key.kind != KeyEventKind::Release
@@ -221,11 +291,40 @@ fn top_switch(event: &Event, current: usize, editing: bool) -> Option<usize> {
         Event::Mouse(mouse)
             if mouse.row == 0 && matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) =>
         {
-            tab_at(mouse.column)
+            tab_at(tabs, mouse.column)
         }
         _ => None,
     }
 }
+
+/// Centered error state plus a wrapped detail card; used when a tool fails to
+/// start so the container still renders a complete shell.
+fn draw_error(f: &mut Frame, area: Rect, error: &str) {
+    let chrome = ui::Shell::new("启动失败").hint("R 重试  [ / ] 切换工具  q 退出");
+    let layout = ui::shell::shell(f, area, &chrome);
+    if layout.too_small {
+        return;
+    }
+    let chunks = Layout::vertical([Constraint::Length(5), Constraint::Min(0)]).split(layout.body);
+    ui::empty_state(
+        f,
+        chunks[0],
+        "×",
+        "工具启动失败",
+        "按 R 重试，或切换其它工具",
+        ui::Tone::Error,
+    );
+    let inner = ui::card_titled(f, chunks[1], "错误详情", false, None);
+    if inner.height > 0 && inner.width > 0 {
+        f.render_widget(
+            Paragraph::new(error.to_owned())
+                .style(ui::widgets::body_style())
+                .wrap(Wrap { trim: false }),
+            inner,
+        );
+    }
+}
+
 async fn command(page: usize, args: &[String]) -> Result<bool> {
     Ok(match page {
         0 => dockertui_mayon::command(args.to_vec()).await?,
@@ -273,23 +372,31 @@ async fn main() -> Result<()> {
     let mut focused = true;
     let mut dirty = true;
     let mut last_draw = Instant::now() - FRAME_TIME;
+    let mut strip_tabs: Vec<Rect> = Vec::new();
     loop {
         let screen = screens[page].as_mut().unwrap();
         if focused {
             dirty |= screen.tick();
         }
         if focused && dirty && last_draw.elapsed() >= FRAME_TIME {
+            let context = strip_context(&*screen);
+            let tool_tabs = &mut strip_tabs;
             terminal.draw(|f| {
                 let all = f.area();
-                f.render_widget(ratatui::widgets::Block::default().style(ui::base()), all);
+                // One translucent canvas; page shells paint their own cards.
+                ui::shell::canvas(f, all);
+                if all.height == 0 {
+                    return;
+                }
+                let strip = Rect::new(all.x, all.y, all.width, STRIP_HEIGHT.min(all.height));
+                *tool_tabs = tool_strip(f, strip, page, &context);
                 let body = Rect::new(
                     all.x,
-                    all.y.saturating_add(1),
+                    all.y.saturating_add(STRIP_HEIGHT),
                     all.width,
-                    all.height.saturating_sub(1),
+                    all.height.saturating_sub(STRIP_HEIGHT),
                 );
                 screen.draw(f, body);
-                tabs(f, page);
             })?;
             dirty = false;
             last_draw = Instant::now();
@@ -335,7 +442,7 @@ async fn main() -> Result<()> {
                     }
                     continue;
                 }
-                if let Some(next) = top_switch(&event, page, screen.editing()) {
+                if let Some(next) = top_switch(&event, page, screen.editing(), &strip_tabs) {
                     if next != page {
                         screen.suspend();
                         page = next;
@@ -393,9 +500,62 @@ mod tests {
                 KeyModifiers::NONE,
             ))
         };
-        assert_eq!(top_switch(&key(']'), 1, false), Some(2));
-        assert_eq!(top_switch(&key('['), 0, false), Some(4));
-        assert_eq!(top_switch(&key('1'), 1, false), None);
-        assert_eq!(top_switch(&key(']'), 1, true), None);
+        assert_eq!(top_switch(&key(']'), 1, false, &[]), Some(2));
+        assert_eq!(top_switch(&key('['), 0, false, &[]), Some(4));
+        assert_eq!(top_switch(&key('1'), 1, false, &[]), None);
+        assert_eq!(top_switch(&key(']'), 1, true, &[]), None);
+    }
+    #[test]
+    fn launcher_strip_marks_the_active_tool_and_returns_click_areas() {
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 3)).unwrap();
+        let context = [Span::styled("[ / ] 切换", Style::default().fg(MUTED))];
+        let mut tabs = Vec::new();
+        terminal
+            .draw(|f| {
+                let strip = Rect::new(0, 0, 120, 1);
+                tabs = tool_strip(f, strip, 3, &context);
+            })
+            .unwrap();
+        assert_eq!(tabs.len(), 5);
+        assert_eq!(tabs[0].y, 0);
+        let buffer = terminal.backend().buffer();
+        // Active "Keys" is bright and underlined with the blue short marker;
+        // inactive tabs stay muted.
+        let keys = (tabs[3].x..tabs[3].right())
+            .find(|x| buffer[(*x, 0)].symbol() == "K")
+            .unwrap();
+        assert_eq!(buffer[(keys, 0)].fg, BRIGHTFG);
+        assert!(buffer[(keys, 0)].modifier.contains(Modifier::UNDERLINED));
+        assert_eq!(buffer[(keys, 0)].underline_color, BLUE);
+        let docker = (tabs[0].x..tabs[0].right())
+            .find(|x| buffer[(*x, 0)].symbol() == "D")
+            .unwrap();
+        assert_eq!(buffer[(docker, 0)].fg, MUTED);
+        // Title glyphs are 2 cells wide; check their cells directly instead of
+        // concatenating symbols (wide glyphs leave a continuation cell).
+        assert_eq!(buffer[(1, 0)].symbol(), "工");
+        assert_eq!(buffer[(3, 0)].symbol(), "具");
+        assert_eq!(buffer[(5, 0)].symbol(), "箱");
+        // The strip has no numeric shortcuts; digits stay reserved for pages.
+        assert!((0..120).all(|x| !buffer[(x, 0)]
+            .symbol()
+            .contains(|c: char| c.is_ascii_digit())));
+    }
+    #[test]
+    fn strip_context_hides_on_narrow_terminals() {
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 3)).unwrap();
+        let context = [Span::styled("142 条", Style::default().fg(MUTED))];
+        terminal
+            .draw(|f| {
+                tool_strip(f, Rect::new(0, 0, 90, 1), 1, &context);
+            })
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        assert!((0..90).any(|x| buffer[(x, 0)].symbol() == "P"));
+        assert!((0..90).all(|x| !buffer[(x, 0)]
+            .symbol()
+            .contains(|c: char| c.is_ascii_digit())));
     }
 }

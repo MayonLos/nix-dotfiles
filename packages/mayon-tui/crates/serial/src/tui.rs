@@ -6,13 +6,20 @@ use crate::{
 use crossterm::event::{
     self, Event, KeyCode as K, KeyEvent, KeyEventKind, KeyModifiers as M, MouseEventKind,
 };
-use mayon_ui::{self as ui, search::Matcher, theme::*};
+use mayon_ui::{
+    self as ui, modal,
+    search::Matcher,
+    shell::{self, Shell, Tab},
+    style::Tone,
+    theme::*,
+    widgets::{self, DataTable},
+};
 use ratatui::{
-    layout::{Constraint as C, Layout, Rect},
+    layout::{Alignment, Constraint as C, Layout, Rect},
     style::{Modifier, Style},
     symbols::Marker,
     text::{Line, Span},
-    widgets::{Axis, Chart, Dataset, GraphType, Paragraph},
+    widgets::{Axis, Chart, Dataset, GraphType, Paragraph, Wrap},
     Frame,
 };
 
@@ -40,30 +47,21 @@ pub fn event(app: &mut App, event: Event, size: ratatui::layout::Size) -> bool {
                 }
             }
             MouseEventKind::Down(event::MouseButton::Left) => {
-                if mouse.row == 1 {
-                    let x = mouse.column;
-                    let index = if x < 11 {
-                        0
-                    } else if x < 22 {
-                        1
-                    } else if x < 33 {
-                        2
-                    } else if x < 44 {
-                        3
-                    } else {
-                        4
-                    };
-                    app.page = index;
+                if mouse.row == 0 {
+                    if let Some(index) = header_tab(mouse.column, size.width) {
+                        app.page = index;
+                    }
                 } else if matches!(app.page, 1 | 3) {
-                    let visible = size.height.saturating_sub(7) as usize;
-                    if mouse.row >= 4 && mouse.row < size.height.saturating_sub(3) {
+                    let (first, visible) = list_region(app.page, size);
+                    let row = usize::from(mouse.row.saturating_sub(first));
+                    if mouse.row >= first && row < visible {
                         let (selected, len) = if app.page == 1 {
                             (&mut app.selected, app.devices.len())
                         } else {
                             (&mut app.favorite_index, app.store.config.favorites.len())
                         };
                         let offset = selected.saturating_add(1).saturating_sub(visible);
-                        *selected = (offset + (mouse.row as usize - 4)).min(len.saturating_sub(1));
+                        *selected = offset.saturating_add(row).min(len.saturating_sub(1));
                     }
                 }
             }
@@ -359,278 +357,165 @@ fn edit_setting(app: &mut App) {
         _ => app.toggle_encoding(),
     }
 }
+/// Column spans of the page tabs. `draw_in` draws a fixed "Serial" title, so the
+/// shell header geometry is deterministic; `draw_in` takes `&App` (the public
+/// signature cannot return a layout), so mouse hit testing recomputes it here.
+fn header_tab(column: u16, width: u16) -> Option<usize> {
+    let numbers = width >= ui::shell::COMPACT_WIDTH;
+    let mut x = 1 + ui::text::width("Serial") as u16 + 2;
+    for (index, label) in ["监视", "端口", "参数", "命令", "烧录"].iter().enumerate() {
+        if index > 0 {
+            x = x.saturating_add(2);
+        }
+        let cells = if numbers {
+            2 + ui::text::width(label) as u16
+        } else {
+            ui::text::width(label) as u16
+        };
+        if (x..x.saturating_add(cells)).contains(&column) {
+            return Some(index);
+        }
+        x = x.saturating_add(cells);
+    }
+    None
+}
+/// First data row and visible row count for the two list pages. The shell frame
+/// is fixed (header 0, rule 1, body 2) and every list is the first card in the
+/// body (border/header/rule on rows 2..=4), so data always starts at row 5.
+fn list_region(page: usize, size: ratatui::layout::Size) -> (u16, usize) {
+    let body_height = size.height.saturating_sub(4);
+    let body = Rect::new(0, 2, size.width.max(1), body_height);
+    // Mirror the card layout of the two list pages exactly: each keeps one blank
+    // row between the list card and the card below it, so a click maps to the
+    // row that is actually drawn.
+    let card_height = match page {
+        1 => Layout::vertical([C::Min(6), C::Length(1), C::Length(6)]).split(body)[0].height,
+        3 => Layout::vertical([C::Percentage(55), C::Length(1), C::Min(4)]).split(body)[0].height,
+        _ => body_height,
+    };
+    (5, usize::from(card_height.saturating_sub(4)))
+}
+/// Convert plain table cells to lines; the serial tables have no per-cell styles.
+fn table_rows(rows: Vec<Vec<String>>) -> Vec<Vec<Line<'static>>> {
+    rows.into_iter()
+        .map(|row| row.into_iter().map(Line::from).collect())
+        .collect()
+}
+/// Below this width the tables drop secondary columns.
+const WIDE_LAYOUT: u16 = 100;
+static TABS: [Tab<'static>; 5] = [
+    Tab::numbered(1, "监视"),
+    Tab::numbered(2, "端口"),
+    Tab::numbered(3, "参数"),
+    Tab::numbered(4, "命令"),
+    Tab::numbered(5, "烧录"),
+];
 #[cfg(test)]
 fn draw(f: &mut Frame, app: &App) {
     let area = f.area();
     draw_in(f, app, area);
 }
 pub fn draw_in(f: &mut Frame, app: &App, viewport: Rect) {
+    let chrome = Shell::new("Serial")
+        .tabs(&TABS, app.page.min(TABS.len() - 1))
+        .context(context(app, viewport.width))
+        .hint("i 发送  / 过滤  Ctrl+f 搜索  p 暂停  l 日志  w 波形  F5 烧录  ? 帮助  q 退出")
+        .notice((!app.status.is_empty()).then(|| (Tone::Info, app.status.clone())));
+    let layout = shell::shell(f, viewport, &chrome);
+    if layout.too_small {
+        return;
+    }
+    match app.page {
+        0 => monitor(f, layout.body, app),
+        1 => devices(f, layout.body, app),
+        2 => settings(f, layout.body, app),
+        3 => commands(f, layout.body, app),
+        _ => flash(f, layout.body, app),
+    }
+    if let Some(input) = &app.input {
+        let label = input_label(&input.kind, app.tx_hex);
+        modal::input(f, label, "输入", &input.text, "Enter 确认  Esc 取消");
+    }
+    if app.help {
+        modal::help(f, HELP);
+    }
+}
+/// Right-hand header summary: connection state, device and line parameters.
+fn context(app: &App, width: u16) -> Vec<Span<'static>> {
     let full_device = app
         .device
         .as_ref()
-        .map(|d| d.path.as_str())
+        .map(|device| device.path.as_str())
         .unwrap_or("未选择端口");
-    let device = if viewport.width < 125 {
+    let device = if width < 125 {
         std::path::Path::new(full_device)
             .file_name()
-            .and_then(|s| s.to_str())
+            .and_then(|name| name.to_str())
             .unwrap_or(full_device)
     } else {
         full_device
     };
-    let state = if app.flash.is_some() {
-        "烧录"
+    let (mark, color, state) = if app.flash.is_some() {
+        ("◐", PURPLE, "烧录中")
     } else if app.connected {
-        "● 已连接"
+        ("●", GREEN, "已连接")
     } else if app.device.is_some() {
-        "○ 已断开"
+        ("○", YELLOW, "已断开")
     } else {
-        "○ 待连接"
+        ("○", MUTED, "待连接")
     };
-    let title = format!(
-        " 串口 · {state} · {device} · {}  {}{}{} · RX {:.1}kB/s  TX {:.1}kB/s",
-        app.profile.settings.baud,
-        app.profile.settings.bits,
-        app.profile
-            .settings
-            .parity
-            .chars()
-            .next()
-            .unwrap_or('n')
-            .to_ascii_uppercase(),
-        app.profile.settings.stop,
-        app.rate / 1000.0,
-        app.rate_tx / 1000.0
-    );
-    let body = ui::chrome_in(
-        f,
-        viewport,
-        &title,
-        &["监视", "端口", "参数", "命令", "烧录"],
-        app.page,
-        "i 发送  / 过滤  Ctrl+f 搜索  p 暂停  l 日志  w 波形  F5 烧录  ? 帮助  q 退出",
-        &app.status,
-    );
-    match app.page {
-        0 => monitor(f, body, app),
-        1 => devices(f, body, app),
-        2 => settings(f, body, app),
-        3 => commands(f, body, app),
-        _ => flash(f, body, app),
-    }
-    if let Some(input) = &app.input {
-        let label = match input.kind {
-            InputKind::Send => {
-                if app.tx_hex {
-                    "发送 HEX · 原字节，无附加行尾"
-                } else {
-                    "发送文本 · ↑↓ 历史"
-                }
-            }
-            InputKind::Search => "搜索 · 空内容清除 · n / N 下 / 上一条",
-            InputKind::Filter => "过滤 · 空内容显示全部",
-            InputKind::Baud => "自定义波特率",
-            InputKind::Settings => "串口参数 · baud / bits / parity / stop / flow",
-            InputKind::Favorite => "收藏 · 名称=命令",
-            InputKind::File => "发送文件 · 原字节，无行尾 · 路径",
-            InputKind::Timer => "重复发送 · 毫秒 · 0 停止",
-            InputKind::FlashCommand => "烧录命令 · 由 shell 执行 · 不猜型号",
-            InputKind::FlashDir => "烧录工作目录 · 空值为启动目录",
-            InputKind::Highlights => "高亮词 · 逗号分隔",
-        };
-        ui::input(f, label, &input.text);
-    }
-    if app.help {
-        ui::help(f, HELP);
-    }
+    let settings = &app.profile.settings;
+    vec![
+        Span::styled(format!("{mark} {state}"), Style::default().fg(color)),
+        ui::muted(format!(
+            " · {device} · {} {}{}{} · RX {:.1}kB/s  TX {:.1}kB/s",
+            settings.baud,
+            settings.bits,
+            settings
+                .parity
+                .chars()
+                .next()
+                .unwrap_or('n')
+                .to_ascii_uppercase(),
+            settings.stop,
+            app.rate / 1000.0,
+            app.rate_tx / 1000.0
+        )),
+    ]
 }
-fn devices(f: &mut Frame, area: Rect, app: &App) {
-    if app.devices.is_empty() {
-        f.render_widget(Paragraph::new("\n  未发现 ttyACM / ttyUSB 设备\n\n  插入开发板或 USB 转串口，列表每 750ms 自动刷新。\n  也可：mayon-tools serial /dev/serial/by-id/… -b 115200\n\n  相同 VID:PID + 序列号 + 接口自动重连；无序列号按物理 USB 位置。\n  当前未打开任何设备。按 Enter 选择后才会连接。").style(ui::base()).block(ui::block(" 端口 · 自动发现 ",true)),area);
-        return;
+fn input_label(kind: &InputKind, tx_hex: bool) -> &'static str {
+    match kind {
+        InputKind::Send => {
+            if tx_hex {
+                "发送 HEX · 原字节，无附加行尾"
+            } else {
+                "发送文本 · ↑↓ 历史"
+            }
+        }
+        InputKind::Search => "搜索 · 空内容清除 · n / N 下 / 上一条",
+        InputKind::Filter => "过滤 · 空内容显示全部",
+        InputKind::Baud => "自定义波特率",
+        InputKind::Settings => "串口参数 · baud / bits / parity / stop / flow",
+        InputKind::Favorite => "收藏 · 名称=命令",
+        InputKind::File => "发送文件 · 原字节，无行尾 · 路径",
+        InputKind::Timer => "重复发送 · 毫秒 · 0 停止",
+        InputKind::FlashCommand => "烧录命令 · 由 shell 执行 · 不猜型号",
+        InputKind::FlashDir => "烧录工作目录 · 空值为启动目录",
+        InputKind::Highlights => "高亮词 · 逗号分隔",
     }
-    ui::table(
-        f,
-        area,
-        " 端口 · Enter 连接 · 自动刷新 ",
-        vec!["端口", "VID:PID", "产品 / 适配器", "序列号"],
-        app.devices
-            .iter()
-            .map(|d| {
-                vec![
-                    d.path.clone(),
-                    format!("{:04x}:{:04x}", d.vid, d.pid),
-                    d.product.clone(),
-                    d.serial
-                        .clone()
-                        .unwrap_or_else(|| "无 · USB位置匹配".into()),
-                ]
-            })
-            .collect(),
-        &[C::Length(17), C::Length(9), C::Min(14), C::Percentage(28)],
-        app.selected,
-    );
-}
-fn settings(f: &mut Frame, area: Rect, app: &App) {
-    let s = &app.profile.settings;
-    let chunks = Layout::vertical([C::Length(12), C::Min(1)]).split(area);
-    ui::table(
-        f,
-        chunks[0],
-        " 参数 · Enter 修改 · 按设备自动保存 ",
-        vec!["参数", "值", "快捷键"],
-        vec![
-            vec![
-                "波特率".into(),
-                s.baud.to_string(),
-                "b 常用 / B 自定义".into(),
-            ],
-            vec!["数据位".into(), s.bits.to_string(), "Enter 循环 5–8".into()],
-            vec![
-                "校验".into(),
-                s.parity.clone(),
-                "Enter none/even/odd".into(),
-            ],
-            vec!["停止位".into(), s.stop.to_string(), "Enter 1/2".into()],
-            vec![
-                "流控".into(),
-                s.flow.clone(),
-                "Enter none/hardware/software".into(),
-            ],
-            vec![
-                "DTR".into(),
-                s.dtr.to_string(),
-                "d 切换 / D 100ms脉冲".into(),
-            ],
-            vec![
-                "RTS".into(),
-                s.rts.to_string(),
-                "r 切换 / R 100ms脉冲".into(),
-            ],
-            vec![
-                "编码".into(),
-                format!("{:?}", app.profile.encoding),
-                "g UTF-8 / GBK".into(),
-            ],
-        ],
-        &[C::Length(12), C::Length(16), C::Min(20)],
-        app.settings_index,
-    );
-    f.render_widget(Paragraph::new(format!("\n 常用波特率：9600 · 19200 · 38400 · 57600 · 115200 · 230400\n             460800 · 921600 · 1000000 · 2000000\n\n 行尾 {} · e 切换 CR / LF / CRLF / 无\n 配置：{}\n\n DTR/RTS 的电平与复位极性取决于接线；不支持的驱动会报告错误。",app.profile.ending,app.store.config_path.display())).style(ui::base()).block(ui::block(" 设备配置 ",false)),chunks[1]);
-}
-fn commands(f: &mut Frame, area: Rect, app: &App) {
-    let chunks = Layout::vertical([C::Percentage(55), C::Min(4)]).split(area);
-    ui::table(
-        f,
-        chunks[0],
-        " 收藏 · a 添加 名称=命令 · Enter 载入 ",
-        vec!["名称", "模式", "命令"],
-        app.store
-            .config
-            .favorites
-            .iter()
-            .map(|c| {
-                vec![
-                    c.name.clone(),
-                    if c.hex { "HEX".into() } else { "TEXT".into() },
-                    c.value.clone(),
-                ]
-            })
-            .collect(),
-        &[C::Length(18), C::Length(6), C::Min(20)],
-        app.favorite_index,
-    );
-    let lines: Vec<Line> = app
-        .store
-        .history
-        .iter()
-        .rev()
-        .take(chunks[1].height.saturating_sub(2) as usize)
-        .map(|s| Line::from(ui::muted(s.clone())))
-        .collect();
-    f.render_widget(
-        Paragraph::new(lines).style(ui::base()).block(ui::block(
-            " 历史 · i 输入 · ↑↓ 调用 · F 发送文件 · t 定时 ",
-            false,
-        )),
-        chunks[1],
-    );
-}
-fn flash(f: &mut Frame, area: Rect, app: &App) {
-    let chunks = Layout::vertical([C::Length(9), C::Min(3)]).split(area);
-    let detected = crate::app::detected_flash().join(" / ");
-    let lines = vec![
-        Line::from(ui::muted(format!(
-            " 检测到：{}",
-            if detected.is_empty() {
-                "未发现烧录工具"
-            } else {
-                &detected
-            }
-        ))),
-        Line::from(format!(
-            " 命令：{}",
-            if app.profile.flash.is_empty() {
-                "尚未配置 · o 编辑（不自动推断芯片型号）"
-            } else {
-                &app.profile.flash
-            }
-        )),
-        Line::from(format!(
-            " 目录：{}",
-            if app.profile.flash_dir.is_empty() {
-                "当前启动目录"
-            } else {
-                &app.profile.flash_dir
-            }
-        )),
-        Line::from(""),
-        Line::from(ui::blue(
-            " o 编辑命令   O 工作目录   F5 释放串口并执行   Esc 取消",
-        )),
-        Line::from(ui::muted(
-            " 先确认端口关闭 → 运行命令 → 保留输出 → 按设备身份重连。",
-        )),
-    ];
-    f.render_widget(
-        Paragraph::new(lines)
-            .style(ui::base())
-            .block(ui::block(" 烧录联动 ", true)),
-        chunks[0],
-    );
-    let skip = app
-        .flash_lines
-        .len()
-        .saturating_sub(chunks[1].height.saturating_sub(2) as usize);
-    f.render_widget(
-        Paragraph::new(
-            app.flash_lines
-                .iter()
-                .skip(skip)
-                .map(|s| Line::from(s.clone()))
-                .collect::<Vec<_>>(),
-        )
-        .style(ui::base())
-        .block(ui::block(
-            if app.flash.is_some() {
-                " 执行中 · Esc 取消 "
-            } else {
-                " 烧录输出 "
-            },
-            false,
-        )),
-        chunks[1],
-    );
 }
 fn monitor(f: &mut Frame, area: Rect, app: &App) {
-    let main = Layout::vertical([C::Min(3), C::Length(3)]).split(area);
+    // Cards always keep one blank row between them, matching the shared shell.
+    let main = Layout::vertical([C::Min(3), C::Length(1), C::Length(3)]).split(area);
     let (capture, plot) = if app.graph && main[0].height >= 12 {
         if area.width >= 125 {
-            let areas = Layout::horizontal([C::Percentage(67), C::Min(30)]).split(main[0]);
+            let areas = Layout::horizontal([C::Percentage(67), C::Min(30)])
+                .spacing(1)
+                .split(main[0]);
             (areas[0], Some(areas[1]))
         } else {
-            let areas = Layout::vertical([C::Min(6), C::Length(10)]).split(main[0]);
-            (areas[0], Some(areas[1]))
+            let areas = Layout::vertical([C::Min(6), C::Length(1), C::Length(10)]).split(main[0]);
+            (areas[0], Some(areas[2]))
         }
     } else {
         (main[0], None)
@@ -658,11 +543,13 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
             records.push(record);
         }
     }
+    // The card owns the border; the content rect is two rows shorter than the
+    // card and two cells narrower than before (one cell of inner padding).
     let height = capture.height.saturating_sub(2) as usize;
     let end = records.len().saturating_sub(app.scroll);
     let start = end.saturating_sub(height);
     records = records[start..end].to_vec();
-    let width = capture.width.saturating_sub(2) as usize;
+    let width = capture.width.saturating_sub(4) as usize;
     let query = if app.search.is_empty() {
         &app.filter
     } else {
@@ -699,13 +586,6 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
             ))));
         }
     }
-    if lines.is_empty() {
-        lines.push(Line::from(ui::muted(if app.filter.is_empty() {
-            " 等待数据 · i 发送命令 · 2 选择串口"
-        } else {
-            " 没有匹配 · Esc 清除过滤"
-        })));
-    }
     let paused = if let Some(anchor) = anchor {
         let overwritten = view.records.front().is_some_and(|r| r.id > anchor);
         format!(
@@ -720,41 +600,44 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
     } else {
         "实时".into()
     };
-    let title = format!(
-        " {} · {} · {}/{} 行 · 淘汰 {} · 日志 {} {}{} ",
+    let mut title = format!(
+        "{} · {} · {}/{} 行 · 淘汰 {} · 日志 {}",
         ["TEXT", "HEX", "MIX"][app.mode],
         paused,
         matching,
         total,
         view.evicted,
-        if app.logger.is_some() { "ON" } else { "OFF" },
-        if app.filter.is_empty() {
-            String::new()
+        if app.logger.is_some() { "ON" } else { "OFF" }
+    );
+    if !app.filter.is_empty() {
+        title.push_str(&format!(" · 过滤 {}", app.filter));
+    }
+    if !app.search.is_empty() {
+        let matches = app.search_matches();
+        let position = app
+            .found
+            .and_then(|id| matches.iter().position(|n| *n == id))
+            .map_or(0, |n| n + 1);
+        title.push_str(&format!(
+            " · 搜索 {} · 第 {}/共 {} 个",
+            app.search,
+            position,
+            matches.len()
+        ));
+    }
+    let inner = widgets::card(f, capture, &title, true);
+    if inner.width > 0 && inner.height > 0 {
+        if lines.is_empty() {
+            let (symbol, title, hint) = if app.filter.is_empty() {
+                ("◌", "等待数据", "i 发送命令 · 2 选择串口")
+            } else {
+                ("·", "没有匹配 · Esc 清除过滤", "按 / 修改过滤 · Esc 清空")
+            };
+            widgets::empty_state(f, inner, symbol, title, hint, Tone::Info);
         } else {
-            format!("· 过滤 {}", app.filter)
-        },
-        if app.search.is_empty() {
-            String::new()
-        } else {
-            let matches = app.search_matches();
-            let position = app
-                .found
-                .and_then(|id| matches.iter().position(|n| *n == id))
-                .map_or(0, |n| n + 1);
-            format!(
-                " · 搜索 {} · 第 {}/共 {} 个",
-                app.search,
-                position,
-                matches.len()
-            )
+            f.render_widget(Paragraph::new(lines).style(widgets::body_style()), inner);
         }
-    );
-    f.render_widget(
-        Paragraph::new(lines)
-            .style(ui::base())
-            .block(ui::block(title, true)),
-        capture,
-    );
+    }
     if let Some(plot) = plot {
         graph(f, plot, app);
     }
@@ -763,9 +646,10 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
         .as_ref()
         .map(|r| format!(" · 每 {}ms", r.every.as_millis()))
         .unwrap_or_default();
+    let inner = widgets::card(f, main[2], "发送 · x 模式 · e 行尾 · t 重复", false);
     f.render_widget(
         Paragraph::new(Line::from(vec![
-            ui::blue(" ▏i / Enter 输入 "),
+            Span::styled("▏i / Enter 输入", Style::default().fg(BLUE)),
             Span::raw(format!(
                 " {} · 行尾 {} · {:?}{}",
                 if app.tx_hex { "HEX" } else { "TEXT" },
@@ -775,10 +659,313 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
             )),
             ui::muted(format!(" · RX {} B / TX {} B", app.rx_total, app.tx_total)),
         ]))
-        .style(ui::base())
-        .block(ui::block(" 发送 · x 模式 · e 行尾 · t 重复 ", false)),
-        main[1],
+        .style(widgets::body_style()),
+        inner,
     );
+}
+fn devices(f: &mut Frame, area: Rect, app: &App) {
+    let chunks = Layout::vertical([C::Min(6), C::Length(1), C::Length(6)]).split(area);
+    let wide = area.width >= WIDE_LAYOUT;
+    let headers: &[(&str, Alignment)] = if wide {
+        &[
+            ("端口", Alignment::Left),
+            ("VID:PID", Alignment::Left),
+            ("产品 / 适配器", Alignment::Left),
+            ("序列号", Alignment::Left),
+        ]
+    } else {
+        &[
+            ("端口", Alignment::Left),
+            ("VID:PID", Alignment::Left),
+            ("产品 / 适配器", Alignment::Left),
+        ]
+    };
+    let widths: &[C] = if wide {
+        &[C::Length(17), C::Length(9), C::Min(14), C::Fill(28)]
+    } else {
+        &[C::Length(16), C::Length(9), C::Fill(40)]
+    };
+    let rows = app
+        .devices
+        .iter()
+        .map(|device| {
+            let mut row = vec![
+                device.path.clone(),
+                format!("{:04x}:{:04x}", device.vid, device.pid),
+                device.product.clone(),
+            ];
+            if wide {
+                row.push(
+                    device
+                        .serial
+                        .clone()
+                        .unwrap_or_else(|| "无 · USB 位置匹配".into()),
+                );
+            }
+            row
+        })
+        .collect();
+    let geometry = DataTable::new(
+        "端口 · Enter 连接 · 自动刷新",
+        headers,
+        widths,
+        table_rows(rows),
+    )
+    .count(Some(ui::muted(format!("{} 个设备", app.devices.len()))))
+    .selected(Some(app.selected))
+    .draw(f, chunks[0]);
+    if app.devices.is_empty() {
+        widgets::empty_state(
+            f,
+            geometry.body,
+            "·",
+            "未发现 ttyACM / ttyUSB 设备",
+            "插入开发板或 USB 转串口后自动刷新",
+            Tone::Info,
+        );
+    }
+    let inner = widgets::card(f, chunks[2], "连接说明", false);
+    f.render_widget(
+        Paragraph::new(vec![
+            Line::from(ui::muted(
+                "相同 VID:PID + 序列号 + 接口自动重连；无序列号按物理 USB 位置。",
+            )),
+            Line::from(ui::muted("当前未打开任何设备；按 Enter 选择后才会连接。")),
+            Line::from(ui::muted(
+                "也可：mayon-tools serial /dev/serial/by-id/… -b 115200",
+            )),
+        ])
+        .style(widgets::body_style()),
+        inner,
+    );
+}
+fn settings(f: &mut Frame, area: Rect, app: &App) {
+    let settings = &app.profile.settings;
+    let chunks = Layout::vertical([C::Length(12), C::Length(1), C::Min(3)]).split(area);
+    let headers = [
+        ("参数", Alignment::Left),
+        ("值", Alignment::Left),
+        ("快捷键", Alignment::Left),
+    ];
+    let widths = [C::Length(12), C::Length(16), C::Min(20)];
+    let rows = vec![
+        vec![
+            "波特率".into(),
+            settings.baud.to_string(),
+            "b 常用 / B 自定义".into(),
+        ],
+        vec![
+            "数据位".into(),
+            settings.bits.to_string(),
+            "Enter 循环 5–8".into(),
+        ],
+        vec![
+            "校验".into(),
+            settings.parity.clone(),
+            "Enter none/even/odd".into(),
+        ],
+        vec![
+            "停止位".into(),
+            settings.stop.to_string(),
+            "Enter 1/2".into(),
+        ],
+        vec![
+            "流控".into(),
+            settings.flow.clone(),
+            "Enter none/hardware/software".into(),
+        ],
+        vec![
+            "DTR".into(),
+            settings.dtr.to_string(),
+            "d 切换 / D 100ms脉冲".into(),
+        ],
+        vec![
+            "RTS".into(),
+            settings.rts.to_string(),
+            "r 切换 / R 100ms脉冲".into(),
+        ],
+        vec![
+            "编码".into(),
+            format!("{:?}", app.profile.encoding),
+            "g UTF-8 / GBK".into(),
+        ],
+    ];
+    let len = rows.len();
+    let geometry = DataTable::new(
+        "参数 · Enter 修改 · 按设备自动保存",
+        &headers,
+        &widths,
+        table_rows(rows),
+    )
+    .count(Some(ui::muted(format!("{len} 项"))))
+    .selected(Some(app.settings_index))
+    .draw(f, chunks[0]);
+    if geometry.len == 0 {
+        widgets::empty_state(f, geometry.body, "·", "没有参数", "", Tone::Info);
+    }
+    let inner = widgets::card(f, chunks[2], "设备配置", false);
+    let lines = vec![
+        Line::from("常用波特率：9600 · 19200 · 38400 · 57600 · 115200 · 230400"),
+        Line::from("            460800 · 921600 · 1000000 · 2000000"),
+        Line::from(""),
+        Line::from(format!(
+            "行尾 {} · e 切换 CR / LF / CRLF / 无",
+            app.profile.ending
+        )),
+        Line::from(format!("配置：{}", app.store.config_path.display())),
+        Line::from(""),
+        Line::from(ui::muted(
+            "DTR/RTS 的电平与复位极性取决于接线；不支持的驱动会报告错误。",
+        )),
+    ];
+    f.render_widget(
+        Paragraph::new(lines)
+            .style(widgets::body_style())
+            .wrap(Wrap { trim: false }),
+        inner,
+    );
+}
+fn commands(f: &mut Frame, area: Rect, app: &App) {
+    let chunks = Layout::vertical([C::Percentage(55), C::Length(1), C::Min(4)]).split(area);
+    let headers = [
+        ("名称", Alignment::Left),
+        ("模式", Alignment::Left),
+        ("命令", Alignment::Left),
+    ];
+    let widths = [C::Length(18), C::Length(6), C::Min(20)];
+    let rows = app
+        .store
+        .config
+        .favorites
+        .iter()
+        .map(|command| {
+            vec![
+                command.name.clone(),
+                if command.hex {
+                    "HEX".into()
+                } else {
+                    "TEXT".into()
+                },
+                command.value.clone(),
+            ]
+        })
+        .collect();
+    let len = app.store.config.favorites.len();
+    let geometry = DataTable::new(
+        "收藏 · a 添加 名称=命令 · Enter 载入",
+        &headers,
+        &widths,
+        table_rows(rows),
+    )
+    .count(Some(ui::muted(format!("{len} 项"))))
+    .selected(Some(app.favorite_index))
+    .draw(f, chunks[0]);
+    if geometry.len == 0 {
+        widgets::empty_state(
+            f,
+            geometry.body,
+            "·",
+            "收藏为空",
+            "a 添加 名称=命令 · Enter 载入而不立即发送",
+            Tone::Info,
+        );
+    }
+    let inner = widgets::card(
+        f,
+        chunks[2],
+        "历史 · i 输入 · ↑↓ 调用 · F 发送文件 · t 定时",
+        false,
+    );
+    if inner.height == 0 || inner.width == 0 {
+        return;
+    }
+    let lines: Vec<Line> = app
+        .store
+        .history
+        .iter()
+        .rev()
+        .take(inner.height as usize)
+        .map(|line| Line::from(ui::muted(line.clone())))
+        .collect();
+    if lines.is_empty() {
+        widgets::empty_state(f, inner, "·", "暂无历史", "i 输入 · t 定时", Tone::Info);
+    } else {
+        f.render_widget(Paragraph::new(lines).style(widgets::body_style()), inner);
+    }
+}
+fn flash(f: &mut Frame, area: Rect, app: &App) {
+    let chunks = Layout::vertical([C::Length(9), C::Length(1), C::Min(3)]).split(area);
+    let detected = crate::app::detected_flash().join(" / ");
+    let lines = vec![
+        Line::from(ui::muted(format!(
+            "检测到：{}",
+            if detected.is_empty() {
+                "未发现烧录工具"
+            } else {
+                &detected
+            }
+        ))),
+        Line::from(format!(
+            "命令：{}",
+            if app.profile.flash.is_empty() {
+                "尚未配置 · o 编辑（不自动推断芯片型号）"
+            } else {
+                &app.profile.flash
+            }
+        )),
+        Line::from(format!(
+            "目录：{}",
+            if app.profile.flash_dir.is_empty() {
+                "当前启动目录"
+            } else {
+                &app.profile.flash_dir
+            }
+        )),
+        Line::from(""),
+        Line::from(vec![
+            Span::styled("o ", Style::default().fg(BLUE)),
+            Span::styled("编辑命令   ", Style::default().fg(MUTED)),
+            Span::styled("O ", Style::default().fg(BLUE)),
+            Span::styled("工作目录   ", Style::default().fg(MUTED)),
+            Span::styled("F5 ", Style::default().fg(BLUE)),
+            Span::styled("释放串口并执行   ", Style::default().fg(MUTED)),
+            Span::styled("Esc ", Style::default().fg(BLUE)),
+            Span::styled("取消", Style::default().fg(MUTED)),
+        ]),
+        Line::from(ui::muted(
+            "先确认端口关闭 → 运行命令 → 保留输出 → 按设备身份重连。",
+        )),
+    ];
+    let inner = widgets::card(f, chunks[0], "烧录联动", false);
+    f.render_widget(Paragraph::new(lines).style(widgets::body_style()), inner);
+    let title = if app.flash.is_some() {
+        "执行中 · Esc 取消"
+    } else {
+        "烧录输出"
+    };
+    let inner = widgets::card(f, chunks[2], title, false);
+    if inner.height == 0 || inner.width == 0 {
+        return;
+    }
+    let skip = app.flash_lines.len().saturating_sub(inner.height as usize);
+    let lines: Vec<Line> = app
+        .flash_lines
+        .iter()
+        .skip(skip)
+        .map(|line| Line::from(line.clone()))
+        .collect();
+    if lines.is_empty() {
+        widgets::empty_state(
+            f,
+            inner,
+            "·",
+            "尚无烧录输出",
+            "F5 释放串口并执行 · o 编辑命令",
+            Tone::Info,
+        );
+    } else {
+        f.render_widget(Paragraph::new(lines).style(widgets::body_style()), inner);
+    }
 }
 fn hex(raw: &[u8], limit: usize) -> String {
     use std::fmt::Write as _;
@@ -902,12 +1089,18 @@ fn record_line(
     line
 }
 fn graph(f: &mut Frame, area: Rect, app: &App) {
+    let inner = widgets::card(f, area, "波形 · 最近1024点/通道", false);
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
     if app.series.is_empty() {
-        f.render_widget(
-            Paragraph::new("\n 等待数值行…\n\n a=1.2,b=3\n 或 1.2,3,4\n\n w 收起波形")
-                .style(ui::base().fg(MUTED))
-                .block(ui::block(" 波形 · Braille ", false)),
-            area,
+        widgets::empty_state(
+            f,
+            inner,
+            "◌",
+            "等待数值行",
+            "a=1.2,b=3 或 1.2,3,4 · w 收起波形",
+            Tone::Info,
         );
         return;
     }
@@ -960,9 +1153,9 @@ fn graph(f: &mut Frame, area: Rect, app: &App) {
             })
             .collect::<Vec<_>>(),
     );
+    let chunks = Layout::vertical([C::Min(1), C::Length(1)]).split(inner);
     let chart = Chart::new(sets)
-        .style(ui::base())
-        .block(ui::block(" 波形 · 最近1024点/通道 ", false).title_bottom(legend))
+        .style(widgets::body_style())
         .x_axis(
             Axis::default()
                 .title("秒")
@@ -976,7 +1169,8 @@ fn graph(f: &mut Frame, area: Rect, app: &App) {
                 .bounds([min - pad, max + pad])
                 .labels([format!("{min:.1}"), format!("{max:.1}")]),
         );
-    f.render_widget(chart, area);
+    f.render_widget(chart, chunks[0]);
+    f.render_widget(Paragraph::new(legend), chunks[1]);
 }
 
 #[cfg(test)]
@@ -1011,6 +1205,106 @@ mod tests {
             output.push('\n');
         }
         output
+    }
+    #[test]
+    fn every_page_renders_at_wide_narrow_and_tiny_sizes() {
+        let root = tempfile::tempdir().unwrap();
+        let mut app = app(root.path());
+        app.receive(b"value=1.5,2.5\n".to_vec());
+        app.devices = vec![Device {
+            path: "/dev/ttyUSB0".into(),
+            vid: 1,
+            pid: 2,
+            serial: Some("first".into()),
+            product: "测试串口".into(),
+            interface: "0".into(),
+            topology: String::new(),
+        }];
+        app.store.history.push("previous".into());
+        for (width, height) in [(120, 30), (90, 20), (72, 18), (60, 12)] {
+            for page in 0..5 {
+                app.page = page;
+                screen(&app, width, height);
+            }
+        }
+        app.page = 0;
+        app.help = true;
+        screen(&app, 100, 24);
+        app.help = false;
+        app.input = Some(crate::app::Input {
+            kind: InputKind::Send,
+            text: "hello".into(),
+            before: String::new(),
+        });
+        screen(&app, 100, 24);
+    }
+    #[test]
+    fn header_tabs_and_list_rows_follow_the_shell_geometry() {
+        use crossterm::event::MouseEvent;
+        // Header: one leading space, the fixed "Serial" title, a two-cell gap.
+        assert_eq!(header_tab(9, 120), Some(0));
+        assert_eq!(header_tab(17, 120), Some(1));
+        assert_eq!(header_tab(33, 120), Some(3));
+        // Below 100 columns the numbers are dropped, so tabs shift left.
+        assert_eq!(header_tab(9, 90), Some(0));
+        assert_eq!(header_tab(15, 90), Some(1));
+        assert_eq!(header_tab(8, 90), None);
+        let root = tempfile::tempdir().unwrap();
+        let mut app = app(root.path());
+        app.page = 1;
+        app.devices = (0..20)
+            .map(|index| Device {
+                path: format!("/dev/ttyUSB{index}"),
+                vid: 1,
+                pid: 2,
+                serial: Some(format!("serial{index}")),
+                product: "测试串口".into(),
+                interface: "0".into(),
+                topology: String::new(),
+            })
+            .collect();
+        app.selected = 19;
+        let size = ratatui::layout::Size::new(120, 29);
+        let (first, visible) = list_region(1, size);
+        assert_eq!(first, 5);
+        assert!(visible > 0);
+        event(
+            &mut app,
+            Event::Mouse(MouseEvent {
+                kind: MouseEventKind::Down(event::MouseButton::Left),
+                column: header_tab(33, size.width).map_or(0, |_| 33),
+                row: 0,
+                modifiers: M::NONE,
+            }),
+            size,
+        );
+        assert_eq!(app.page, 3);
+        app.page = 1;
+        event(
+            &mut app,
+            Event::Mouse(MouseEvent {
+                kind: MouseEventKind::Down(event::MouseButton::Left),
+                column: 10,
+                row: first,
+                modifiers: M::NONE,
+            }),
+            size,
+        );
+        // Clicking the first visible row selects the row at the top of the
+        // current viewport, `selected + 1 - visible` clamped to zero.
+        assert_eq!(
+            app.selected,
+            19usize.saturating_add(1).saturating_sub(visible)
+        );
+        // The card below the list keeps exactly one blank row between them.
+        let rendered = screen(&app, 120, 29);
+        let rows: Vec<&str> = rendered.lines().collect();
+        let bottom = rows
+            .iter()
+            .position(|line| line.contains('╰') && line.contains('╯'))
+            .expect("list card bottom border");
+        assert!(rows[bottom + 1].trim().is_empty(), "{:?}", rows[bottom + 1]);
+        assert!(rows[bottom + 2].contains('╭'), "{}", rows[bottom + 2]);
     }
     #[test]
     fn local_filter_is_live_cancelable_and_has_empty_state() {

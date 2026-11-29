@@ -11,12 +11,22 @@ use mayon_ui::{
 use model::{entries, Entry, Export, GROUPS};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
-    style::Modifier,
+    style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Paragraph, Wrap},
+    widgets::Paragraph,
     Frame,
 };
 use std::{fs, path::PathBuf};
+
+/// Footer hint: complete key/action pairs; the shell fits it and keeps the
+/// `? 帮助` action last.
+const HINT: &str = "/ 搜索  0–7 分组  j/k 移动  Enter 原文  ? 帮助  q 退出";
+
+/// Height of the selected-binding card under the list (borders + two rows).
+const DETAIL_HEIGHT: u16 = 4;
+
+/// Longest chord column in the group list; the description starts after it.
+const CHORD_COLUMN: usize = 20;
 
 fn config_path() -> Result<PathBuf> {
     if let Some(path) = std::env::var_os("KEYS_MAYON_DATA") {
@@ -214,11 +224,27 @@ fn positions(items: &[Entry], visible: &[usize], columns: usize) -> (Vec<Positio
     (out, heights.into_iter().max().unwrap_or(0))
 }
 
+fn help_text(path: &std::path::Path) -> String {
+    format!(
+        "0 全部 · 1–7 分组：窗口 / 工作区 / 应用 / TUI 工具 / 截图 / 媒体 / 系统\n\
+         / 按键名或中文说明模糊搜索，跨分组保留过滤\n\
+         Enter 结束输入；列表内 Enter 查看原始动作\n\
+         j/k 或 ↑/↓ 选择 · PgUp/PgDn 翻页 · Home/End 首尾\n\
+         鼠标滚轮滚动 · 点击条目选择 · 点击顶部页签切页\n\
+         红色 ! = 同设备、重叠模式的相同组合\n\
+         common 在所有模式生效；resize 需先按 SUPER+R\n\
+         搜索输入时 ↑/↓ 选择；Esc 恢复编辑前过滤，列表 Esc 先清过滤再退出\n\
+         \n数据文件：{}",
+        path.display()
+    )
+}
+
 #[cfg(test)]
 fn draw(f: &mut Frame, app: &mut App, items: &[Entry], path: &std::path::Path, follow: bool) {
     let area = f.area();
     draw_in(f, app, items, path, follow, area);
 }
+
 fn draw_in(
     f: &mut Frame,
     app: &mut App,
@@ -227,64 +253,66 @@ fn draw_in(
     follow: bool,
     area: Rect,
 ) {
-    f.render_widget(Block::default().style(ui::base()), area);
-    let c = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Length(1),
-        Constraint::Length(1),
-        Constraint::Min(1),
-        Constraint::Length(3),
-        Constraint::Length(2),
-    ])
-    .split(area);
     let visible = app.visible(items);
     app.selected = app.selected.min(visible.len().saturating_sub(1));
-    let conflicts = items.iter().filter(|e| e.conflict).count();
-    ui::status(
-        f,
-        c[0],
-        &format!(
-            " 快捷键速查  Mango · {} / {} 条 · {} 条冲突",
-            visible.len(),
-            items.len(),
-            conflicts
-        ),
-    );
-    app.tabs.clear();
-    let mut x = c[1].x;
-    for (number, group) in std::iter::once(None).chain((0..7).map(Some)).enumerate() {
-        let title = format!(" {number} {} ", group.map_or("全部", |g| GROUPS[g]));
-        // All eight labels fit in 90 terminal cells, measured as cells, not bytes.
-        let width = if group == Some(3) {
-            12
-        } else if group == Some(1) {
-            10
-        } else {
-            8
-        };
-        let r = Rect::new(x, c[1].y, width.min(area.right().saturating_sub(x)), 1);
-        f.render_widget(
-            Paragraph::new(title).style(if group == app.group {
-                ui::base().fg(BLUE).add_modifier(Modifier::UNDERLINED)
-            } else {
-                ui::base().fg(MUTED)
-            }),
-            r,
-        );
-        app.tabs.push((r, group));
-        x = x.saturating_add(width);
-    }
-    if app.editing {
-        app.query.render(f, c[2], ui::base().fg(BLUE));
+    let conflicts = items.iter().filter(|entry| entry.conflict).count();
+    let tabs = [
+        ui::Tab::numbered(0, "全部"),
+        ui::Tab::numbered(1, GROUPS[0]),
+        ui::Tab::numbered(2, GROUPS[1]),
+        ui::Tab::numbered(3, GROUPS[2]),
+        ui::Tab::numbered(4, GROUPS[3]),
+        ui::Tab::numbered(5, GROUPS[4]),
+        ui::Tab::numbered(6, GROUPS[5]),
+        ui::Tab::numbered(7, GROUPS[6]),
+    ];
+    let context = if !app.query.is_empty() {
+        vec![
+            ui::muted("Mango"),
+            Span::styled(" · 过滤中", Style::default().fg(BLUE)),
+        ]
+    } else if conflicts > 0 {
+        vec![
+            ui::muted("Mango"),
+            Span::styled(format!(" · ! {conflicts} 冲突"), Style::default().fg(RED)),
+        ]
     } else {
-        f.render_widget(
-            Paragraph::new(format!(" / 过滤 {}", app.query)).style(ui::base().fg(MUTED)),
-            c[2],
-        );
+        vec![ui::muted("Mango · 无冲突")]
+    };
+    let chrome = ui::Shell::new("快捷键")
+        .tabs(&tabs, app.group.map_or(0, |group| group + 1))
+        .context(context)
+        .hint(HINT);
+    let layout = ui::shell::shell(f, area, &chrome);
+    // Tab 0 is "全部", tabs 1..=7 map to group 0..=6. Record the clickable
+    // rectangles before the early return so mouse hit tests stay in sync.
+    app.tabs.clear();
+    app.tabs.extend(
+        layout
+            .tab_areas
+            .iter()
+            .enumerate()
+            .map(|(index, rect)| (*rect, index.checked_sub(1))),
+    );
+    if layout.too_small {
+        return;
     }
-    let max_columns = if c[3].width >= 138 {
+
+    let chunks = Layout::vertical([
+        Constraint::Min(6),
+        Constraint::Length(1),
+        Constraint::Length(DETAIL_HEIGHT),
+    ])
+    .split(layout.body);
+    let list_area = chunks[0];
+    let detail_area = chunks[2];
+    // The card content rect is `area - 4` cells wide (two borders and one cell
+    // of horizontal padding per side); measuring before drawing keeps the column
+    // decision, the row positions and the bottom-right count in one pass.
+    let inner_width = list_area.width.saturating_sub(4);
+    let max_columns = if inner_width >= 134 {
         3
-    } else if c[3].width >= 88 {
+    } else if inner_width >= 84 {
         2
     } else {
         1
@@ -296,16 +324,13 @@ fn draw_in(
         .fold(0u32, |bits, i| bits | 1 << items[*i].group);
     let group_count = group_bits.count_ones() as usize;
     let columns = max_columns.min(group_count.max(1));
-    let cols = Layout::horizontal(vec![Constraint::Ratio(1, columns as u32); columns])
-        .spacing(1)
-        .split(c[3]);
     let (positions, total) = positions(items, &visible, columns);
     app.total_rows = total;
-    app.viewport = c[3].height.saturating_sub(2) as usize;
+    app.viewport = list_area.height.saturating_sub(2) as usize;
     if follow {
         if let Some((_, y, _, _)) = positions
             .iter()
-            .find(|(_, _, _, s)| *s == Some(app.selected))
+            .find(|(_, _, _, selection)| *selection == Some(app.selected))
         {
             if *y < app.scroll {
                 app.scroll = *y;
@@ -316,126 +341,164 @@ fn draw_in(
         }
     }
     app.scroll = app.scroll.min(total.saturating_sub(app.viewport));
+    // Preserve the old footer's scroll position / filter counts in the card's
+    // bottom-right label instead of a separate status line.
+    let count = if total > app.viewport {
+        let start = app.scroll.saturating_add(1).min(total);
+        let end = (app.scroll + app.viewport).min(total);
+        format!("行 {start}–{end}/{total}")
+    } else if visible.len() != items.len() {
+        format!("{}/{} 项", visible.len(), items.len())
+    } else {
+        format!("{} 项", visible.len())
+    };
+    let count = Span::styled(count, Style::default().fg(MUTED));
+    let inner = ui::card_titled(f, list_area, "分组速查", !app.editing, Some(count));
+    let cols = Layout::horizontal(vec![Constraint::Ratio(1, columns as u32); columns])
+        .spacing(1)
+        .split(inner);
     app.hits.clear();
     // Parse the query once per frame instead of once per rendered row.
     let matcher = Matcher::new(&app.query);
-    let padding = " ".repeat(20);
+    let padding = " ".repeat(CHORD_COLUMN);
     for (index, col) in cols.iter().enumerate() {
-        let block = ui::block(if index == 0 { " 分组速查 " } else { " " }, false);
-        let inner = block.inner(*col);
-        f.render_widget(block, *col);
-        for (column, y, group, selection) in positions
+        for (_, y, group, selection) in positions
             .iter()
             .filter(|(column, _, _, _)| *column == index)
         {
-            let _ = column;
-            if *y < app.scroll || *y >= app.scroll + inner.height as usize {
+            if *y < app.scroll || *y >= app.scroll + app.viewport {
                 continue;
             }
-            let lines = if let Some(selection) = selection {
-                let e = &items[visible[*selection]];
+            let Some(offset) = y.checked_sub(app.scroll) else {
+                continue;
+            };
+            let ry = inner.y + u16::try_from(offset).unwrap_or(u16::MAX);
+            if let Some(selection) = selection {
+                let entry = &items[visible[*selection]];
                 let selected = app.selected == *selection;
-                let style = ui::base().bg(if selected { SELECTION } else { BG });
-                let color = if e.conflict { RED } else { BRIGHTFG };
-                let chord = format!("{}{}", if e.conflict { "! " } else { "" }, e.chord);
-                let mode = if e.binding.mode == "default" {
+                let row = Rect::new(col.x, ry, col.width, 1);
+                if selected {
+                    f.buffer_mut().set_style(row, ui::selected_row_style());
+                }
+                let chord = format!("{}{}", if entry.conflict { "! " } else { "" }, entry.chord);
+                let mode = if entry.binding.mode == "default" {
                     String::new()
                 } else {
-                    format!(" · {}", e.binding.mode)
+                    format!(" · {}", entry.binding.mode)
                 };
-                let pad = 20usize
+                let pad = CHORD_COLUMN
                     .saturating_sub(Line::from(chord.as_str()).width())
                     .max(1);
-                let mut row = matcher.highlight(&clip(
-                    &format!("{chord}{}{}{mode}", &padding[..pad], e.description),
-                    inner.width.saturating_sub(1) as usize,
-                ));
-                row.spans.insert(0, ui::marker(selected));
-                vec![row.style(style.fg(color))]
+                let text = format!("{chord}{}{}{mode}", &padding[..pad], entry.description);
+                let mut line =
+                    matcher.highlight(&clip(&text, col.width.saturating_sub(2) as usize));
+                line.spans.insert(0, Span::raw(" "));
+                line.spans.insert(0, ui::row_marker(selected));
+                let color = if entry.conflict { RED } else { BRIGHTFG };
+                f.render_widget(Paragraph::new(line).style(Style::default().fg(color)), row);
+                app.hits.push((row, *selection));
             } else {
-                vec![Line::from(Span::styled(
-                    format!(" {}", GROUPS[*group]),
-                    ui::base().fg(BLUE).add_modifier(Modifier::BOLD),
-                ))]
-            };
-            let ry = inner.y + y.saturating_sub(app.scroll) as u16;
-            let r = Rect::new(
-                inner.x,
-                ry,
-                inner.width,
-                (lines.len() as u16).min(inner.bottom().saturating_sub(ry)),
-            );
-            f.render_widget(
-                Paragraph::new(lines).style(if *selection == Some(app.selected) {
-                    ui::base().bg(SELECTION)
-                } else {
-                    ui::base()
-                }),
-                r,
-            );
-            if let Some(selection) = selection {
-                app.hits.push((r, *selection));
+                f.render_widget(
+                    Paragraph::new(Line::from(vec![
+                        Span::raw(" "),
+                        Span::styled(
+                            GROUPS[*group],
+                            Style::default().fg(BLUE).add_modifier(Modifier::BOLD),
+                        ),
+                    ])),
+                    Rect::new(col.x, ry, col.width, 1),
+                );
             }
         }
     }
     if visible.is_empty() {
-        f.render_widget(
-            Paragraph::new("没有匹配。Esc 清除过滤；/ 修改搜索；0 查看全部分组。")
-                .style(ui::base().fg(MUTED))
-                .wrap(Wrap { trim: false }),
-            c[3],
+        ui::empty_state(
+            f,
+            inner,
+            "·",
+            "没有匹配",
+            "Esc 清除过滤 · / 修改搜索 · 0 查看全部",
+            ui::Tone::Info,
         );
     }
-    let detail = visible
-        .get(app.selected)
-        .map(|i| {
-            let e = &items[*i];
-            format!(
-                " {}  [{} · {}] {}\n {}",
-                e.chord, e.binding.mode, e.binding.kind, e.description, e.binding.raw
-            )
-        })
-        .unwrap_or_default();
-    f.render_widget(
-        Paragraph::new(detail)
-            .style(ui::base().fg(MUTED))
-            .wrap(Wrap { trim: false }),
-        c[4],
-    );
-    ui::footer(
-        f,
-        c[5],
-        " / 搜索  0–7 分组  j/k 移动  Enter 原文  q/Esc 关闭  ? 帮助",
-        &format!(
-            " 行 {}–{} / {} · 数据：生成的 Mango 配置",
-            app.scroll + usize::from(total > 0),
-            (app.scroll + app.viewport).min(total),
-            total
-        ),
-    );
-    if app.help {
-        ui::help(f, &format!("0 全部 · 1 窗口 · 2 工作区 · 3 应用 · 4 TUI 工具\n5 截图 · 6 媒体 · 7 系统\n\n/ 按键名或中文说明模糊搜索（跨分组保留过滤）\nEnter 结束输入 · Ctrl+U 清到行首 · Backspace 删除\nj/k 或 ↑/↓ 选择 · PgUp/PgDn 翻页 · Home/End 首尾\n鼠标滚轮滚动 · 点击条目选择 · 点击顶部分组切页\nEnter 查看完整原始动作（↑/↓、滚轮可滚动）\n红色 ! = 同设备、重叠模式的相同组合\ncommon 在所有模式生效；resize 需先按 SUPER+R\n搜索输入时 ↑/↓ 选择；Esc 恢复编辑前过滤；列表 Esc 先清过滤再退出\n\n数据文件：{}", path.display()));
-    } else if app.details {
-        if let Some(i) = visible.get(app.selected) {
-            let e = &items[*i];
-            let a = ui::centered(area, 100, 20);
-            f.render_widget(ratatui::widgets::Clear, a);
-            f.render_widget(
-                Paragraph::new(format!(
-                    "{}\n{} · {} · {}\n\n{}\n\n原始 Mango 动作\n{}",
-                    e.chord,
-                    GROUPS[e.group],
-                    e.binding.mode,
-                    e.binding.kind,
-                    e.description,
-                    e.binding.raw
-                ))
-                .style(ui::base())
-                .block(ui::block(" 原始动作 · ↑/↓ 滚动 · Enter/Esc 返回 ", true))
-                .wrap(Wrap { trim: false })
-                .scroll((app.detail_scroll, 0)),
-                a,
+    match visible.get(app.selected).map(|index| &items[*index]) {
+        Some(entry) => {
+            let inner = ui::card_titled(
+                f,
+                detail_area,
+                "当前绑定",
+                false,
+                Some(Span::styled("Enter 原文", Style::default().fg(MUTED))),
             );
+            if inner.height > 0 {
+                let head = Line::from(vec![
+                    Span::styled(
+                        entry.chord.clone(),
+                        Style::default().fg(BRIGHTFG).add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!(
+                            "  ·  {} · {} · {}",
+                            GROUPS[entry.group], entry.binding.mode, entry.binding.kind
+                        ),
+                        Style::default().fg(FG),
+                    ),
+                ]);
+                let raw = Line::from(vec![
+                    Span::styled("动作  ", Style::default().fg(MUTED)),
+                    Span::styled(entry.binding.raw.clone(), Style::default().fg(BRIGHTFG)),
+                ]);
+                let lines = vec![
+                    ui::text::clip_line(head, inner.width as usize),
+                    ui::text::clip_line(raw, inner.width as usize),
+                ];
+                let height = inner.height.min(2);
+                f.render_widget(
+                    Paragraph::new(lines.into_iter().take(height as usize).collect::<Vec<_>>()),
+                    Rect::new(inner.x, inner.y, inner.width, height),
+                );
+            }
+        }
+        None => {
+            let inner = ui::card(f, detail_area, "当前绑定", false);
+            f.render_widget(
+                Paragraph::new(Span::styled("没有选中项", Style::default().fg(MUTED))),
+                Rect::new(inner.x, inner.y, inner.width, inner.height.min(1)),
+            );
+        }
+    }
+    if app.editing {
+        ui::widgets::filter_bar(
+            f,
+            layout.footer,
+            "过滤",
+            &app.query,
+            "按键名或中文说明 · Enter 保留 · Esc 取消",
+        );
+    }
+    if app.help {
+        ui::modal::help(f, &help_text(path));
+    } else if app.details {
+        if let Some(entry) = visible.get(app.selected).map(|index| &items[*index]) {
+            let body = format!(
+                "{}\n{} · {} · {}\n\n{}\n\n原始 Mango 动作\n{}",
+                entry.chord,
+                GROUPS[entry.group],
+                entry.binding.mode,
+                entry.binding.kind,
+                entry.description,
+                entry.binding.raw
+            );
+            let title = format!("原始动作 · {}", entry.chord);
+            let max_scroll = ui::modal::scroll_dialog(
+                f,
+                &title,
+                &body,
+                ui::Tone::Action,
+                app.detail_scroll,
+                "↑/↓ 滚动  Enter/Esc 返回",
+            );
+            app.detail_scroll = app.detail_scroll.min(max_scroll);
         }
     }
 }
@@ -468,6 +531,11 @@ impl Screen {
     pub fn draw(&mut self, f: &mut Frame, area: Rect) {
         draw_in(f, &mut self.app, &self.items, &self.path, self.follow, area);
         self.follow = false;
+    }
+    /// Short summary for the launcher strip in `mayon-tools`; the page shell
+    /// already owns the detailed context line.
+    pub fn summary(&self) -> Option<Span<'static>> {
+        Some(ui::muted(format!("{} 条", self.items.len())))
     }
     pub fn editing(&self) -> bool {
         self.app.editing
@@ -657,6 +725,8 @@ mod tests {
             })
             .unwrap();
         assert_eq!(app.visible(&items).len(), 1);
+        // One filtered group still means one list card; the detail card below it
+        // is the second rounded panel.
         assert_eq!(
             terminal
                 .backend()
@@ -665,13 +735,15 @@ mod tests {
                 .iter()
                 .filter(|cell| cell.symbol() == "╭")
                 .count(),
-            1
+            2
         );
     }
     #[test]
     fn all_sizes_search_and_raw_detail_render() {
         let items = sample();
-        for width in [35, 60, 90, 140] {
+        // The shared shell requires 72 columns; narrower terminals render the
+        // centered minimum-size hint instead of a clipped layout.
+        for width in [72, 90, 140] {
             let mut terminal = Terminal::new(TestBackend::new(width, 30)).unwrap();
             let mut app = App::new(&items);
             terminal

@@ -1,18 +1,42 @@
 use crossterm::event::{self, Event, KeyCode, MouseEventKind};
-use mayon_ui::{
-    base, block, blue,
-    input::TextInput,
-    muted,
-    search::{Matcher, SearchCache},
-    theme::*,
-};
+use mayon_ui::{self as ui, input::TextInput, search::SearchCache, text, theme::*, Tone};
 use mayon_voice::{client_with_timeout, Config, Result};
 use ratatui::{
-    layout::{Constraint, Layout},
+    layout::{Constraint, Layout, Rect},
+    style::{Color, Style},
     text::{Line, Span},
-    widgets::{Paragraph, Wrap},
+    widgets::Paragraph,
+    Frame,
 };
 use std::time::{Duration, Instant};
+
+/// Page tabs; the digits keep the historical `1` / `2` shortcuts.
+const TABS: [ui::Tab<'static>; 2] = [ui::Tab::numbered(1, "状态"), ui::Tab::numbered(2, "配置")];
+
+/// Two-column label width inside the cards (cells, not bytes), so the values of
+/// 引擎/上屏/麦克风/AI 润色 line up despite mixed CJK and ASCII labels.
+const LABEL_WIDTH: usize = 10;
+
+const HINT: &str = "空格 录音  1/2 切页  / 过滤  ? 帮助  q 退出";
+
+const HELP: &str = "空格 开始/结束录音   1/2 切页\n\
+                    / 过滤信息            ? 关闭帮助\n\
+                    q 退出界面（录音与服务独立运行）\n\
+                    鼠标滚轮滚动；点击顶部页签切页\n\
+                    \n\
+                    录音只暂存在私有 runtime；不保留转写历史。\n\
+                    首次使用先运行 mayon-voice models fetch 下载模型。";
+
+fn phase(status: &serde_json::Value) -> (&'static str, Color) {
+    match status["phase"].as_str().unwrap_or("inactive") {
+        "recording" => ("● 录音中", GREEN),
+        "transcribing" => ("◌ 识别中", YELLOW),
+        "idle" => ("○ 就绪", GREEN),
+        "error" => ("! 操作失败", RED),
+        _ => ("○ 按需待命", MUTED),
+    }
+}
+
 fn filter_lines(
     lines: Vec<Line<'static>>,
     filter: &TextInput,
@@ -27,12 +51,12 @@ fn filter_lines(
         ids.extend(0..lines.len());
         visible = lines;
     } else {
-        let matcher = Matcher::new(filter.as_str());
+        let matcher = ui::search::Matcher::new(filter.as_str());
         for (id, line) in lines.into_iter().enumerate() {
             let text = line.to_string();
             if let Some(hit) = cache.find(&matcher, &text) {
                 ids.push(id);
-                visible.push(mayon_ui::search::highlight(&text, &hit.ranges));
+                visible.push(ui::search::highlight(&text, &hit.ranges));
             }
         }
     }
@@ -41,12 +65,80 @@ fn filter_lines(
     }
     (ids, visible)
 }
+
 fn preserve_line(selected: usize, previous: &[usize], next: &[usize]) -> usize {
     previous
         .get(selected)
         .and_then(|id| next.iter().position(|value| value == id))
         .unwrap_or(0)
 }
+
+/// Label/value row; the label column is padded to [`LABEL_WIDTH`] cells.
+fn field(label: &str, value: impl Into<String>) -> Line<'static> {
+    let pad = LABEL_WIDTH.saturating_sub(text::width(label));
+    Line::from(vec![
+        Span::styled(
+            format!("{label}{}", " ".repeat(pad)),
+            Style::default().fg(MUTED),
+        ),
+        Span::styled(value.into(), Style::default().fg(BRIGHTFG)),
+    ])
+}
+
+fn render_lines(f: &mut Frame, inner: Rect, lines: Vec<Line<'static>>) {
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+    let lines = lines
+        .into_iter()
+        .map(|line| text::clip_line(line, inner.width as usize))
+        .take(inner.height as usize)
+        .collect::<Vec<_>>();
+    f.render_widget(
+        Paragraph::new(lines).style(ui::widgets::body_style()),
+        Rect::new(inner.x, inner.y, inner.width, inner.height),
+    );
+}
+
+/// Muted footnote card under the main card; the shell keeps the layout honest
+/// even when the window only fits a few rows.
+fn note_card(f: &mut Frame, area: Rect, lines: &[&str]) {
+    if area.width < 4 || area.height < 3 {
+        return;
+    }
+    let inner = ui::card(f, area, "说明", false);
+    render_lines(
+        f,
+        inner,
+        lines
+            .iter()
+            .map(|line| Line::styled((*line).to_owned(), Style::default().fg(MUTED)))
+            .collect(),
+    );
+}
+
+fn model_path(config: &Config) -> String {
+    config
+        .model_dir
+        .strip_prefix(mayon_voice::home())
+        .map(|path| format!("~/{}", path.display()))
+        .unwrap_or_else(|_| config.model_dir.display().to_string())
+}
+
+fn delivery(status: &serde_json::Value, config: &Config) -> String {
+    status["delivery"]
+        .as_str()
+        .unwrap_or(&config.delivery)
+        .to_owned()
+}
+
+fn status_error(status: &serde_json::Value) -> String {
+    status["error"]
+        .as_str()
+        .unwrap_or("首次使用先运行 mayon-voice models fetch")
+        .to_owned()
+}
+
 pub struct Screen {
     config: Config,
     page: usize,
@@ -63,6 +155,8 @@ pub struct Screen {
     tx: tokio::sync::mpsc::Sender<serde_json::Value>,
     rx: tokio::sync::mpsc::Receiver<serde_json::Value>,
     job: Option<tokio::task::JoinHandle<()>>,
+    /// Clickable tab rectangles recorded by the last draw.
+    tabs: Vec<(Rect, usize)>,
 }
 impl Screen {
     pub fn new() -> Result<Self> {
@@ -83,6 +177,7 @@ impl Screen {
             tx,
             rx,
             job: None,
+            tabs: Vec::new(),
         })
     }
     fn request(&mut self, command: &'static str) {
@@ -150,139 +245,237 @@ impl Screen {
     pub fn editing(&self) -> bool {
         self.filtering
     }
-    pub fn draw(&mut self, f: &mut ratatui::Frame, area: ratatui::layout::Rect) {
-        let areas = Layout::vertical([
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Min(4),
-            Constraint::Length(2),
-        ])
-        .split(area);
-        f.render_widget(
-            Paragraph::new(" 语音输入 · 本地中文识别").style(base().fg(BRIGHTFG)),
-            areas[0],
+    /// Short right-hand summary for the launcher strip in `mayon-tools`; the
+    /// page's own shell shows the engine/device context instead. The phase
+    /// color carries through so recording/errors stay recognizable up there.
+    pub fn summary(&self) -> Option<Span<'static>> {
+        let (label, color) = phase(&self.status);
+        Some(Span::styled(label.to_owned(), Style::default().fg(color)))
+    }
+    /// Five-second error notice that lives in the shell footer.
+    fn notice(&self) -> Option<(Tone, String)> {
+        let until = self.error_until?;
+        if Instant::now() >= until {
+            return None;
+        }
+        Some((Tone::Error, status_error(&self.status)))
+    }
+    pub fn draw(&mut self, f: &mut Frame, area: Rect) {
+        let chrome = ui::Shell::new("语音输入")
+            .tabs(&TABS, self.page)
+            .context(vec![ui::muted("本地中文识别")])
+            .hint(if self.help {
+                "? 关闭帮助  ↑/↓ 滚动"
+            } else {
+                HINT
+            })
+            .notice(self.notice());
+        let layout = ui::shell::shell(f, area, &chrome);
+        self.tabs.clear();
+        self.tabs.extend(
+            layout
+                .tab_areas
+                .iter()
+                .enumerate()
+                .map(|(index, rect)| (*rect, index)),
         );
-        f.render_widget(
-            Paragraph::new(mayon_ui::tabs_line(&["状态", "配置"], self.page)).style(base()),
-            areas[1],
-        );
-        let (phase, color) = match self.status["phase"].as_str().unwrap_or("inactive") {
-            "recording" => ("● 录音中", GREEN),
-            "transcribing" => ("◌ 识别中", YELLOW),
-            "idle" => ("○ 就绪", GREEN),
-            "error" => ("! 操作失败", RED),
-            _ => ("○ 按需待命", MUTED),
-        };
-        let lines = if self.help {
-            vec![
-                Line::from(blue(" 快捷键")),
-                Line::from(" 空格 开始/结束录音    1/2 切页"),
-                Line::from(" / 过滤信息            ? 关闭帮助"),
-                Line::from(" q 退出界面（录音与服务独立运行）"),
-                Line::from(" 鼠标滚轮滚动；点击顶部页签切页"),
-            ]
-        } else if self.page == 0 {
-            vec![
-                Line::from(vec![blue("▏ "), Span::styled(phase, base().fg(color))]),
-                Line::from(""),
-                Line::from(format!(
-                    " 引擎       {} / {}",
-                    self.config.engine, self.config.device
-                )),
-                Line::from(format!(
-                    " 上屏       {}",
-                    self.status["delivery"]
-                        .as_str()
-                        .unwrap_or(&self.config.delivery)
-                )),
-                Line::from(""),
-                Line::from(muted(" 按空格说话，再按一次结束。")),
-                Line::from(muted(" 录音只暂存在私有 runtime；不保留转写历史。")),
-                Line::from(format!(
-                    " 提示       {}",
-                    self.status["error"]
-                        .as_str()
-                        .unwrap_or("首次使用先运行 mayon-voice models fetch")
-                )),
-            ]
+        if layout.too_small {
+            return;
+        }
+        if self.filter.is_empty() {
+            self.draw_cards(f, layout.body);
         } else {
+            self.draw_filtered(f, layout.body);
+        }
+        if self.filtering {
+            ui::widgets::filter_bar(
+                f,
+                layout.footer,
+                "过滤",
+                &self.filter,
+                "输入关键字 · Enter 保留 · Esc 取消",
+            );
+        }
+        if self.help {
+            ui::modal::help(f, HELP);
+        }
+    }
+    fn draw_cards(&self, f: &mut Frame, body: Rect) {
+        if self.page == 0 {
+            self.draw_status(f, body);
+        } else {
+            self.draw_config(f, body);
+        }
+    }
+    fn draw_status(&self, f: &mut Frame, body: Rect) {
+        let (label, color) = phase(&self.status);
+        // Fixed card heights; whatever is left stays as canvas whitespace
+        // instead of stretching a caption card over half the page.
+        let note = body.height.saturating_sub(8).min(6);
+        let chunks = Layout::vertical([
+            Constraint::Length(7),
+            Constraint::Length(1),
+            Constraint::Length(note),
+        ])
+        .split(body);
+        let inner = ui::card_titled(f, chunks[0], "运行状态", true, None);
+        render_lines(
+            f,
+            inner,
             vec![
-                Line::from(blue("▏ 用户配置 · config.toml")),
-                Line::from(format!(
-                    " 模型       {}",
-                    clip(
-                        &self
-                            .config
-                            .model_dir
-                            .strip_prefix(mayon_voice::home())
-                            .map(|p| format!("~/{}", p.display()))
-                            .unwrap_or_else(|_| self.config.model_dir.display().to_string()),
-                        areas[2].width.saturating_sub(15) as usize
-                    )
-                )),
-                Line::from(format!(
-                    " 设备       {} / {} threads",
-                    self.config.device, self.config.threads
-                )),
-                Line::from(format!(" 麦克风     {}", self.config.input_device)),
-                Line::from(format!(" 热词       {}", self.config.hotwords.join("、"))),
-                Line::from(format!(
-                    " AI 润色    {}",
+                Line::from(vec![
+                    Span::styled(label, Style::default().fg(color)),
+                    Span::styled("  空格开始或结束", Style::default().fg(MUTED)),
+                ]),
+                field(
+                    "引擎",
+                    format!("{} / {}", self.config.engine, self.config.device),
+                ),
+                field("上屏", delivery(&self.status, &self.config)),
+                field("模型", model_path(&self.config)),
+                field("提示", status_error(&self.status)),
+            ],
+        );
+        note_card(
+            f,
+            chunks[2],
+            &[
+                "空格 开始或结束录音；录音只暂存在私有 runtime，不保留转写历史。",
+                "首次使用先运行 mayon-voice models fetch 下载模型。",
+                "q 退出界面；录音与守护进程独立运行。",
+            ],
+        );
+    }
+    fn draw_config(&self, f: &mut Frame, body: Rect) {
+        let note = body.height.saturating_sub(9).min(4);
+        let chunks = Layout::vertical([
+            Constraint::Length(8),
+            Constraint::Length(1),
+            Constraint::Length(note),
+        ])
+        .split(body);
+        let inner = ui::card_titled(f, chunks[0], "用户配置 · config.toml", true, None);
+        let hotwords = if self.config.hotwords.is_empty() {
+            "无".to_owned()
+        } else {
+            self.config.hotwords.join("、")
+        };
+        render_lines(
+            f,
+            inner,
+            vec![
+                field("模型", model_path(&self.config)),
+                field(
+                    "设备",
+                    format!("{} / {} threads", self.config.device, self.config.threads),
+                ),
+                field("麦克风", self.config.input_device.clone()),
+                field("热词", hotwords),
+                field(
+                    "AI 润色",
                     if self.config.polish {
                         "开启 · 最多 3s，失败回退"
                     } else {
                         "关闭"
-                    }
-                )),
-                Line::from(format!(" 空闲退出   {}s", self.config.idle_seconds)),
-                Line::from(muted(" 配置由用户维护；下次守护进程启动读取。")),
-            ]
-        };
-        let total = lines.len();
-        let (ids, lines) = filter_lines(lines, &self.filter, &self.cache, self.help);
+                    },
+                ),
+                field("空闲退出", format!("{}s", self.config.idle_seconds)),
+            ],
+        );
+        note_card(
+            f,
+            chunks[2],
+            &[
+                "配置由用户维护；下次守护进程启动时读取。",
+                "模型目录可用 mayon-voice models fetch 更新。",
+            ],
+        );
+    }
+    fn draw_filtered(&mut self, f: &mut Frame, body: Rect) {
+        let rows = self.info_lines();
+        let total = rows.len();
+        let (ids, visible) = filter_lines(rows, &self.filter, &self.cache, false);
         let count = ids.len();
-        if !self.help {
-            self.scroll = preserve_line(self.scroll, &self.visible_ids, &ids);
-            self.visible_ids = ids;
+        self.scroll = preserve_line(self.scroll, &self.visible_ids, &ids);
+        self.visible_ids = ids;
+        let title = format!("语音信息 · /{}", self.filter);
+        // Shrink the result card to its content so a one-line match does not
+        // leave a full-page empty box behind the modal-style card.
+        let height = u16::try_from(count)
+            .unwrap_or(u16::MAX)
+            .saturating_add(4)
+            .min(body.height);
+        let area = Rect::new(body.x, body.y, body.width, height);
+        let inner = ui::card_titled(
+            f,
+            area,
+            &title,
+            self.filtering,
+            Some(ui::muted(format!("{count}/{total}"))),
+        );
+        if inner.width == 0 || inner.height == 0 {
+            return;
         }
+        if count == 0 {
+            ui::empty_state(
+                f,
+                inner,
+                "·",
+                "没有匹配",
+                "Esc 清除过滤 · / 修改搜索",
+                Tone::Info,
+            );
+            return;
+        }
+        self.scroll = self.scroll.min(count.saturating_sub(inner.height as usize));
+        let lines = visible
+            .into_iter()
+            .map(|line| text::clip_line(line, inner.width as usize))
+            .collect::<Vec<_>>();
         f.render_widget(
             Paragraph::new(lines)
-                .style(base())
-                .block(block(
-                    if self.filter.is_empty() {
-                        " 语音输入 ".to_string()
-                    } else {
-                        format!(" 语音输入 · {count}/{total} · /{} ", self.filter)
-                    },
-                    true,
-                ))
-                .scroll((
-                    if self.help {
-                        0
-                    } else {
-                        self.scroll.min(u16::MAX as usize) as u16
-                    },
-                    0,
-                ))
-                .wrap(Wrap { trim: false }),
-            areas[2],
+                .style(ui::widgets::body_style())
+                .scroll((u16::try_from(self.scroll).unwrap_or(u16::MAX), 0)),
+            inner,
         );
-        if self.filtering {
-            self.filter.render(f, areas[3], base().fg(BLUE));
-        }
-        if !self.filtering {
-            f.render_widget(
-                Paragraph::new(mayon_ui::hint_line(
-                    if self.help {
-                        "? 关闭帮助  ↑/↓ 滚动"
+        // Long filtered pages scroll inside the card; the scrollbar keeps the
+        // position visible without stealing a column from the text.
+        ui::scrollbar(f, inner, self.scroll, count, inner.height as usize);
+    }
+    /// Rows the inline filter matches against; they mirror the values shown in
+    /// the cards so `/` still finds the same information as before.
+    fn info_lines(&self) -> Vec<Line<'static>> {
+        let (label, _) = phase(&self.status);
+        if self.page == 0 {
+            vec![
+                Line::raw(label.to_owned()),
+                field(
+                    "引擎",
+                    format!("{} / {}", self.config.engine, self.config.device),
+                ),
+                field("上屏", delivery(&self.status, &self.config)),
+                field("模型", model_path(&self.config)),
+                field("提示", status_error(&self.status)),
+            ]
+        } else {
+            vec![
+                field("模型", model_path(&self.config)),
+                field(
+                    "设备",
+                    format!("{} / {} threads", self.config.device, self.config.threads),
+                ),
+                field("麦克风", self.config.input_device.clone()),
+                field("热词", self.config.hotwords.join("、")),
+                field(
+                    "AI 润色",
+                    if self.config.polish {
+                        "开启 · 最多 3s，失败回退"
                     } else {
-                        "空格 录音  1/2 切页  / 过滤  ? 帮助  q 退出"
+                        "关闭"
                     },
-                    areas[3].width as usize,
-                ))
-                .style(base()),
-                areas[3],
-            );
+                ),
+                field("空闲退出", format!("{}s", self.config.idle_seconds)),
+            ]
         }
     }
     pub fn event(&mut self, event: Event) -> bool {
@@ -370,8 +563,18 @@ impl Screen {
                     self.scroll = (self.scroll + 1).min(self.visible_ids.len().saturating_sub(1))
                 }
                 MouseEventKind::ScrollUp => self.scroll = self.scroll.saturating_sub(1),
-                MouseEventKind::Down(_) if m.row <= 1 => {
-                    self.page = usize::from(m.column > 13);
+                MouseEventKind::Down(_) => {
+                    if let Some((_, page)) = self
+                        .tabs
+                        .iter()
+                        .find(|(rect, _)| rect.contains((m.column, m.row).into()))
+                    {
+                        if *page != self.page {
+                            self.page = *page;
+                            self.scroll = 0;
+                            self.visible_ids.clear();
+                        }
+                    }
                 }
                 _ => {}
             },

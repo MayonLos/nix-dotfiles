@@ -691,9 +691,6 @@ impl App {
             }
         }));
     }
-    pub fn tools_len(&self) -> usize {
-        9
-    }
     fn reload_profiles(&mut self) {
         self.reload_profiles_from_disk(true);
     }
@@ -2001,6 +1998,11 @@ impl App {
     pub fn mouse(&mut self, event: crossterm::event::MouseEvent, size: ratatui::layout::Size) {
         use crossterm::event::{MouseButton, MouseEventKind};
         self.dirty = true;
+        // Below the shared minimum the shell only paints a centered hint, so
+        // there is nothing under the pointer to activate.
+        if mayon_ui::is_too_small(ratatui::layout::Rect::new(0, 0, size.width, size.height)) {
+            return;
+        }
         if self.help {
             if matches!(
                 event.kind,
@@ -2041,13 +2043,25 @@ impl App {
             MouseEventKind::ScrollDown => self.move_selection(3, false),
             MouseEventKind::ScrollUp => self.move_selection(-3, false),
             MouseEventKind::Down(MouseButton::Left) => {
-                if event.row == 1 {
-                    if let Some(page) = crate::ui::tab_at(event.column) {
+                if event.row == 0 {
+                    if let Some(page) = crate::ui::tab_at(size.width, event.column) {
                         self.key(KeyEvent::new(KeyCode::Char(page), KeyModifiers::NONE));
                     }
                     return;
                 }
                 if event.row < 3 || event.row >= size.height.saturating_sub(2) {
+                    return;
+                }
+                if self.page == Page::Proxies && !self.provider_mode {
+                    self.nodes_focus =
+                        event.column >= crate::ui::proxy_columns(crate::ui::body_area(size))[1].x;
+                }
+                let Some((top, height)) =
+                    crate::ui::list_window(self.page, size, self.provider_mode, self.nodes_focus)
+                else {
+                    return;
+                };
+                if event.row < top {
                     return;
                 }
                 let activate = self.last_click.is_some_and(|(x, y, time)| {
@@ -2056,11 +2070,8 @@ impl App {
                         && time.elapsed() < Duration::from_millis(400)
                 });
                 self.last_click = Some((event.column, event.row, Instant::now()));
-                let y = event.row as usize - 3;
-                let height = size.height.saturating_sub(6) as usize;
-                if self.page == Page::Proxies && !self.provider_mode {
-                    self.nodes_focus = event.column >= size.width * 32 / 100;
-                }
+                let y = event.row.saturating_sub(top) as usize;
+                let height = height as usize;
                 let (index, len, row_height) = if self.provider_mode
                     && matches!(self.page, Page::Proxies | Page::Rules)
                 {
@@ -2457,6 +2468,47 @@ mod tests {
             .unwrap();
         app.tick();
         assert_eq!(app.history.len(), 60);
+        // The offline branch draws the service-state card on every page that is
+        // available without a running kernel.
+        app.online = false;
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 34)).unwrap();
+        for page in Page::ALL {
+            app.page = page;
+            terminal.draw(|f| crate::ui::draw(f, &app)).unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn mouse_hits_the_rows_and_tabs_that_are_drawn() {
+        use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+        let mut app = fixture_app();
+        let size = ratatui::layout::Size::new(120, 40);
+        let click = |app: &mut App, column: u16, row: u16| {
+            app.mouse(
+                MouseEvent {
+                    kind: MouseEventKind::Down(MouseButton::Left),
+                    column,
+                    row,
+                    modifiers: KeyModifiers::NONE,
+                },
+                size,
+            );
+        };
+        // Numbered tabs start at column 8 and step 8 cells at 120 columns.
+        click(&mut app, 8, 0);
+        assert_eq!(app.page, Page::Overview);
+        click(&mut app, 16, 0);
+        assert_eq!(app.page, Page::Proxies);
+        assert!(app.nodes_focus);
+        let columns = crate::ui::proxy_columns(crate::ui::body_area(size));
+        let (top, _) = crate::ui::list_window(Page::Proxies, size, false, true).unwrap();
+        click(&mut app, columns[1].x + 2, top + 2);
+        assert_eq!(app.node, 2);
+        let (group_top, _) = crate::ui::list_window(Page::Proxies, size, false, false).unwrap();
+        click(&mut app, columns[0].x + 2, group_top + 2);
+        assert_eq!(app.group, 1);
+        assert!(!app.nodes_focus);
     }
     #[tokio::test]
     async fn repeated_logs_keep_their_own_identity_through_filter_and_refresh() {

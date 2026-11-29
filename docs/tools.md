@@ -8,7 +8,7 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 # 自写工具
 
 源码只放在 `packages/`；功能目录负责安装、快捷键和配置。Mango 绑定在
-`aspects/desktop/mango-session/mango/keybinds.nix`。
+`aspects/desktop/mango-session/mango/keybinds.nix`。所有 TUI 共用 `packages/mayon-tui/crates/ui` 设计系统（One Dark、Reset 画布、圆角卡片、下划线页签、selection 蓝标记、右下通知，最小 72×18），说明见该 crate 的 README。
 
 ## 清单
 

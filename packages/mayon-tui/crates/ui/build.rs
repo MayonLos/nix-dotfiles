@@ -20,18 +20,24 @@ fn main() {
         map.into()
     };
     let mut generated = String::new();
+    // Every One Dark role is exposed as a public constant. Widgets use the
+    // surface/deep/selection hierarchy; application code must not invent colors.
     for role in [
+        "black",
         "bg",
+        "deep",
         "surface",
         "selection",
         "border",
         "fg",
         "muted",
+        "purple",
         "blue",
+        "cyan",
         "green",
         "yellow",
+        "orange",
         "red",
-        "cyan",
         "brightFg",
     ] {
         let hex = colors[role].as_str().expect("palette role missing");
