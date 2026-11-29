@@ -5,17 +5,16 @@
 //! builds, then writes the `Color::Rgb` constants into Cargo's OUT_DIR. There is
 //! no second embedded scheme and no runtime configuration.
 //!
-//! Application code must use these tokens instead of literal colors. The
-//! hierarchy is `DEEP` (card surface, input fields), `BG` (raised surface kept
-//! for contrast tests and dialogs that need a stronger step) and `SURFACE`
-//! (overlays above cards); `SELECTION` is the low-saturation fill and `BLUE` is
-//! reserved for focus, short markers and navigation.
+//! Application code must use these tokens instead of literal colors. The canvas
+//! is always `Color::Reset`, so no token is used as a filled surface: `DEEP`,
+//! `BG` and `SURFACE` stay in the palette as background references for contrast
+//! math and for desktop assets, while the TUI paints only text ink, thin
+//! outlines (`BLUE`), separators (`SELECTION`) and 1-cell symbols.
 //!
 //! Saturation helpers: [`dim`] quietens semantic tones for text while keeping
-//! WCAG contrast, [`mix`] blends arbitrary tokens and [`selection_fill`] is the
-//! focused-row fill. A tone that is painted as a large block must go through
-//! [`mix`] toward `DEEP`; text must go through [`dim`] so it never drops below
-//! 4.5:1 on the surfaces it can land on.
+//! WCAG contrast, [`mix`] blends arbitrary tokens and is used for quiet glyph
+//! colors (scrollbar thumb). Text must go through [`dim`] so it never drops
+//! below 4.5:1 on the backgrounds it can land on.
 
 use ratatui::style::Color;
 include!(concat!(env!("OUT_DIR"), "/palette.rs"));
@@ -59,37 +58,12 @@ pub fn mix(a: Color, b: Color, ratio: f32) -> Color {
 ///
 /// This is the only supported way to quiet a *text* color. Mixing a tone
 /// toward the background instead drops red to ~2.5:1 and turns status text
-/// unreadable; [`dim`] keeps at least 4.5:1 on `DEEP`, `BG`, `SURFACE` and the
-/// focused [`selection_fill`] (the test module asserts this). Use the strong
-/// token for 1-cell symbols and the dimmed token for the word or number next to
-/// it, so color stays a hint instead of a wall of saturated text.
+/// unreadable; [`dim`] keeps at least 4.5:1 on `DEEP`, `BG` and `SURFACE` (the
+/// test module asserts this). Use the strong token for 1-cell symbols and the
+/// dimmed token for the word or number next to it, so color stays a hint
+/// instead of a wall of saturated text.
 pub fn dim(color: Color) -> Color {
     mix(color, FG, 0.6)
-}
-
-/// Surface of a content card. One small step above `DEEP` so the card stays an
-/// opaque surface (text never sits on the translucent canvas) while remaining
-/// close enough to the canvas that the panel does not read as a grey board.
-/// `DEEP` itself equals Kitty's default background, so painting it would make
-/// the card interior indistinguishable *and* keep the cell translucent.
-pub fn card_surface() -> Color {
-    mix(BG, DEEP, 0.4)
-}
-
-/// Inset surface of a text input or inline filter field. Slightly darker than
-/// `DEEP`, so it reads as a well inside a `SURFACE` overlay and stays opaque:
-/// `DEEP` itself equals Kitty's default background and would become a
-/// translucent hole in the overlay when the terminal composites it.
-pub fn field_surface() -> Color {
-    mix(DEEP, BLACK, 0.35)
-}
-
-/// Fill of a selected row in the focused panel: `SELECTION` mixed one step
-/// toward `DEEP` so the row reads as a quiet band rather than a raised block.
-/// Unfocused panels get no fill at all; their `▎` marker alone shows the
-/// selection so two side-by-side panels never compete for attention.
-pub fn selection_fill() -> Color {
-    mix(SELECTION, card_surface(), 0.3)
 }
 
 /// Human readable binary byte count with one decimal place.
@@ -130,10 +104,10 @@ mod tests {
     }
 
     #[test]
-    fn palette_keeps_surface_hierarchy_distinct() {
-        // The overlay/card/canvas hierarchy only works if the three surfaces are
-        // different colors; a palette edit that collapses them would silently
-        // flatten every panel.
+    fn palette_keeps_background_and_accent_tokens_distinct() {
+        // The palette roles stay distinguishable even though the TUI does not
+        // paint filled surfaces: desktop assets and contrast math rely on the
+        // hierarchy, so a palette edit that collapses roles should fail here.
         assert_ne!(DEEP, BG);
         assert_ne!(BG, SURFACE);
         assert_ne!(SURFACE, SELECTION);
@@ -171,11 +145,12 @@ mod tests {
     }
 
     #[test]
-    fn dimmed_tones_stay_readable_on_every_surface() {
+    fn dimmed_tones_stay_readable_on_background_references() {
         // Semantic words and numbers are allowed to be quiet, never illegible:
-        // `docs/visual.md` requires 4.5:1 for secondary text and the focused
-        // selection fill is the darkest surface a dimmed tone can sit on.
-        let surfaces = [DEEP, card_surface(), BG, SURFACE, selection_fill()];
+        // `docs/visual.md` requires 4.5:1 for secondary text. Although the TUI
+        // no longer paints these as surfaces, they remain the palette's
+        // background references and the guarantee must hold on each of them.
+        let surfaces = [DEEP, BG, SURFACE];
         for tone in [GREEN, BLUE, YELLOW, RED, CYAN, PURPLE, ORANGE] {
             let quiet = dim(tone);
             assert_ne!(quiet, tone, "dim must actually quiet the tone");
@@ -187,27 +162,5 @@ mod tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn card_surface_is_an_opaque_near_canvas_step() {
-        // The card keeps a visible (and opaque) surface, but only one small step
-        // above the canvas; the old `BG` card was 1.09:1 and read as a board.
-        let step = contrast(card_surface(), Color::Rgb(0x17, 0x1a, 0x1f));
-        assert!((1.02..1.07).contains(&step), "card step is {step:.2}:1");
-        assert_ne!(card_surface(), DEEP);
-    }
-
-    #[test]
-    fn selection_fill_is_a_quiet_step_above_the_card_surface() {
-        // Focused rows stay visible as a band, but must not become the bright
-        // `SELECTION` block that made cards look like raised panels.
-        assert_ne!(selection_fill(), DEEP);
-        assert_ne!(selection_fill(), SELECTION);
-        let step = contrast(selection_fill(), card_surface());
-        assert!(
-            (1.15..1.45).contains(&step),
-            "selection step is {step:.2}:1"
-        );
     }
 }

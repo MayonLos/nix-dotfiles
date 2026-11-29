@@ -852,6 +852,9 @@ fn render_in(f: &mut ratatui::Frame, app: &mut App, viewport: Rect) {
         .count(Some(ui::muted(count)))
         .selected(Some(app.selected))
         .sort(Some((sort_column(app.sort), true)))
+        // Single panel: the table owns the keyboard focus but no other panel can
+        // take it, so keep the bright selection and draw no frame.
+        .outline(false)
         .draw(f, layout.body);
     app.last_table = geometry;
     if ids.is_empty() {
@@ -911,8 +914,10 @@ fn render_in(f: &mut ratatui::Frame, app: &mut App, viewport: Rect) {
         } else {
             "确认结束进程"
         };
+        // The hint row already names the keys; the body only carries the
+        // consequence so the warning dialog stays as tight as its content.
         let body = format!(
-            "PID {pid}\n{}\n按 y 确认 · Esc 取消",
+            "PID {pid}\n{}",
             if hard {
                 "发送 SIGKILL，进程将立即终止。"
             } else {
@@ -1707,7 +1712,11 @@ mod tests {
             .buffer()
             .cell((geometry.area.x + 4, data_y))
             .unwrap();
-        assert_eq!(selected_text.bg, selection_fill());
+        // Frameless selection: no filled band, bright bold text on the canvas.
+        assert_eq!(selected_text.bg, ratatui::style::Color::Reset);
+        assert!(selected_text
+            .modifier
+            .contains(ratatui::style::Modifier::BOLD));
     }
     #[test]
     fn mouse_click_maps_to_visible_rows_through_rendered_geometry() {

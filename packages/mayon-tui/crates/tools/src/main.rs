@@ -389,13 +389,26 @@ async fn main() -> Result<()> {
                 if all.height == 0 {
                     return;
                 }
-                let strip = Rect::new(all.x, all.y, all.width, STRIP_HEIGHT.min(all.height));
-                *tool_tabs = tool_strip(f, strip, page, &context);
+                // The page shell needs MIN_HEIGHT rows. On a 72x18 terminal the
+                // launcher strip would leave one row too few and turn every page
+                // into the "window too small" hint, so the strip yields its row
+                // and the page keeps the documented minimum size.
+                let strip_height = if all.height <= ui::shell::MIN_HEIGHT {
+                    0
+                } else {
+                    STRIP_HEIGHT.min(all.height)
+                };
+                if strip_height == 0 {
+                    tool_tabs.clear();
+                } else {
+                    let strip = Rect::new(all.x, all.y, all.width, strip_height);
+                    *tool_tabs = tool_strip(f, strip, page, &context);
+                }
                 let body = Rect::new(
                     all.x,
-                    all.y.saturating_add(STRIP_HEIGHT),
+                    all.y.saturating_add(strip_height),
                     all.width,
-                    all.height.saturating_sub(STRIP_HEIGHT),
+                    all.height.saturating_sub(strip_height),
                 );
                 screen.draw(f, body);
             })?;

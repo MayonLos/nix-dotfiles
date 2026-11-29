@@ -73,7 +73,7 @@
             };
             # Aliases preserve upstream derivations and their pinned build caches.
             local = {
-              # Upstream v0.2.4 source plus repository patches (Mango window
+              # Upstream v0.2.6 source plus repository patches (Mango window
               # rectangles, physical pixel grid, config recovery, One Dark).
               # rust-toolchain.toml pins 1.99.1; stable rustc is 1.95.0 and this
               # unstable instance provides rustc 1.99.1. System libraries stay

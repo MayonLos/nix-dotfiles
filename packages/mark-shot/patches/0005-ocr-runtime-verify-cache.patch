@@ -1,0 +1,27 @@
+diff --git a/src/ocr/runtime_library.rs b/src/ocr/runtime_library.rs
+index 7cfdc09..43ddb1c 100644
+--- a/src/ocr/runtime_library.rs
++++ b/src/ocr/runtime_library.rs
+@@ -44,10 +44,21 @@ pub fn installed() -> bool {
+     if cfg!(feature = "bundled-ocr") {
+         return true;
+     }
++    // 1. 【识别运行库】【摘要缓存】每次截图启动都会构建 OCR 状态，完整 SHA-256 要重新
++    //    读取约 24 MiB 运行库；同进程内校验成功后缓存，后续截图只做内存判断。
++    //    `load()` 在真正 dlopen 前仍会再次校验，所以缓存只省重复 I/O，不跳过首次检查。
++    static VERIFIED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
++    if VERIFIED.get().is_some() {
++        return true;
++    }
+     let (Ok(root), Some(dist)) = (directory(), manifest::current()) else {
+         return false;
+     };
+-    install::verify_installed(&root.join("installed"), dist).is_ok()
++    if install::verify_installed(&root.join("installed"), dist).is_err() {
++        return false;
++    }
++    let _ = VERIFIED.set(());
++    true
+ }
+ 
+ /// Appends the dynamic loader's own reason to an ONNX Runtime load failure.

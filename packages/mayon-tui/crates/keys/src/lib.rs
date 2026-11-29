@@ -22,8 +22,9 @@ use std::{fs, path::PathBuf};
 /// `? 帮助` action last.
 const HINT: &str = "/ 搜索  0–7 分组  j/k 移动  Enter 原文  ? 帮助  q 退出";
 
-/// Height of the selected-binding card under the list (borders + two rows).
-const DETAIL_HEIGHT: u16 = 4;
+/// Height of the selected-binding section under the list: a 1-cell inset, the
+/// title and rule, two content rows and the bottom inset.
+const DETAIL_HEIGHT: u16 = 6;
 
 /// Longest chord column in the group list; the description starts after it.
 const CHORD_COLUMN: usize = 20;
@@ -308,9 +309,9 @@ fn draw_in(
     .split(layout.body);
     let list_area = chunks[0];
     let detail_area = chunks[2];
-    // The card content rect is `area - 4` cells wide (two borders and one cell
-    // of horizontal padding per side); measuring before drawing keeps the column
-    // decision, the row positions and the bottom-right count in one pass.
+    // The section body is `area - 4` cells wide (one inset cell plus one cell of
+    // padding per side); measuring before drawing keeps the column decision, the
+    // row positions and the title-row count in one pass.
     let inner_width = list_area.width.saturating_sub(4);
     let max_columns = if inner_width >= 134 {
         3
@@ -328,7 +329,8 @@ fn draw_in(
     let columns = max_columns.min(group_count.max(1));
     let (positions, total) = positions(items, &visible, columns);
     app.total_rows = total;
-    app.viewport = list_area.height.saturating_sub(2) as usize;
+    // Section chrome eats four rows (inset, title, rule, bottom inset).
+    app.viewport = list_area.height.saturating_sub(4) as usize;
     if follow {
         if let Some((_, y, _, _)) = positions
             .iter()
@@ -355,7 +357,9 @@ fn draw_in(
         format!("{} 项", visible.len())
     };
     let count = Span::styled(count, Style::default().fg(MUTED));
-    let inner = ui::card_titled(f, list_area, "分组速查", !app.editing, Some(count));
+    // The page has one list panel (editing only swaps the footer for the
+    // filter), so it owns the keyboard ink but never draws a focus frame.
+    let inner = ui::card_titled_flat(f, list_area, "分组速查", !app.editing, Some(count));
     let cols = Layout::horizontal(vec![Constraint::Ratio(1, columns as u32); columns])
         .spacing(1)
         .split(inner);
@@ -740,17 +744,17 @@ mod tests {
             })
             .unwrap();
         assert_eq!(app.visible(&items).len(), 1);
-        // One filtered group still means one list card; the detail card below it
-        // is the second rounded panel.
+        // A single-panel page draws no focus outline at all: the list section
+        // owns the keyboard ink, while the detail section below stays frameless.
         assert_eq!(
             terminal
                 .backend()
                 .buffer()
                 .content
                 .iter()
-                .filter(|cell| cell.symbol() == "╭")
+                .filter(|cell| matches!(cell.symbol(), "╭" | "╮" | "╰" | "╯"))
                 .count(),
-            2
+            0
         );
     }
     #[test]

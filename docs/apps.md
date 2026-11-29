@@ -40,7 +40,7 @@ checks: []
 | Yazi | 保留 | 终端文件管理、Git/文档预览和 Kitty 图像与 Thunar 互补。换 lf/ranger 要重写插件与预览，不是现成精简。 |
 | Swayimg | 保留，完善现有配置 | 锁定版本是 **4.7、INI 配置**，已有 gallery、动画及多格式支持。不要直接套主线新版 Lua；可在当前版本内调整缩放、背景、导航和 MIME。 |
 | mpv | 保留 | 现有 Anime4K、Vulkan、NVDEC、字幕和播放脚本值得保留。更有价值的是按内容/电池状态使用不同播放 profile，避免始终启用高成本 shader；收益需实测。 |
-| mark-shot | 保留，上游源码 + 仓库补丁 | 框选、注释、置顶、滚动截图和录制。上游 `v0.2.4` tag 源码加 `packages/mark-shot/patches/`（Mango 窗口矩形、物理像素网格、配置容错、One Dark），窗口吸附读 `mmsg`。`Print` 标注，`Shift+Print` 为 `mark-shot --scroll`。 |
+| mark-shot | 保留，上游源码 + 仓库补丁 | 框选、注释、置顶、滚动截图和录制。上游 `v0.2.6` tag 源码加 `packages/mark-shot/patches/`（Mango 窗口矩形、物理像素网格、配置容错、One Dark、OCR runtime 校验缓存），窗口吸附读 `mmsg`。`Print` 标注，`Shift+Print` 为 `mark-shot --scroll`。 |
 | Tesseract OCR | 保留 | 现有中英 OCR 是独立功能；截图工具不能自动替代语言数据与识别流程。 |
 | 桌面剪贴板历史 | Noctalia 剪贴板面板 | `Super+V` 打开 Noctalia 历史；旧 cliphist 数据库不删除、不迁移。 |
 | cliphist | 已移除 | 历史 owner 改为 Noctalia；桥接保留。 |

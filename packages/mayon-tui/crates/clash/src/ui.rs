@@ -23,7 +23,7 @@ use ratatui::{
     layout::{Alignment, Constraint, Layout, Rect, Size},
     style::Style,
     text::{Line, Span},
-    widgets::{Block, Paragraph, Sparkline},
+    widgets::{Paragraph, Sparkline},
     Frame,
 };
 use std::ops::Range;
@@ -43,17 +43,19 @@ const TAB_ITEMS: [Tab<'static>; 7] = [
 /// Rows a list card spends on its column header and the rule below it.
 const TABLE_CHROME: u16 = 2;
 
-/// Height of the two-field import dialog, shared by drawing and hit testing.
-const IMPORT_HEIGHT: u16 = 13;
+/// Height of the two-field import dialog, shared by drawing and hit testing:
+/// URL row, blank row, name row, blank row, two note rows and the hint row, plus
+/// the two outline rows. Taller than the content would float a spare blank row.
+const IMPORT_HEIGHT: u16 = 9;
 
-/// Fixed height of the overview traffic card: two 7-row charts plus the card
-/// border and title stay proportional to the 60 one-second samples.
-const TRAFFIC_HEIGHT: u16 = 10;
+/// Fixed height of the overview traffic card: two 7-row charts plus the section
+/// title, rule and inset stay proportional to the 60 one-second samples.
+const TRAFFIC_HEIGHT: u16 = 12;
 
 /// Height of the overview subscription card: five content rows plus the hint
-/// row, the two border rows and one row of breathing room. The card keeps its
-/// natural height instead of stretching to the bottom of a tall window, which
-/// would leave a large empty outline floating on the canvas.
+/// row and the section chrome (inset, title, rule, bottom inset). The section
+/// keeps its natural height instead of stretching to the bottom of a tall
+/// window, which would leave a large empty block floating on the canvas.
 const SUBSCRIPTION_HEIGHT: u16 = 10;
 
 pub fn draw(frame: &mut Frame, app: &App) {
@@ -263,7 +265,10 @@ fn offline(frame: &mut Frame, app: &App, area: Rect) {
 }
 
 fn overview(frame: &mut Frame, app: &App, area: Rect) {
-    let status_height = 7.min(area.height);
+    // The status section spends four rows on its inset, title and rule; keeping
+    // the card height two rows above the old bordered card gives the same five
+    // body lines (phase, TUN, connections, rule mode, reference group).
+    let status_height = 9.min(area.height);
     status_card(
         frame,
         app,
@@ -277,16 +282,23 @@ fn overview(frame: &mut Frame, app: &App, area: Rect) {
     if rest.height < 5 || rest.width < 16 {
         return;
     }
-    // Stacked full-width cards keep the 60-second chart readable: the history
+    // Stacked full-width sections keep the 60-second chart readable: the history
     // holds 60 one-second samples, so a narrow chart is denser than a tall one.
-    // When the body is too short, the subscription card keeps priority.
-    if rest.height >= 17 {
+    // Both sections need 23 rows for their natural heights; on a 150x36 window
+    // the chart gives up one row so the subscription keeps its metadata line.
+    // When the body is too short, the subscription section keeps priority.
+    let traffic_height = if rest.height >= TRAFFIC_HEIGHT + 1 + SUBSCRIPTION_HEIGHT {
+        TRAFFIC_HEIGHT
+    } else {
+        TRAFFIC_HEIGHT - 1
+    };
+    if rest.height >= traffic_height + 1 + 6 {
         traffic_card(
             frame,
             app,
-            Rect::new(rest.x, rest.y, rest.width, TRAFFIC_HEIGHT),
+            Rect::new(rest.x, rest.y, rest.width, traffic_height),
         );
-        let subscription_y = rest.y + TRAFFIC_HEIGHT + 1;
+        let subscription_y = rest.y + traffic_height + 1;
         subscription_card(
             frame,
             app,
@@ -522,6 +534,7 @@ fn proxies(frame: &mut Frame, app: &App, area: Rect) {
         title: "代理组",
         count: Some(app.group_names.len()),
         focused: !app.nodes_focus,
+        framed: true,
         headers: None,
         sort: None,
         row_height: 2,
@@ -589,6 +602,7 @@ fn proxies(frame: &mut Frame, app: &App, area: Rect) {
         title: &nodes_title,
         count: None,
         focused: app.nodes_focus,
+        framed: true,
         headers: Some(("  节点", "延迟")),
         sort: match app.sort {
             Sort::Default => None,
@@ -650,6 +664,7 @@ fn profiles(frame: &mut Frame, app: &App, area: Rect) {
         title,
         count: Some(app.store.items.len()),
         focused: true,
+        framed: false,
         headers: None,
         sort: None,
         row_height: 5,
@@ -733,6 +748,7 @@ fn connections(frame: &mut Frame, app: &App, area: Rect) {
         title: &title,
         count: None,
         focused: true,
+        framed: false,
         headers: Some(("目标", "速率 / 时长")),
         sort: None,
         row_height: 2,
@@ -841,6 +857,7 @@ fn providers(frame: &mut Frame, app: &App, area: Rect) {
         title: &title,
         count: Some(map.len()),
         focused: true,
+        framed: false,
         headers: None,
         sort: None,
         row_height: 2,
@@ -917,6 +934,7 @@ fn rules(frame: &mut Frame, app: &App, area: Rect) {
         title: &title,
         count: None,
         focused: true,
+        framed: false,
         headers: None,
         sort: None,
         row_height: 2,
@@ -995,6 +1013,7 @@ fn logs(frame: &mut Frame, app: &App, area: Rect) {
         title: &title,
         count: None,
         focused: true,
+        framed: false,
         headers: Some(("级别", "内容")),
         sort: None,
         row_height: 1,
@@ -1049,6 +1068,7 @@ fn tools(frame: &mut Frame, app: &App, area: Rect) {
         title: "工具 / 设置 · Enter 应用 · 保存后重启仍保留",
         count: None,
         focused: true,
+        framed: false,
         headers: None,
         sort: None,
         row_height: 3,
@@ -1186,7 +1206,12 @@ impl ListWindow {
 struct CardList<'a> {
     title: &'a str,
     count: Option<usize>,
+    /// Keyboard focus: bright ink, blue selection marker and scrollbar thumb.
     focused: bool,
+    /// Whether `focused` also draws the 1px blue outline. Only the proxies page
+    /// has two panels that can take the focus; every other page keeps the focus
+    /// ink but no frame, so no single-panel page shows a rectangle.
+    framed: bool,
     headers: Option<(&'a str, &'a str)>,
     /// Sorted column index and ascending flag for the blue header arrow.
     sort: Option<(usize, bool)>,
@@ -1199,7 +1224,11 @@ struct CardList<'a> {
 impl CardList<'_> {
     fn draw(self, frame: &mut Frame, area: Rect) -> ListWindow {
         let count = self.count.map(|len| ui::muted(format!("{len} 项")));
-        let inner = widgets::card_titled(frame, area, self.title, self.focused, count);
+        let inner = if self.framed {
+            widgets::card_titled(frame, area, self.title, self.focused, count)
+        } else {
+            widgets::card_titled_flat(frame, area, self.title, self.focused, count)
+        };
         let mut window = ListWindow::default();
         if inner.width < 3 || inner.height == 0 {
             return window;
@@ -1318,9 +1347,9 @@ struct Rows {
     lines: Vec<(u16, bool, Line<'static>)>,
 }
 
-/// The focused selection fill is a quiet step above `DEEP`, but `muted` still
-/// reads better lifted one step when a row is the current item. Unfocused rows
-/// keep `muted` because they have no fill behind them.
+/// Muted text on the current row is lifted one step so the row reads as the
+/// active item without a filled band behind it. Unfocused rows keep `muted`
+/// because the muted marker alone shows the selection there.
 fn selected_text(mut line: Line<'static>) -> Line<'static> {
     for span in &mut line.spans {
         if span.style.fg == Some(MUTED) {
@@ -1342,8 +1371,9 @@ impl Rows {
             Some(Matcher::new(app.filter()))
         };
         for (y, selected, line) in self.lines {
-            // Only the focused panel gets a fill; an unfocused panel keeps just
-            // its muted marker so two side-by-side lists never both light up.
+            // Only the focused panel gets bright bold ink; an unfocused panel
+            // keeps just its muted marker so two side-by-side lists never both
+            // light up.
             if selected && window.focused {
                 frame.buffer_mut().set_style(
                     Rect::new(window.rows.x, y, window.rows.width, 1),
@@ -1628,7 +1658,7 @@ fn dialog_view(frame: &mut Frame, dialog: &Dialog, scroll: u16) {
 fn edit_dialog(frame: &mut Frame, title: &str, value: &TextInput, action: &EditAction) {
     let rect = edit_rect(frame.area());
     let content = modal::panel(frame, rect, title, Tone::Action);
-    if content.height < 4 || content.width < 8 {
+    if content.height < 2 || content.width < 8 {
         return;
     }
     let (label, masked) = match action {
@@ -1636,7 +1666,8 @@ fn edit_dialog(frame: &mut Frame, title: &str, value: &TextInput, action: &EditA
         EditAction::Url(_) => ("URL", true),
         EditAction::Setting(_) => ("值", false),
     };
-    let row = Rect::new(content.x, content.y + 1, content.width, 1);
+    // Tight overlay: the field is the first content row and the hint the last.
+    let row = Rect::new(content.x, content.y, content.width, 1);
     if masked {
         modal::field_masked(frame, row, label, true, value);
     } else {
@@ -1648,10 +1679,10 @@ fn edit_dialog(frame: &mut Frame, title: &str, value: &TextInput, action: &EditA
 fn import_dialog(frame: &mut Frame, url: &TextInput, name: &TextInput, field: bool) {
     let rect = import_rect(frame.area());
     let content = modal::panel(frame, rect, "导入订阅", Tone::Action);
-    if content.height < 6 || content.width < 8 {
+    if content.height < 7 || content.width < 8 {
         return;
     }
-    let url_row = Rect::new(content.x, content.y + 1, content.width, 1);
+    let url_row = Rect::new(content.x, content.y, content.width, 1);
     if field {
         // URL inactive: show only the redacted scheme and host; credentials are
         // never drawn even when the value is already known.
@@ -1666,15 +1697,13 @@ fn import_dialog(frame: &mut Frame, url: &TextInput, name: &TextInput, field: bo
             url_row.width.saturating_sub(label_width),
             1,
         );
-        frame.render_widget(
-            Block::default().style(Style::default().bg(field_surface())),
-            field_area,
-        );
+        // The inactive field is read-only text on the canvas; the frameless
+        // overlay has no field surface, so only the label and value ink remain.
         let redacted = crate::native::redact_url(url.as_str());
         frame.render_widget(
             Paragraph::new(Span::styled(
                 clip(&redacted, field_area.width as usize),
-                Style::default().fg(FG).bg(field_surface()),
+                Style::default().fg(FG),
             )),
             field_area,
         );
@@ -1683,12 +1712,12 @@ fn import_dialog(frame: &mut Frame, url: &TextInput, name: &TextInput, field: bo
     }
     modal::field(
         frame,
-        Rect::new(content.x, content.y + 3, content.width, 1),
+        Rect::new(content.x, content.y + 2, content.width, 1),
         "名称",
         field,
         name,
     );
-    let notes = [content.y + 5, content.y + 6];
+    let notes = [content.y + 4, content.y + 5];
     for (row, note) in notes.into_iter().zip([
         "名称留空：响应头标题 / 文件名，再回退主机名。",
         "URL 仅保存到私有索引，不写日志。",
@@ -1758,7 +1787,9 @@ pub fn list_window(
         Page::Connections | Page::Logs => (body, TABLE_CHROME),
         _ => (body, 0),
     };
-    Some((card.y + 1 + chrome, card.height.saturating_sub(2 + chrome)))
+    // Section content starts three rows below the card area (inset, title and
+    // rule) and keeps the bottom inset; both list pages mirror this chrome.
+    Some((card.y + 3 + chrome, card.height.saturating_sub(4 + chrome)))
 }
 
 /// Page shortcut under `column` on the shell header row. Mirrors the tab layout
@@ -1781,14 +1812,23 @@ pub fn tab_at(terminal_width: u16, column: u16) -> Option<char> {
     None
 }
 
-/// Rectangle of the single-field edit dialog.
+/// Overlay width: capped for readability and always inside the terminal.
+fn dialog_width(area: Rect) -> u16 {
+    modal::MAX_WIDTH
+        .min(area.width.saturating_sub(8))
+        .max(10)
+        .min(area.width.saturating_sub(2).max(1))
+}
+
+/// Rectangle of the single-field edit dialog: one field row and the hint row
+/// between two outline rows, no spare blank line.
 pub fn edit_rect(area: Rect) -> Rect {
-    modal::input_rect(area)
+    modal::centered(area, dialog_width(area), 4)
 }
 
 /// Rectangle of the two-field import dialog.
 pub fn import_rect(area: Rect) -> Rect {
-    modal::centered(area, 72, IMPORT_HEIGHT)
+    modal::centered(area, dialog_width(area).min(72), IMPORT_HEIGHT)
 }
 
 pub fn dialog_click(
@@ -1801,15 +1841,15 @@ pub fn dialog_click(
     let area = Rect::new(0, 0, size.width, size.height);
     let rect = match dialog {
         Dialog::Confirm { body, .. } => modal::dialog_rect(area, body),
-        Dialog::Detail(_) => modal::scroll_rect(area),
+        Dialog::Detail(text) => modal::scroll_rect(area, text),
         Dialog::Edit { .. } => edit_rect(area),
         Dialog::Import { .. } => import_rect(area),
     };
     let inside = x > rect.x && x < rect.right().saturating_sub(1);
     if let Dialog::Import { field, .. } = dialog {
         // Clicking the inactive field switches focus, exactly like Tab.
-        let url_row = rect.y + 2;
-        let name_row = rect.y + 4;
+        let url_row = rect.y + 1;
+        let name_row = rect.y + 3;
         if inside && ((y == url_row && *field) || (y == name_row && !*field)) {
             return Some(KeyCode::Tab);
         }
@@ -1857,30 +1897,30 @@ mod tests {
         let columns = proxy_columns(body);
         assert_eq!(
             list_window(Page::Proxies, size, false, false),
-            Some((columns[0].y + 1, columns[0].height - 2))
+            Some((columns[0].y + 3, columns[0].height - 4))
         );
         assert_eq!(
             list_window(Page::Proxies, size, false, true),
             Some((
-                columns[1].y + 1 + TABLE_CHROME,
-                columns[1].height - 2 - TABLE_CHROME
+                columns[1].y + 3 + TABLE_CHROME,
+                columns[1].height - 4 - TABLE_CHROME
             ))
         );
         assert_eq!(
             list_window(Page::Proxies, size, true, true),
-            Some((body.y + 1, body.height - 2))
-        );
-        assert_eq!(
-            list_window(Page::Connections, size, false, false),
-            Some((body.y + 1 + TABLE_CHROME, body.height - 2 - TABLE_CHROME))
-        );
-        assert_eq!(
-            list_window(Page::Logs, size, false, false),
             Some((body.y + 3, body.height - 4))
         );
         assert_eq!(
+            list_window(Page::Connections, size, false, false),
+            Some((body.y + 3 + TABLE_CHROME, body.height - 4 - TABLE_CHROME))
+        );
+        assert_eq!(
+            list_window(Page::Logs, size, false, false),
+            Some((body.y + 3 + TABLE_CHROME, body.height - 4 - TABLE_CHROME))
+        );
+        assert_eq!(
             list_window(Page::Rules, size, false, true),
-            Some((body.y + 1, body.height - 2))
+            Some((body.y + 3, body.height - 4))
         );
         assert_eq!(list_window(Page::Overview, size, false, false), None);
     }
@@ -1908,7 +1948,7 @@ mod tests {
         ] {
             let rect = match &dialog {
                 Dialog::Confirm { body, .. } => modal::dialog_rect(area, body),
-                Dialog::Detail(_) => modal::scroll_rect(area),
+                Dialog::Detail(text) => modal::scroll_rect(area, text),
                 Dialog::Edit { .. } => edit_rect(area),
                 Dialog::Import { .. } => import_rect(area),
             };
@@ -1924,7 +1964,7 @@ mod tests {
             if matches!(&dialog, Dialog::Import { field: false, .. }) {
                 // URL focused: clicking the name field switches focus.
                 assert_eq!(
-                    dialog_click(size, &dialog, rect.x + 6, rect.y + 4),
+                    dialog_click(size, &dialog, rect.x + 6, rect.y + 3),
                     Some(KeyCode::Tab)
                 );
                 // A different row, or a click outside, is not a button.
@@ -1963,7 +2003,7 @@ mod tests {
     }
 
     #[test]
-    fn selected_rows_lift_muted_text_off_the_selection_fill() {
+    fn selected_rows_lift_muted_text_without_a_fill() {
         let line = Line::from(vec![
             Span::styled("主", Style::default().fg(BRIGHTFG)),
             Span::styled("次", Style::default().fg(MUTED)),

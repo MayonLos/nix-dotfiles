@@ -6,16 +6,21 @@
 //! ```text
 //!  Clash  1 概览  2 代理  3 订阅               ● 运行 · rule
 //! ─────────────────────────────────────────────────────────
-//!   ╭ 代理状态与出口 ────────────────────────────── 12 项 ╮
-//!   │ ...                                                │
-//!   ╰────────────────────────────────────────────────────╯
+//!  代理状态与出口
+//! ─────────────────────────────────────────────────────────
+//!   ● 运行 · rule
+//!
+//!  最近 60 秒
+//! ─────────────────────────────────────────────────────────
+//!   上传 1.2 KiB/s        下载 3.4 KiB/s
 //! ─────────────────────────────────────────────────────────
 //!  j/k 移动  Enter 打开  / 过滤                          ✓ 已连接
 //! ```
 //!
 //! The canvas is painted with [`Color::Reset`] so Kitty's translucent deep
-//! background (the One Dark `deep` token at 0.96 opacity) shows through. Cards and
-//! overlays are the only surfaces that paint a background.
+//! background (the One Dark `deep` token at 0.96 opacity) shows through. No
+//! widget paints a background surface: sections rely on titles, thin rules,
+//! whitespace and, for the keyboard-focused section, a 1px blue outline.
 
 use crate::{
     style::Tone,
@@ -184,6 +189,7 @@ pub fn too_small(frame: &mut Frame, area: Rect) -> bool {
 /// background shows through. [`shell`] calls this itself; containers that
 /// compose several shells (for example `mayon-tools`, which draws a tool strip
 /// and then hands the body to a page shell) call it once for the whole frame.
+/// No other widget paints a background, so a single canvas pass is enough.
 pub fn canvas(frame: &mut Frame, area: Rect) {
     frame.render_widget(
         Block::default().style(Style::default().bg(Color::Reset)),

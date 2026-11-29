@@ -32,7 +32,7 @@ PNG 完整性、尺寸与字节一致性。
 ## 运行
 
 ```sh
-# 在仓库根目录执行（从上游 v0.2.4 源码 + patches 构建）
+# 在仓库根目录执行（从上游 v0.2.6 源码 + patches 构建）
 nix build --no-write-lock-file --print-out-paths --impure --expr '
   let f = builtins.getFlake (toString ./.);
       p = f.inputs.nixpkgs.legacyPackages.x86_64-linux;
@@ -74,7 +74,7 @@ MS_E2E_OUT=/tmp/mark-shot-e2e /nix/store/<hash>-mark-shot-e2e/bin/mark-shot-e2e 
 捕获/剪贴板/保存；覆盖层像素验收以私有 headless Mango 为准。
 
 ```sh
-MS=/nix/store/<hash>-mark-shot-0.2.4/bin/mark-shot \
+MS=/nix/store/<hash>-mark-shot-0.2.6/bin/mark-shot \
 OUT=/tmp/mark-shot-real WAYLAND_DISPLAY=wayland-0 \
 MANGO_INSTANCE_SIGNATURE=/run/user/1000/mango-<pid>.sock \
 e2e/real-session.sh
@@ -84,8 +84,9 @@ e2e/real-session.sh
 
 - Mango 不把 `zwp_virtual_keyboard_v1` 事件投递给 layer 表面（私有与真机都实测），所以复制触发用
   真实**点击复制按钮**而不是 Ctrl+C；`-r -t c` 另外覆盖“选区结束即复制”的代码路径。
-- `interactive` phase 的点击坐标硬编码上游 0.2.4 右侧动作栏位置（复制按钮在绿色保存按钮正上方，
-  物理 `(2520, 920.5)` / 1.5）。上游 UI 布局变化时需要按新截图重测坐标，否则点击会落到图标间隙。
+- `interactive` phase 的点击坐标硬编码上游 0.2.6 右侧动作栏位置（复制按钮在绿色保存按钮正上方，
+  物理 `(2520, 920.5)` / 1.5；0.2.4→0.2.6 该动作栏未变，实测仍 PASS）。上游 UI 布局变化时需要按
+  新截图重测坐标，否则点击会落到图标间隙。
 - grim 与 mark-shot 走不同的合成器读回路径，在本机 Mango 上 grim 有 ±1 颜色/alpha 舍入，因此
   pixel 验收以场景纯色探针、mark-shot 自身字节一致性和映射裁剪为准，不把 grim 当颜色 oracle。
 - 套件需要能创建 headless Mango（wlroots headless backend）；在 Nix 沙箱内不可运行，故作为

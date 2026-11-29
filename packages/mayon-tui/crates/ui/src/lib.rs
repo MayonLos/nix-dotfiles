@@ -10,10 +10,11 @@
 //! - [`style`]: semantic tones, list states and five-second notices.
 //! - [`input`] and [`search`]: editing and search primitives, behavior unchanged.
 //!
-//! Applications call [`shell::shell`] first, fill `ShellLayout::body` with cards,
-//! draw inline filters into `ShellLayout::footer`, and overlay modals last. The
-//! canvas is always `Color::Reset` so Kitty's translucent `deep` background shows
-//! through; only cards and overlays paint a background.
+//! Applications call [`shell::shell`] first, fill `ShellLayout::body` with
+//! frameless sections, draw inline filters into `ShellLayout::footer`, and
+//! overlay modals last. The canvas is always `Color::Reset` so Kitty's
+//! translucent `deep` background shows through; no widget paints a filled
+//! surface, and only the focused section/overlay draws a 1px blue outline.
 
 pub mod input;
 pub mod modal;
@@ -41,14 +42,14 @@ use std::io;
 pub use shell::{is_too_small, shell, too_small, Shell, ShellLayout, Tab};
 pub use style::{ListState, Notice, Tone};
 pub use widgets::{
-    body_style, body_style_for, card, card_titled, empty_state, hint_bar, key_chip, numeric,
-    row_marker, rule, scrollbar, selected_row_style, table_header, tabs_line, DataTable,
-    TableGeometry,
+    body_style, body_style_for, card, card_flat, card_titled, card_titled_flat, empty_state,
+    hint_bar, key_chip, numeric, row_marker, rule, scrollbar, selected_row_style, table_header,
+    tabs_line, DataTable, TableGeometry,
 };
 
 /// Canvas text style: bright foreground on the terminal's translucent background.
-/// Use it for top-level rows; content inside a card uses [`body_style`] or
-/// [`body_style_for`] so the card's opaque surface is not reset.
+/// Use it for top-level rows; content inside a section uses [`body_style_for`] so
+/// the focused/unfocused ink step is applied consistently.
 pub fn base() -> Style {
     Style::default().fg(theme::BRIGHTFG).bg(Color::Reset)
 }

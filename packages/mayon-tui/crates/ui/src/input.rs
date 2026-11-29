@@ -1,11 +1,5 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::{
-    layout::Rect,
-    style::Style,
-    text::Line,
-    widgets::{Block, Clear},
-    Frame,
-};
+use ratatui::{layout::Rect, style::Style, text::Line, widgets::Clear, Frame};
 use std::{fmt, ops::Deref};
 use unicode_width::UnicodeWidthChar;
 
@@ -202,8 +196,10 @@ impl TextInput {
             visible.push(ch);
             used += width;
         }
+        // Clear the field so a previous value or hint never shows through, then
+        // draw only the glyphs: the caller's style is glyph ink (bright text,
+        // optional underline), never a filled field.
         frame.render_widget(Clear, area);
-        frame.render_widget(Block::default().style(style), area);
         frame.render_widget(Line::styled(visible, style), area);
         let x_offset = cursor_width
             .saturating_sub(start_width)

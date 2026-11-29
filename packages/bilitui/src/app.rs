@@ -1382,7 +1382,10 @@ impl App {
     }
     pub async fn run(mut self) -> Result<()> {
         let (mut terminal, _guard) = ui::terminal()?;
-        print!("\x1b]11;#1e2228\x07");
+        // The canvas is Color::Reset on purpose: Kitty's translucent deep
+        // background (the same one every other Mayon TUI uses) shows through.
+        // Setting OSC 11 here would paint the whole page an opaque BG rectangle
+        // and make Bilibili the only tool with a visible colour block.
         self.refresh();
         let mut dirty = true;
         let mut events = event::EventStream::new();
@@ -1438,7 +1441,6 @@ impl App {
             }
         }
         delete_image()?;
-        print!("\x1b]111\x07");
         Ok(())
     }
     fn draw(&mut self, frame: &mut Frame) {
@@ -1645,7 +1647,10 @@ impl App {
         let title = text::clip(&title, area.width.saturating_sub(4) as usize);
         let table = DataTable::new(&title, &headers, &widths, rows)
             .count(Some(ui::muted(format!("{shown}/{total}"))))
-            .selected((shown > 0).then(|| self.selected.min(shown - 1)));
+            .selected((shown > 0).then(|| self.selected.min(shown - 1)))
+            // Single list panel: keep the bright blue selection but draw no
+            // frame, so the page reads as a frameless list plus a detail column.
+            .outline(false);
         let geometry = table.draw(frame, area);
         self.list_rect = area;
         self.list_body = Rect::new(
@@ -1747,7 +1752,8 @@ impl App {
         let title = text::clip(&title, area.width.saturating_sub(4) as usize);
         let table = DataTable::new(&title, &headers, &widths, rows)
             .count(Some(ui::muted(format!("{shown}/{total}"))))
-            .selected((shown > 0).then_some(self.selected.min(shown.saturating_sub(1))));
+            .selected((shown > 0).then_some(self.selected.min(shown.saturating_sub(1))))
+            .outline(false);
         let geometry = table.draw(frame, area);
         self.list_rect = area;
         self.list_body = Rect::new(
@@ -1921,9 +1927,16 @@ impl App {
                 } else {
                     "搜索 · Tab 建议 · ↑/↓ 历史"
                 };
-                let rect = ui::modal::centered(frame.area(), 72, 18);
+                // Tight overlay: search field, one blank row, the history /
+                // suggestion rows and the hint row between two outline rows.
+                let rows = choices.len().clamp(1, 10);
+                let height = u16::try_from(rows)
+                    .unwrap_or(u16::MAX)
+                    .saturating_add(5)
+                    .min(frame.area().height.saturating_sub(2).max(5));
+                let rect = ui::modal::centered(frame.area(), 72, height);
                 let content = ui::modal::panel(frame, rect, title, Tone::Action);
-                if content.width == 0 || content.height < 3 {
+                if content.width == 0 || content.height < 4 {
                     return;
                 }
                 ui::modal::field(
@@ -2043,8 +2056,12 @@ impl App {
                     .saturating_add(4))
                 .max(58)
                 .min(area.width.saturating_sub(2).max(4));
+                // Tight overlay: the QR matrix plus one status row between the
+                // two outline rows; no spare blank line below the code.
+                let status_row = u16::from(!status.is_empty());
                 let height = art_height
-                    .saturating_add(5)
+                    .saturating_add(status_row)
+                    .saturating_add(2)
                     .min(area.height.saturating_sub(2).max(4));
                 let rect = ui::modal::centered(area, width, height);
                 let content = ui::modal::panel(frame, rect, "手机扫码登录", Tone::Action);
@@ -2055,7 +2072,7 @@ impl App {
                     .lines()
                     .next()
                     .is_some_and(|line| text::width(line) > content.width as usize);
-                if clipped || art_height > content.height.saturating_sub(2) {
+                if clipped || art_height.saturating_add(status_row) > content.height {
                     frame.render_widget(
                         Paragraph::new("请放大终端以完整显示二维码\n\nEsc 取消登录")
                             .style(Style::default().fg(dim(YELLOW)))
@@ -2071,7 +2088,10 @@ impl App {
                     art_height.min(content.height),
                 );
                 frame.render_widget(
-                    Paragraph::new(art.clone()).style(Style::default().fg(BRIGHTFG).bg(BLACK)),
+                    // The quiet zone is drawn with bright blocks; the dark
+                    // modules fall through to the canvas instead of a black
+                    // fill, so the overlay stays unfilled like every other one.
+                    Paragraph::new(art.clone()).style(Style::default().fg(BRIGHTFG)),
                     art_rect,
                 );
                 let tone = if status.contains("过期") {
@@ -2079,8 +2099,7 @@ impl App {
                 } else {
                     Tone::Action
                 };
-                let status_height = content.height.saturating_sub(art_height).saturating_sub(1);
-                if status_height > 0 && !status.is_empty() {
+                if status_row > 0 {
                     frame.render_widget(
                         Paragraph::new(Line::from(vec![
                             Span::styled(
@@ -2092,12 +2111,7 @@ impl App {
                                 Style::default().fg(FG),
                             ),
                         ])),
-                        Rect::new(
-                            content.x,
-                            content.y + art_height.min(content.height),
-                            content.width,
-                            status_height,
-                        ),
+                        Rect::new(content.x, content.y + art_height, content.width, status_row),
                     );
                 }
             }
@@ -2561,7 +2575,7 @@ fn demo_videos() -> Vec<Video> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ratatui::style::Modifier;
+    use ratatui::style::{Color, Modifier};
     fn app() -> App {
         App::new(
             Api::new(String::new()).unwrap(),
@@ -2833,14 +2847,23 @@ mod tests {
             .expect("active tab label");
         assert_eq!(buffer[(active.saturating_sub(2), 0)].fg, BLUE);
         assert!(buffer[(active, 0)].modifier.contains(Modifier::UNDERLINED));
-        // Rounded card border and selection fill + blue marker.
-        assert_eq!(buffer[(0, 2)].symbol(), "╭");
+        // Frameless sections: a single-panel page draws no focus outline at
+        // all, and the selected row is carried by the blue marker plus bright
+        // bold ink instead of a filled band.
+        assert_eq!(
+            buffer
+                .content
+                .iter()
+                .filter(|cell| matches!(cell.symbol(), "╭" | "╮" | "╰" | "╯"))
+                .count(),
+            0
+        );
         let first_row = (2..30)
             .find(|y| buffer[(2, *y)].symbol() == "▎")
             .expect("selected row marker");
         assert_eq!(buffer[(2, first_row)].fg, BLUE);
-        assert_eq!(buffer[(2, first_row)].bg, selection_fill());
-        assert_eq!(buffer[(60, first_row)].bg, selection_fill());
+        assert_eq!(buffer[(2, first_row)].bg, Color::Reset);
+        assert_eq!(buffer[(60, first_row)].bg, Color::Reset);
         // Footer hint keys use the blue token, then the muted description.
         let enter = (0..40)
             .find(|x| buffer[(*x, 29)].symbol() == "E")

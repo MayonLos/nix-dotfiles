@@ -6,20 +6,20 @@
 let
   inherit (pkgs) lib;
 
-  # Upstream release, not a vendored copy. Source is the v0.2.4 tag and the
+  # Upstream release, not a vendored copy. Source is the v0.2.6 tag and the
   # fixes that only apply to this repository live in ./patches (see README.md
   # for why each one exists). Packaging stays repository-owned: the media
   # library is built from pinned LGPL sources below, and the wrapper provides
   # the NixOS paths the user-installed OCR runtime and the recording backends
   # dlopen at runtime.
-  version = "0.2.4";
-  revision = "dbef0b5f5391fac9031443ed074e49bc1dd836d0";
+  version = "0.2.6";
+  revision = "b5716094cf8ca8aa1a24f1c03edc3788e52ad5ff";
 
   upstream = pkgs.fetchFromGitHub {
     owner = "jswysnemc";
     repo = "mark-shot";
     rev = revision;
-    hash = "sha256-vGfWT7NejcGhEigIZlDgBoACUHCmwkIwVxrE1kuJ6oo=";
+    hash = "sha256-WQr3ano6MQxfssVs/JfF6SKHlKhNTrEM/s8xH1aZBdg=";
   };
 
   source = pkgs.applyPatches {
@@ -34,6 +34,8 @@ let
       ./patches/0003-config-recovery.patch
       # One Dark palette for the editor chrome.
       ./patches/0004-one-dark-theme.patch
+      # Verify the OCR runtime once per process instead of on every capture.
+      ./patches/0005-ocr-runtime-verify-cache.patch
     ];
   };
 
@@ -77,7 +79,9 @@ let
     src = source;
     # Cargo.lock lives in the fetched tree; a vendor hash keeps flake
     # evaluation pure (no import-from-derivation of the lock file).
-    cargoHash = "sha256-EPtSj+NTjXxvG9dAmT8Fus+0B5Duuph0a3OxIlLnt9k=";
+    # v0.2.6 cache: the workspace crate version in Cargo.lock is the only lock
+    # content change relative to v0.2.4, but the vendor tree hash still changes.
+    cargoHash = "sha256-osRAK5zI87DIwopzGG6gGKr00MACY1KvXSaX+kfx+I4=";
 
     nativeBuildInputs = with pkgs; [
       pkg-config

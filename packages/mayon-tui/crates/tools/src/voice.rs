@@ -315,16 +315,19 @@ impl Screen {
     }
     fn draw_status(&self, f: &mut Frame, body: Rect) {
         let (mark, label, color) = phase(&self.status);
-        // Fixed card heights; whatever is left stays as canvas whitespace
-        // instead of stretching a caption card over half the page.
-        let note = body.height.saturating_sub(8).min(6);
+        // Fixed section heights; whatever is left stays as canvas whitespace
+        // instead of stretching a caption section over half the page. The
+        // status section spends four rows on chrome, so nine rows keep the five
+        // content lines and seven keep the three-line note.
+        let note = body.height.saturating_sub(10).min(7);
         let chunks = Layout::vertical([
-            Constraint::Length(7),
+            Constraint::Length(9),
             Constraint::Length(1),
             Constraint::Length(note),
         ])
         .split(body);
-        let inner = ui::card_titled(f, chunks[0], "运行状态", true, None);
+        // Single panel page: bright keyboard ink, but no focus rectangle.
+        let inner = ui::card_titled_flat(f, chunks[0], "运行状态", true, None);
         render_lines(
             f,
             inner,
@@ -344,25 +347,29 @@ impl Screen {
             ],
             true,
         );
-        note_card(
-            f,
-            chunks[2],
-            &[
-                "空格 开始或结束录音；录音只暂存在私有 runtime，不保留转写历史。",
-                "首次使用先运行 mayon-voice models fetch 下载模型。",
-                "q 退出界面；录音与守护进程独立运行。",
-            ],
-        );
+        // On a minimum-size terminal the status section keeps the row budget
+        // and the note section is skipped rather than drawing an empty frame.
+        if chunks[2].height >= 7 {
+            note_card(
+                f,
+                chunks[2],
+                &[
+                    "空格 开始或结束录音；录音只暂存在私有 runtime，不保留转写历史。",
+                    "首次使用先运行 mayon-voice models fetch 下载模型。",
+                    "q 退出界面；录音与守护进程独立运行。",
+                ],
+            );
+        }
     }
     fn draw_config(&self, f: &mut Frame, body: Rect) {
-        let note = body.height.saturating_sub(9).min(4);
+        let note = body.height.saturating_sub(11).min(6);
         let chunks = Layout::vertical([
-            Constraint::Length(8),
+            Constraint::Length(10),
             Constraint::Length(1),
             Constraint::Length(note),
         ])
         .split(body);
-        let inner = ui::card_titled(f, chunks[0], "用户配置 · config.toml", true, None);
+        let inner = ui::card_titled_flat(f, chunks[0], "用户配置 · config.toml", true, None);
         let hotwords = if self.config.hotwords.is_empty() {
             "无".to_owned()
         } else {
@@ -391,14 +398,16 @@ impl Screen {
             ],
             true,
         );
-        note_card(
-            f,
-            chunks[2],
-            &[
-                "配置由用户维护；下次守护进程启动时读取。",
-                "模型目录可用 mayon-voice models fetch 更新。",
-            ],
-        );
+        if chunks[2].height >= 6 {
+            note_card(
+                f,
+                chunks[2],
+                &[
+                    "配置由用户维护；下次守护进程启动时读取。",
+                    "模型目录可用 mayon-voice models fetch 更新。",
+                ],
+            );
+        }
     }
     fn draw_filtered(&mut self, f: &mut Frame, body: Rect) {
         let rows = self.info_lines();
@@ -415,7 +424,7 @@ impl Screen {
             .saturating_add(4)
             .min(body.height);
         let area = Rect::new(body.x, body.y, body.width, height);
-        let inner = ui::card_titled(
+        let inner = ui::card_titled_flat(
             f,
             area,
             &title,

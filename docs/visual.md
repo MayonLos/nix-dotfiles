@@ -18,8 +18,8 @@ checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session, mayon-tui, bi
 |---|---|---|
 | bg | `#1e2228` | 默认背景 |
 | deep | `#181b20` | 终端、代码阅读面、侧栏 |
-| surface | `#272c33` | 卡片、工具栏、浮层内表面 |
-| selection | `#323843` | 悬停、选中填充 |
+| surface | `#272c33` | 背景参考；Rust TUI 不填充，桌面浮层/工具栏使用 |
+| selection | `#323843` | 分隔线、滚动条轨道；Rust TUI 不作选中填充 |
 | brightFg | `#d7dae0` | 正文、标题、输入 |
 | fg | `#abb2bf` | 次级信息 |
 | muted | `#828a95` | 辅助灰字、AI 幽灵文本 |
@@ -35,7 +35,7 @@ checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session, mayon-tui, bi
 
 ## 用色规则
 
-- 正文统一 brightFg，次级用 fg。选中态是 selection 底加 blue 短标记，不铺整块蓝。
+- 正文统一 brightFg，次级用 fg。选中态是 blue 短标记加 brightFg/加粗文字，不填底色、不铺整块蓝。
 - Noctalia shell 和登录器 greeter 的 Material `primary` 是 `blue` 与 `fg` 的 60/40 混合（`lib/color-mix.nix` 的 ratio 0.4 是 fg 权重；同色相、低饱和），用于启动器选中行、控制中心开关、滑块等大面积填充。实测它压 bg 约 6.96:1、压 surface 卡约 6.12:1，因此只用于大字号/填充，不承担正文。一等焦点蓝留给 GTK/Qt/Firefox 焦点线、顶栏当前工作区（固定 `#61afef`）和 shell/greeter 的 `secondary` 焦点环。
 - 红、紫只做标记，错误句子正文仍用 brightFg。状态要配文字或符号，不只靠颜色。
 - 对比度门槛：正文 ≥7，次级 ≥4.5。muted 在 surface 和 selection 上不达标（4.03、3.38），border 不能作文字。`palette-contrast` 检查负责校验。
@@ -68,7 +68,7 @@ checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session, mayon-tui, bi
 
 ## TUI（mayon-ui）
 
-Rust TUI（`packages/mayon-tui` 与 `bilitui`）共用 `packages/mayon-tui/crates/ui` 设计系统：整屏 `Color::Reset` 画布继承 Kitty 的 One Dark 背景与 0.96 透明度；**卡片表面用 `card_surface() = mix(BG, DEEP, 0.4)`**（比画布高一档的不透明表面，只靠圆角细描边、标题和留白分层；`DEEP` 与 Kitty 默认背景同色，直接填充会随 `background_opacity` 变成半透明，故只作为派生基准），浮层仍是 `SURFACE`，输入域用 `field_surface() = mix(DEEP, BLACK, 0.35)` 的不透明内陷表面，`BG` 保留为调色板层级与对比度测试用、不再做卡片底色；顶部是标题 + 下划线导航（当前项蓝色编号 + brightFg 文本）与右对齐上下文，底部一条快捷键栏，通知在右下。**焦点层级**：只有当前面板用蓝色边框 + `BRIGHTFG` 正文/标题 + 蓝色 `▎`；非聚焦面板边框 `SELECTION`、正文 `FG`、次要文字 `MUTED`、选中行没有整行填充（只保留 `MUTED ▎`）。选中行填充是 `selection_fill = mix(SELECTION, card_surface(), 0.3)`，比卡片表面高一档而不成亮块；滚动条 thumb 只在聚焦面板用 `BLUE`，非聚焦面板用与卡片表面混合的暗蓝。**状态色只做小面积**：强色用于 1 格符号或当前行，状态词、延迟数字、超时/错误文字与流量数字用 `dim(tone) = mix(tone, FG, 0.6)`（在 `DEEP`/`BG`/`SURFACE`/选中填充上均 ≥4.5:1），超时写作 dim red 的 `×` + muted 的 `超时`；浮层正文 `BRIGHTFG`、hint/标签 `FG`（`MUTED` 在 `SURFACE` 只有 4.03:1）。最小 72×18，<100 列隐藏编号与上下文，窄屏由各页隐藏次要列。组件与行为以 `crates/ui/src/shell.rs`、`widgets.rs`、`theme.rs` 为准（`checks.mayon-tui`、`checks.bilitui` 覆盖构建与测试）。
+Rust TUI（`packages/mayon-tui` 与 `bilitui`）共用 `packages/mayon-tui/crates/ui` 设计系统：整屏 `Color::Reset` 画布继承 Kitty 的 One Dark 背景与 0.96 透明度，**任何组件都不填充背景、也不画带底色的卡片矩形**；内容按“桌面小节”组织：第一行是内联标题（聚焦 `brightFg`、非聚焦 `fg`；计数在标题行右端 `muted`），下一行是全宽 `SELECTION` 细分隔线，正文在标题 + 分隔线之下，四边统一预留 1 格 inset，所以聚焦与否正文位置完全不变。**焦点层级**：只有当前面板画 1px 圆角 `BLUE` 描边（内部仍是画布），非聚焦面板不画边框；单面板页面（ports、keys、docker 各页、serial、voice、bilitui 等）不画任何框，只用蓝色 `▎` 与亮字表示选中；聚焦面板正文/标题 `BRIGHTFG`，非聚焦面板正文/标题 `FG`、次要文字 `MUTED`（画布即 `DEEP` 级深色，`MUTED` 在其上 ≥4.5:1）。**选中行不填充**：聚焦面板用蓝色 `▎` + `BRIGHTFG` 加粗文字，非聚焦面板只用 `MUTED ▎` + `FG` 文字；滚动条只染字元前景（track `SELECTION`、thumb 聚焦 `BLUE` / 非聚焦暗蓝），不打底色。**状态色只做小面积**：强色用于 1 格符号，状态词、延迟数字、超时/错误文字与流量数字用 `dim(tone) = mix(tone, FG, 0.6)`（在 `DEEP`/`BG`/`SURFACE` 上均 ≥4.5:1），超时写作 dim red 的 `×` + muted 的 `超时`。**浮层无底色**：`Clear` 后只画单层圆角 tone 描边，标题内联在顶边上，正文左右各 1 格 padding、末尾 hint 右对齐 `FG`；对话框高度收紧为正文行数 + hint + 2 条边框（不留多余空行），`scroll_dialog` 同规则并 clamp；输入浮层用蓝色 `▏` 标记 + 蓝色下划线值 + 真实光标表示焦点，不填充输入域。顶部是标题 + 下划线导航（当前项蓝色编号 + brightFg 文本）与右对齐上下文，底部一条快捷键栏，通知在右下。最小 72×18，<100 列隐藏编号与上下文，窄屏由各页隐藏次要列。`card_surface`/`field_surface`/`selection_fill` 等填充派生色已删除；组件与行为以 `crates/ui/src/shell.rs`、`widgets.rs`、`modal.rs`、`theme.rs` 为准（`checks.mayon-tui`、`checks.bilitui` 覆盖构建与测试）。
 
 ## 顶栏透明度
 

@@ -380,8 +380,9 @@ fn header_tab(column: u16, width: u16) -> Option<usize> {
     None
 }
 /// First data row and visible row count for the two list pages. The shell frame
-/// is fixed (header 0, rule 1, body 2) and every list is the first card in the
-/// body (border/header/rule on rows 2..=4), so data always starts at row 5.
+/// is fixed (header 0, rule 1, body 2) and every list is the first section in the
+/// body (inset, title, rule, table header and header rule on rows 2..=6), so data
+/// always starts at row 7.
 fn list_region(page: usize, size: ratatui::layout::Size) -> (u16, usize) {
     let body_height = size.height.saturating_sub(4);
     let body = Rect::new(0, 2, size.width.max(1), body_height);
@@ -393,7 +394,9 @@ fn list_region(page: usize, size: ratatui::layout::Size) -> (u16, usize) {
         3 => Layout::vertical([C::Percentage(55), C::Length(1), C::Min(4)]).split(body)[0].height,
         _ => body_height,
     };
-    (5, usize::from(card_height.saturating_sub(4)))
+    // Section chrome: 1-cell inset + title + rule + table header + header rule,
+    // plus the bottom inset cell.
+    (7, usize::from(card_height.saturating_sub(6)))
 }
 /// Convert plain table cells to lines; the serial tables have no per-cell styles.
 fn table_rows(rows: Vec<Vec<String>>) -> Vec<Vec<Line<'static>>> {
@@ -507,7 +510,7 @@ fn input_label(kind: &InputKind, tx_hex: bool) -> &'static str {
 }
 fn monitor(f: &mut Frame, area: Rect, app: &App) {
     // Cards always keep one blank row between them, matching the shared shell.
-    let main = Layout::vertical([C::Min(3), C::Length(1), C::Length(3)]).split(area);
+    let main = Layout::vertical([C::Min(3), C::Length(1), C::Length(5)]).split(area);
     let (capture, plot) = if app.graph && main[0].height >= 12 {
         if area.width >= 125 {
             let areas = Layout::horizontal([C::Percentage(67), C::Min(30)])
@@ -515,7 +518,7 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
                 .split(main[0]);
             (areas[0], Some(areas[1]))
         } else {
-            let areas = Layout::vertical([C::Min(6), C::Length(1), C::Length(10)]).split(main[0]);
+            let areas = Layout::vertical([C::Min(6), C::Length(1), C::Length(12)]).split(main[0]);
             (areas[0], Some(areas[2]))
         }
     } else {
@@ -544,9 +547,9 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
             records.push(record);
         }
     }
-    // The card owns the border; the content rect is two rows shorter than the
-    // card and two cells narrower than before (one cell of inner padding).
-    let height = capture.height.saturating_sub(2) as usize;
+    // The section chrome (inset, title, rule, bottom inset) is four rows tall;
+    // the body below it is two cells narrower than the card (one cell padding).
+    let height = capture.height.saturating_sub(4) as usize;
     let end = records.len().saturating_sub(app.scroll);
     let start = end.saturating_sub(height);
     records = records[start..end].to_vec();
@@ -626,7 +629,7 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
             matches.len()
         ));
     }
-    let inner = widgets::card(f, capture, &title, true);
+    let inner = widgets::card_flat(f, capture, &title, true);
     if inner.width > 0 && inner.height > 0 {
         if lines.is_empty() {
             let (symbol, title, hint) = if app.filter.is_empty() {
@@ -665,7 +668,7 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
     );
 }
 fn devices(f: &mut Frame, area: Rect, app: &App) {
-    let chunks = Layout::vertical([C::Min(6), C::Length(1), C::Length(6)]).split(area);
+    let chunks = Layout::vertical([C::Min(6), C::Length(1), C::Length(8)]).split(area);
     let wide = area.width >= WIDE_LAYOUT;
     let headers: &[(&str, Alignment)] = if wide {
         &[
@@ -714,6 +717,8 @@ fn devices(f: &mut Frame, area: Rect, app: &App) {
     )
     .count(Some(ui::muted(format!("{} 个设备", app.devices.len()))))
     .selected(Some(app.selected))
+    // Single panel page: bright selection, no focus frame.
+    .outline(false)
     .draw(f, chunks[0]);
     if app.devices.is_empty() {
         widgets::empty_state(
@@ -742,7 +747,7 @@ fn devices(f: &mut Frame, area: Rect, app: &App) {
 }
 fn settings(f: &mut Frame, area: Rect, app: &App) {
     let settings = &app.profile.settings;
-    let chunks = Layout::vertical([C::Length(12), C::Length(1), C::Min(3)]).split(area);
+    let chunks = Layout::vertical([C::Length(14), C::Length(1), C::Min(3)]).split(area);
     let headers = [
         ("参数", Alignment::Left),
         ("值", Alignment::Left),
@@ -800,6 +805,7 @@ fn settings(f: &mut Frame, area: Rect, app: &App) {
     )
     .count(Some(ui::muted(format!("{len} 项"))))
     .selected(Some(app.settings_index))
+    .outline(false)
     .draw(f, chunks[0]);
     if geometry.len == 0 {
         widgets::empty_state(f, geometry.body, "·", "没有参数", "", Tone::Info);
@@ -860,6 +866,7 @@ fn commands(f: &mut Frame, area: Rect, app: &App) {
     )
     .count(Some(ui::muted(format!("{len} 项"))))
     .selected(Some(app.favorite_index))
+    .outline(false)
     .draw(f, chunks[0]);
     if geometry.len == 0 {
         widgets::empty_state(
@@ -898,7 +905,7 @@ fn commands(f: &mut Frame, area: Rect, app: &App) {
     }
 }
 fn flash(f: &mut Frame, area: Rect, app: &App) {
-    let chunks = Layout::vertical([C::Length(9), C::Length(1), C::Min(3)]).split(area);
+    let chunks = Layout::vertical([C::Length(11), C::Length(1), C::Min(3)]).split(area);
     let detected = crate::app::detected_flash().join(" / ");
     let lines = vec![
         Line::from(ui::muted(format!(
@@ -1087,9 +1094,11 @@ fn record_line(
     let is_match = search_matcher
         .is_some_and(|matcher| app.search_cache.matches(matcher, &codec::plain(&r.text)));
     if app.found == Some(r.id) {
-        line = line.style(Style::default().bg(selection_fill()).fg(BLUE));
+        // Frameless selection: the current search hit is bright blue and bold
+        // ink, never a filled band.
+        line = line.style(Style::default().fg(BLUE).add_modifier(Modifier::BOLD));
     } else if is_match {
-        line = line.style(Style::default().bg(selection_fill()));
+        line = line.style(Style::default().add_modifier(Modifier::UNDERLINED));
     }
     if !app.store.config.highlights.is_empty() {
         let plain_upper = plain.to_uppercase();
@@ -1288,7 +1297,8 @@ mod tests {
         app.selected = 19;
         let size = ratatui::layout::Size::new(120, 29);
         let (first, visible) = list_region(1, size);
-        assert_eq!(first, 5);
+        // Inset + title + rule + table header + header rule above the data.
+        assert_eq!(first, 7);
         assert!(visible > 0);
         event(
             &mut app,
@@ -1318,15 +1328,17 @@ mod tests {
             app.selected,
             19usize.saturating_add(1).saturating_sub(visible)
         );
-        // The card below the list keeps exactly one blank row between them.
+        // Frameless single-panel page: no focus outline at all, and the
+        // selected row is drawn on the row list_region predicts.
         let rendered = screen(&app, 120, 29);
         let rows: Vec<&str> = rendered.lines().collect();
-        let bottom = rows
+        assert_eq!(rows.iter().filter(|line| line.contains('╭')).count(), 0);
+        assert_eq!(rows.iter().filter(|line| line.contains('╰')).count(), 0);
+        let marker_row = rows
             .iter()
-            .position(|line| line.contains('╰') && line.contains('╯'))
-            .expect("list card bottom border");
-        assert!(rows[bottom + 1].trim().is_empty(), "{:?}", rows[bottom + 1]);
-        assert!(rows[bottom + 2].contains('╭'), "{}", rows[bottom + 2]);
+            .position(|line| line.contains('▎'))
+            .expect("selected row marker");
+        assert_eq!(marker_row, usize::from(first) + app.selected);
     }
     #[test]
     fn local_filter_is_live_cancelable_and_has_empty_state() {

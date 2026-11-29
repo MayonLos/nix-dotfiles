@@ -1589,6 +1589,7 @@ impl App {
             .count(Some(ui::muted(count)))
             .selected(Some(selected))
             .sort(sort)
+            .outline(false)
             .draw(f, area);
         if geometry.len == 0 {
             self.draw_list_state(f, geometry.body);
@@ -1818,10 +1819,13 @@ impl App {
         }));
     }
     fn draw_cleanup(&mut self, f: &mut Frame, area: Rect) {
+        // Summary card: seven content rows (four kind rows, the note, the VM
+        // line and the selection line) plus the section chrome and one blank
+        // row of breathing space.
         let chunks = Layout::vertical([
             Constraint::Length(1),
             Constraint::Length(1),
-            Constraint::Length(8),
+            Constraint::Length(11),
             Constraint::Length(1),
             Constraint::Min(3),
         ])
@@ -2016,7 +2020,7 @@ impl App {
         if !self.log_filter.is_empty() {
             title.push_str(&format!(" · /{}", self.log_filter.as_str()));
         }
-        let inner = widgets::card(f, area, &title, true);
+        let inner = widgets::card_flat(f, area, &title, true);
         if inner.width == 0 || inner.height == 0 {
             return;
         }
@@ -2088,10 +2092,12 @@ fn draw_cleanup_flow(f: &mut Frame, flow: &Flow) {
         modal::dialog(f, title, &flow.body(), tone, "Esc 取消");
         return;
     }
-    let height = 10.min(f.area().height.saturating_sub(2).max(4));
+    // Tight overlay: instruction, volume phrase, field and hint, two outline
+    // rows and one blank breathing row between the paragraphs.
+    let height = 7.min(f.area().height.saturating_sub(2).max(4));
     let rect = modal::centered(f.area(), 72, height);
     let inner = modal::panel(f, rect, "确认清理卷", Tone::Warning);
-    if inner.width == 0 || inner.height < 7 {
+    if inner.width == 0 || inner.height < 5 {
         return;
     }
     f.render_widget(
@@ -2113,7 +2119,7 @@ fn draw_cleanup_flow(f: &mut Frame, flow: &Flow) {
     );
     modal::field(
         f,
-        Rect::new(inner.x, inner.y + 4, inner.width, 1),
+        Rect::new(inner.x, inner.y + 3, inner.width, 1),
         "输入",
         true,
         &flow.input,

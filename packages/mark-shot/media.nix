@@ -187,7 +187,7 @@ let
 
   library = stdenv.mkDerivation {
     pname = "mark-shot-media";
-    version = "0.2.4";
+    version = "0.2.6";
     src = "${src}/crates/shot-media/native";
 
     nativeBuildInputs = [
