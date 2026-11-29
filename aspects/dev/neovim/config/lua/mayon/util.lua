@@ -31,7 +31,7 @@ local tool_filetypes = {
 	quickfix = true,
 	trouble = true,
 }
-local tool_prefixes = { "claudecode", "codecompanion", "neogit", "snacks" }
+local tool_prefixes = { "codecompanion", "neogit", "snacks" }
 
 -- A listed buffer the user edits as text: a file, or an unnamed scratch
 -- buffer, but no terminal, prompt, picker, sidebar or AI panel.

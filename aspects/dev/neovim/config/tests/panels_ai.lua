@@ -44,17 +44,9 @@ assert(
 	"AI highlights should be restored after colorscheme changes"
 )
 
-local diff_buf = vim.api.nvim_create_buf(false, true)
-vim.api.nvim_buf_set_name(diff_buf, "/tmp/a%name.nix")
-vim.b[diff_buf].claudecode_diff_tab_name = "/tmp/a%name.nix"
-local diff_bar = panels.diff_winbar(diff_buf)
-assert(diff_bar:find("a%%name.nix", 1, true), "dynamic winbar filenames must escape statusline percent signs")
-assert(diff_bar:find("MayonAIRemoved", 1, true), "reject action should use the red diff color")
-vim.api.nvim_buf_delete(diff_buf, { force = true })
-
 assert(codecompanion_load_columns >= 120, "CodeCompanion fixture must load while the editor is wide")
 vim.o.columns = 91
-local chat_buf = panels.open_fixture("chat")
+local chat_buf = panels.open_fixture()
 assert(vim.bo[chat_buf].filetype == "codecompanion", "fixture must use a real CodeCompanion chat buffer")
 vim.wait(30)
 local lines = vim.api.nvim_buf_get_lines(chat_buf, 0, -1, false)
@@ -130,29 +122,15 @@ vim.api.nvim_exec_autocmds("User", { pattern = "CodeCompanionChatAdapter", data 
 vim.wait(30)
 assert(panels.winbar(chat_buf):find("deepseek%-v4%-flash"), "ChatAdapter must invalidate the provider cache")
 
-local terminal_buf = panels.open_fixture("terminal")
-assert(vim.bo[terminal_buf].buftype == "terminal", "terminal fixture must use Neovim's terminal buffer")
-assert(vim.b[terminal_buf].mayon_ai_fixture, "terminal fixture must be explicitly offline")
-local terminal_win = vim.fn.win_findbuf(terminal_buf)[1]
-assert(terminal_win and vim.w[terminal_win].mayon_ai_panel == true, "AI terminal window must be marked")
-assert(
-	panels.winbar(terminal_buf):find("OFFLINE FIXTURE", 1, true),
-	"terminal container should identify its fixture status"
-)
--- Ctrl-h is the terminal-mode way back to the document.
-local leave = vim.fn.maparg("<C-h>", "t", false, true)
-assert(leave.buffer == 1 and leave.desc == "Leave AI Panel", "AI terminal should map Ctrl-h to leave the panel")
-vim.api.nvim_set_current_win(terminal_win)
-leave.callback()
-assert(vim.api.nvim_get_current_win() ~= terminal_win, "Ctrl-h should leave the AI terminal window")
-
--- The AI terminal connection poll runs only while an AI panel is visible.
-assert(panels.poll_active(), "Claude status poll should run while an AI panel is visible")
+-- The Claude/terminal surface is gone: only CodeCompanion chats are AI panels
+-- and the removed public helpers must stay deleted.
+local plain_terminal = vim.api.nvim_create_buf(false, true)
+vim.bo[plain_terminal].filetype = "snacks_terminal"
+assert(not panels.is_panel(plain_terminal), "AI terminals must not count as AI panels")
+assert(panels.winbar(plain_terminal) == "", "non-chat buffers must keep an empty AI winbar")
+vim.api.nvim_buf_delete(plain_terminal, { force = true })
+assert(panels.is_panel(chat_buf), "CodeCompanion chats remain AI panels")
+for _, name in ipairs({ "diff_winbar", "style_diff", "is_ai_terminal", "poll_active" }) do
+	assert(panels[name] == nil, "removed Claude/terminal API must stay deleted: " .. name)
+end
 vim.api.nvim_buf_delete(chat_buf, { force = true })
-vim.api.nvim_buf_delete(terminal_buf, { force = true })
-assert(
-	vim.wait(1500, function()
-		return not panels.poll_active()
-	end, 50),
-	"Claude status poll must stop when no AI panel is visible"
-)

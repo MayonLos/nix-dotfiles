@@ -32,6 +32,7 @@ checks: [docs]
 
 - 单主机 `nixos-btw`，用户 `mayon`，Intel + NVIDIA 笔记本，单一 Mango 桌面会话（Noctalia shell），共享 Noctalia shell。Home Manager 随系统重建。
 - 仓库总规则在 [AGENTS.md](../AGENTS.md)。功能细节在各功能目录的 `README.md`。
+- Neovim 用户键位只在 [keymap](keymap.md#neovim-键位) 维护；结构、加载层、AI 与验证边界见 [neovim](neovim.md)。
 - 秘密只经 sops 运行时文件传递，不进 Nix 字符串、日志或 store。
 - 回复用户用中文；技术标签保持英文。
 

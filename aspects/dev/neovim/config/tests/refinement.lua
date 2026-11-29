@@ -109,7 +109,7 @@ require("lz.n").trigger_load("codecompanion.nvim")
 local panels = require("mayon.ui.ai_panels")
 panels.setup()
 vim.o.columns = 102 -- formerly claimed by Edgy despite the AI float threshold of 120
-local chat_buf = panels.open_fixture("chat")
+local chat_buf = panels.open_fixture()
 vim.wait(100)
 local chat_win = vim.fn.win_findbuf(chat_buf)[1]
 assert(chat_win, "offline AI fixture must open its chat window")

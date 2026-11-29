@@ -1,77 +1,93 @@
 ---
-summary: Neovim 配置结构、AI 集成与验证方式
-read_when: 修改 Neovim 配置、插件、LSP；键位见 keymap.md
+summary: Neovim 配置结构、加载层、AI 集成与验证边界
+read_when: 修改 Neovim 包、加载层、LSP、AI 或查验证方式；用户键位见 keymap.md
 code: [aspects/dev/neovim]
 checks: [neovim]
 ---
 
 # Neovim
 
-键位与 AI 工作流重构的构建路径、性能样本、检查结果和实机待验项见[历史记录](history/README.md)（原文 `nvim-ai-2026-10-24.md`）。
-完整新键位及旧→新对照见[工作流键位表](keymap.md#neovim-键位)。
+编辑器由单一 Den feature `aspects/dev/neovim` 提供：Nix 拥有插件/parser/语言工具 payload，
+Lua 拥有行为，lz.n 只负责按事件/命令/键位触发加载。用户键位只在 [keymap.md](keymap.md#neovim-键位) 维护；
+功能边界、Changed interfaces、语言与调试说明见[功能 README](../aspects/dev/neovim/README.md)。
+
+## 结构与入口
+
+`default.nix` 是 Den 注册入口：安装 normal wrapper 与 `trash-cli`，把 `~/.config/nvim/init.lua`
+链接到 store 内 config 的 `init.lua`，并断言已选择 appearance。`package.nix` 是公开工厂，
+参数为 `pkgs`、`palette`、`contributions` 与可选 `nixOptions = { flake; host; }`，返回
+`normal`、`dev`、`configDir`；`checks.nix` 是公开检查钩子，`config/`、`plugins.nix`、
+`parsers.nix` 是私有实现。独立 flake 输出经 `nix/outputs.nix` 调用同一工厂。
+
+构建期做了三件事：复制仓库 `config/`，把 palette、语言贡献、调试工具路径、parser runtime、
+插件依赖图与启动集合写成 `lua/mayon/generated.lua`，再用锁定的 onedark 与 palette 编译
+`generated_highlights.lua`（LuaJIT bytecode，`test -s` 断言非空）。开发配置没有缓存时即时生成主题，
+行为与 store 版本一致。
+
+wrapper 的 `VIMINIT` 把 `configDir`、generated 数据目录与 `parser_runtime` 加入 runtimepath 后
+`dofile` 同一份 `init.lua`；它设置 `NVIM_CONFIG_DIR`、`NVIM_NOTTYFAST=1`（跳过 0.12 早于配置的
+OSC 11/DSR 阻塞探测），把 14 个 pinned 工具前置到 PATH，并关闭 Ruby/Python/Node/Perl provider。
+`dev` wrapper 只把 `NVIM_CONFIG_DIR` 改为 `--set-default`，`reduced` 变体只是 reduced-motion 的
+palette 变体，两者都复用同一 config。Home Manager 构建还会生成 `nix_options`（flake 路径与宿主名）
+供 nixd 使用；独立 flake 包没有这份数据，因此两者 config 的差异只在 generated 的 nix_options。
+
+编辑器本体来自 `pkgs.unstable.neovim-unwrapped`，但 `lua` 固定为 stable `pkgs.luajit`；该组合与
+CodeCompanion 20.x 等 unstable 例外一起登记在 `nix/pkgs.nix` 的白名单中。其余插件、parser 与语言
+server 全部来自锁定 nixpkgs；运行期不下载、不安装、不自更新。
+
+**唯一受支持的入口是 wrapper**（`packages.neovim` / Home Manager 安装的 `neovim`）。Home Manager
+链接的 `~/.config/nvim/init.lua` 只是同一 config 的入口；直接用未包装的 nvim 运行它会因找不到
+`onedark` 模块报 E5113，headless 下仍可能以 0 退出，不能当作可用配置。
+
+## 加载层
+
+启动只加载 3 个 start payload：lz.n、onedark.nvim、snacks.nvim。`bootstrap.lua` 同步执行
+options → `vim._core.ui2.enable()` → theme → loader 注册 lz.n spec → Snacks 重命名保护 →
+会话懒初始化与保存/恢复命令 → `:Urls`/`:UrlsBuffer` → scratch → ime → math preview（首次相关
+filetype）→ keymaps → autocmds → tabline → extras → 最小状态栏；UIEnter 后 scheduled 换成完整
+statusline、自动恢复会话，并由 loader 触发 `User MayonVeryLazy`（edgy、smart-splits、which-key、
+tiny-inline-diagnostic、tiny-glimmer）。`mayon_startup_ms` 记录 bootstrap 段耗时，`:EditorStartup`
+把它连同已加载 payload 数、lz.n spec root 数、LSP client、AI provider 与 Git 分支一起显示。
+
+`config/lua/mayon/plugins/*.lua` 只放 lz.n spec 数据（event/ft/keys/cmd），行为在
+`config/lua/mayon/features/*`、`lsp/`、`ui/`。首个普通文件会加载 17 个插件根（aerial、conform、
+flash、gitsigns、heirline、lazydev、lint、mini、multicursor、highlight-colors、surround、
+treesitter、textobjects、devicons、rainbow-delimiters、todo-comments、treesitter-context），
+另有内建 matchit/netrw；其余由对应事件、命令或键位触发。少数入口用显式 `loader.pack()`：
+DAP view/virtual text、heirline、devicons、flash 的 5 插件簇、CodeCompanion history、mini.diff、
+mini.sessions、one-small-step、nvim-jdtls；原生 `:DiffTool`、`:Undotree`、matchit 直接使用
+Neovim runtime。
+
+空启动预算为 5 次独立 HOME/XDG 的 `NVIM STARTED` 中位数 ≤30 ms；`neovim-startup-budget`
+同时以 P0 防退化阈值锁存首个 `.txt`（≤120 ms）与 `.lua`（≤140 ms），并把完整报告写入 `$out`。
+首个文件的最终目标尚未收紧。插件仍由 Nix 管理：不使用 lazy.nvim、vim.pack、
+mason 或 `:TSInstall`，不允许运行期 git 拉取或下载。
 
 ## AI 三层与补全
 
-1. Claude Code、`claudecode.nvim` 与 `claude-agent-acp` 已移除。Codex 及其 ACP adapter 已于 2026-11-06 移除。Sidekick 已于 2026-11-05 移除。
-2. **CodeCompanion** 默认 DeepSeek HTTP 对话与内联改写；中文 prompt library 包含解释报错、
-   为选区写测试、提交信息草稿、重构与注释。历史扩展保持原目录、自动本地保存、不额外请求标题。
-   上游 ACP 预设以 `show_presets = false` 隐藏，不再注册 Claude adapter。
+AI 分三层：CodeCompanion 负责 DeepSeek HTTP 聊天、内联改写、中文 prompt library 与历史；
+Minuet 提供 DeepSeek FIM 灰色幽灵文本；Copilot 通过原生 `vim.lsp.inline_completion` 提供
+inline 建议。三者都只输出幽灵文本，不进入补全菜单；菜单打开时隐藏幽灵文本。原生 LSP
+补全负责普通补全，Tab/Enter 契约见 [keymap.md](keymap.md#neovim-键位)。
 
-状态栏显示补全提供者与请求中。
+CodeCompanion 固定在 20.2.0（unstable 白名单，stable 版本缺少后续 ACP 修复），Plenary runtime
+保持 stable；history 扩展保持锁定版本并关闭上游 check。聊天是每次打开时按宽度重算的固定浮窗
+（上限 100 列），没有右侧栏路径；上游 ACP 预设被隐藏且不注册 Claude/Codex/Sidekick adapter，
+Claude Code、`claudecode.nvim` 与 ACP adapter 均未安装。AI 面板 winbar 只显示当前 adapter/模型
+与密钥配置状态，没有 provider tabs。
 
-**AI 只提供灰色行内幽灵文本**，不进入菜单。Copilot 使用 Neovim 原生
-`vim.lsp.inline_completion`，Nix 注入 stable `copilot-language-server` 的绝对路径，
-不使用 npm。首次打开普通文件，等待 Copilot LSP attach 后执行 `:LspCopilotSignIn`，按浏览器
-设备码流程登录；退出登录用 `:LspCopilotSignOut`。这两个 buffer-local 命令来自锁定 lspconfig
-的 `lsp/copilot.lua`。认证由服务器在运行时管理，不读取或迁移既有凭据。
-`␣au` / `␣ua` 或 `:AICompletion copilot|deepseek|off` 三态切换。DeepSeek 使用 Minuet
-virtualtext 前端，仅读 `DEEPSEEK_API_KEY`，不写入 Nix/store；使用 FIM beta/completions。
-无 Key 显示说明；不会自动切到付费兜底。切换后丢弃晚到 DeepSeek 响应并关闭其他引擎。
-菜单打开时隐藏幽灵文本。插入 `Tab` 接受整条建议；`Ctrl+→` / `Alt+l` 接受一个词，
-`Alt+]` / `Alt+[` 轮换，`Esc` / `Ctrl+]` 拒绝。Tab 无建议时跳原生片段，再回退缩进。
+Copilot 登录在首次打开普通文件、服务器 attach 后用 `:LspCopilotSignIn` / `:LspCopilotSignOut`；
+认证由服务器运行时管理，配置不读取或迁移既有凭据。DeepSeek 只读运行期 `DEEPSEEK_API_KEY`，
+缺失时显示中文提示，不自动切到付费兜底；provider 循环 Copilot → DeepSeek → off。
+CodeCompanion 内联 diff 由 `cc_minidiff.lua` 桥接 mini.diff：接受保留未保存内容、拒绝还原，
+并禁止同一 buffer 重叠审阅。升级 CodeCompanion/Minuet/mini.diff 时要复核这两个回调桥，
+`tests/ai.lua` 会在主版本变化时失败；真实联网请求不属于离线检查的证明范围。
 
-**从 blink 换到原生补全**是因为用户只需要基本 LSP，AI 已独立，不再需要多源合并、
-额外的菜单框架和 Rust fuzzy 库。LspAttach 用 `vim.lsp.completion.enable` autotrigger，
-kind 图标复用 kinds、detail 截短；`menuone,noselect,popup,fuzzy` 保持不预选。
-Neovim 0.12 文档明确 nearest 与 fuzzy 同时存在时无效，因此保留 fuzzy，不叠加 nearest。
-菜单高宽受限，Pmenu 系列接 palette；pumborder/winborder 均 rounded，原生 popup 显示文档，
-该版本没有 completepopup 选项。`Ctrl+y` / Enter 显式确认所选项，Enter 未选择时换行；
-`Ctrl+n/p` 上下，`Ctrl+e` 关闭，`Ctrl+Space` 请求 LSP。C++ 自有 JSON 片段通过 complete 的
-F/completefunc 源进入候选，用 `vim.snippet.expand` 展开；可 `Ctrl+x Ctrl+u` 专门触发。
-路径补全保持 `Ctrl+x Ctrl+f`。命令行 `wildoptions=pum,fuzzy`，Tab 触发；不额外自动弹菜单。
-lazydev 继续给 LuaLS 注入 workspace library，不再配置菜单 source。
+## 原生能力替换
 
-锁定的 CodeCompanion 20 仍未提供旧 `display.diff.provider` 选项。`cc_minidiff.lua` 对其
-`helpers.show_diff` 的 inline 分支做小型兼容桥：mini.diff 叠加预览，`,a` 接受保留未保存内容，
-`,r` 拒绝还原，禁止同一 buffer 重叠审阅，恢复原局部键位。其他 CodeCompanion diff 沿用上游。
-Gitsigns 单独拥有 Git sign 列；mini.diff 只在内联审阅时用行号/overlay，不启动 Git source。
-升级 CodeCompanion/Minuet 时要复核两个回调桥，相关行为测试会执行真实 MiniDiff/CodeCompanion diff。
-
-## 插件与加载
-
-调试（nvim-dap、dap-view、dap-virtual-text、GDB/codelldb/debugpy/probe-rs 注入与 `Space d` 键）
-按需加载，现状见[功能 README 的 Debugging 一节](../aspects/dev/neovim/README.md#debugging)。
-删除 overseer 与任务模板，用项目终端/AI CLI 跑项目任务；删除 smear-cursor，避免与 Kitty
-cursor_trail 重复。最新原生替换见下表；文件安全和用户状态保留。
-claudecode、Minuet、mini.diff、edgy、smart-splits 与 codediff 来自锁定 stable。
-Home Manager 与独立 flake 包均通过 `pkgs.unstable.codecompanion-nvim` 使用 CodeCompanion
-（主版本 20，`aspects/dev/neovim/config/tests/ai.lua` 会在主版本变化时失败）；该包名在 `nix/pkgs.nix`
-的 unstable 白名单中登记，原因是 stable 版本缺少后续修复与 ACP 改进。其 Plenary runtime 依赖保持 stable，
-避免混入第二个 LuaJIT；锁定 history 扩展保持原版本，真实 setup 与存储兼容性由 checks 验证。
-
-保留 lz.n 按事件/命令/键位加载。启动路径保留 lz.n、One Dark、Snacks；
-Heirline 在首次 UIEnter/FileType 时初始化，devicons 在首次界面/文件图标需要时加载；
-LSP 在首个 FileType 初始化。Explorer actions/tree/git 由首次 explorer 配置触发，安全删除与重命名保护在动作可执行前安装。
-URL 入口延迟载入解析器，会话在首文件、目录切换或显式恢复时初始化。One Dark 高亮在构建期由锁定插件和 palette
-预编译为同版 LuaJIT bytecode，开发配置没有缓存时即时生成；颜色重载与插件刷新仍执行编辑器的语义覆盖。
-CodeCompanion 按命令或按键，Minuet 手动切换后加载；Copilot 配置随 LSP 初始化，
-服务器按普通文件 attach。Edgy/smart-splits 由 MayonVeryLazy 或方向键加载。
-空启动性能预算为三次独立 HOME/XDG 的 NVIM STARTED 中位数 ≤30ms，样本见历史。
-
-## 原生能力替换表
-
-依据是锁定 Neovim runtime（`pkgs.unstable.neovim-unwrapped`，见 `aspects/dev/neovim/package.nix`）的 doc/news.txt、doc/lsp.txt、doc/options.txt 及 pack/dist/opt，
-[上游原生 LSP 文档](https://neovim.io/doc/user/lsp/)只作背景，实际版本 API 以本机源码为准。
+依据是锁定 Neovim runtime（`pkgs.unstable.neovim-unwrapped`，见 `aspects/dev/neovim/package.nix`）
+的 doc/news.txt、doc/lsp.txt、doc/options.txt 及 pack/dist/opt；[上游原生 LSP 文档](https://neovim.io/doc/user/lsp/)
+只作背景，实际版本 API 以本机源码为准。
 
 | 替换前 | 替换后 | 行为与边界 |
 |---|---|---|
@@ -88,90 +104,43 @@ CodeCompanion 按命令或按键，Minuet 手动切换后加载；Copilot 配置
 | 默认字符 diff | `diffopt+=inline:word` | CodeCompanion 与其它 diff 保持统一配色 |
 | 自维护 Git fork | codediff 2.45.0 + libvscode_diff | Nix 构建原生库，禁止在线安装 |
 
-ui2 headless 是否可用与构建测试结果见历史，不把实验接口写成稳定保证。
-CodeLens 默认关闭按需显示；Neovim 0.12 的自动 CodeLens 晚到响应在删除 buffer 后可触发无效 buffer
-redraw，隔离测试已复现，故不在 attach 时自动请求。linked editing、on-type formatting 与颜色
-仅在服务器声明支持时启用；签名帮助在 `(` / `,` 后请求。注释已用原生 gc，无额外注释插件；
-插件仍由 Nix 管理，不使用 vim.pack。
+CodeLens 默认关闭、按需显示；0.12 自动 CodeLens 的晚到响应在 buffer 删除后可能触发无效 buffer
+redraw，隔离测试已复现，因此 attach 时不自动请求。linked editing、on-type formatting 与 document
+color 仅在服务器声明支持时启用；签名帮助在 `(` / `,` 后请求。注释使用原生 `gc`，无额外注释插件。
+ui2 仍是实验接口，headless 可用性属于检查范围，不当作稳定保证。
 
-## Git 审阅与 codediff
+## 主题、透明与数据
 
-`<leader>` 的文件搜索、grep、buffers、最近文件、符号、诊断、Git、帮助、keymaps、命令历史、
-项目和 picker 恢复现统一使用 Snacks；此前 fzf-lua 同功能入口迁移到 Snacks，常用 `ff/fg`
-等键位保持。新键和保留键的当前完整定义以
-[`navigation.lua`](../aspects/dev/neovim/config/lua/mayon/plugins/navigation.lua)、
-[`keymaps.lua`](../aspects/dev/neovim/config/lua/mayon/config/keymaps.lua) 与领域插件为准。
-`␣gd` 打开工作区，`␣gf` 当前文件历史，`␣gD` 输入提交/分支比较，`␣gC` 当前文件冲突；
-`␣gT` 使用 Neovim 自带 DiffTool 比较目录。CodeDiff 同时支持行级与字符级高亮、并排与内联，
-审阅本地、暂存、提交或远程 PR 的已获取 refs，以及文件历史和冲突逐块解决。
-PR refs 需先由外部 Git 获取，不会替用户执行联网 checkout。界面 `t` 切换布局，实际键位见
-`:h codediff-keymaps`；保留 Gitsigns 的 hunk 暂存/还原与 LazyGit。
-Explorer 左侧 30 列、树形图标与 Edgy 文件树相同；独立 Git 审阅 tab 的窗口仍由 codediff 管理。
-字符增删与 CodeCompanion diff 使用同一 palette；codediff 的工作区视图只审阅已有文件变化，
-不替代 CodeCompanion 的提案接受流程。
+palette 唯一来源是 `aspects/appearance/appearance/onedark.nix`；高亮在构建期编译为同版 LuaJIT
+bytecode，主题覆盖只使用 palette 派生色。视觉契约为单画布、圆角细边框、`transparent=false`：
+透明度由 Kitty（`background_opacity 0.96`）承担，Neovim 只在 UIEnter/ColorScheme/VimResume 同步
+OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 README](../aspects/dev/neovim/README.md)。
 
-已复核保留：heirline（API 稳定且自写状态/标签栏成熟）、nvim-autopairs（blink.pairs 尚年轻）、
-surround、edgy、trouble、todo-comments、flash 跳转、multicursor、oil、yazi、grug-far、conform、
-nvim-lint、render-markdown、rainbow-delimiters 和限定 filetypes 的 colorizer。
-这些保留项未作行为重写。此前保留 blink/Noice 的结论已被最新用户需求覆盖。
+用户数据路径与格式不随重构改变：undo、shada、session、CodeCompanion history 都在原 `stdpath`
+位置，会话命名、恢复、工具 buffer 过滤与多实例并发保护见功能 README 的 Runtime self-check。
+`stdpath('data')/site` 下的 treesitter 目录只用于 health 识别（parser 实际由只读 `parser_runtime`
+提供）。移除 feature 只删除包和托管的 init 链接，项目文件、历史、登录状态与 CodeCompanion 会话保留。
 
-## 布局、语言与状态
+## 验证方式与边界
 
-Edgy 左 Explorer，右 CodeCompanion，下 Trouble、quickfix 与普通终端；
-小窗口不固定左右侧栏，AI 面板用浮窗；CodeCompanion 面板每次显示时按当前宽度选择浮窗或右侧栏。终端缩放（如 Mango 平铺成半屏）后 AI 侧栏重新按
-`max(36, 38% 宽度)` 取宽，文档窗口不会被挤成一列。符号大纲只在手动 toggle 时打开，焦点进入
-AI 面板不会引起右侧重排（避免改变终端 pty 尺寸）。统一标题、圆角浮窗和 palette 面板/diff 高亮。
+检查分为 9 个可单独构建的域，`neovim` 是汇总入口：
 
-### 2026-11-05 重写
+| 检查 | 覆盖 |
+|---|---|
+| `neovim-core` | 负向 selfcheck、7 条全新进程启动路径、运行期 selfcheck/actions 清单、`keymap_discovery`、normal/dev/reduced wrapper |
+| `neovim-editing` | 文件安全、会话、文本编辑、Markdown 写作、Lua workspace、嵌入式/串口 |
+| `neovim-completion` | 原生补全、AI 幽灵文本与插入契约 |
+| `neovim-ui` | dashboard、panels/picker、outline、视觉表面 |
+| `neovim-lsp` | 13-filetype 矩阵、9 个语言 samples、pinned server 集成、首文件 argv 路径 |
+| `neovim-integrations` | CodeDiff、debug、Java/GDB 接线 |
+| `neovim-startup-budget` | 5 次独立 HOME/XDG 的空启动和首文件中位数断言与 JSON 报告 |
+| `neovim-manifest` | Nix 插件/依赖清单断言、Lua spec↔payload 双向校验、每个测试文件都有域归属 |
+| `neovim-health` | 全插件 `:checkhealth`：headless 只接受环境型 ERROR（kitty graphics、无 display/terminal/图像工具）与 sandbox WARNING 白名单，未知 ERROR/WARNING 失败；真实 UI 拒绝所有 ERROR（白名单与 README 同步） |
 
-按 ui、面板与 AI、编辑与 LSP、嵌入式调试、核心与会话五个领域重写（审计与设计记录见[执行记录](history/README.md)，原文
-`nvim-rewrite-2026-11-05.md`）。视觉为“一块画布”：浮窗、补全、通知、AI 面板与编辑区同底色，
-只用圆角细边框（`border` 与 `bg` 0.9 混合）和更淡的分屏线（0.42）分层；唯一的底色变化是选中项
-`selection` 加蓝色 `▎`。浮窗标题用 fg，行号退到 border 色。诊断符号形状互不相同：错误 `●`、警告 `▲`、
-信息 `◆`（cyan）、提示 `○`（muted）。语法配色交还 onedark，主题只保留界面层覆盖。which-key 改用公开尺寸选项，
-折叠分组不再显示 `+N` 计数。会话改由 mini.sessions 写入，恢复时直接 source，不清除运行中的终端与 AI 缓冲。
-`␣lr` 使用原生 `:lsp restart`，只重启当前缓冲的客户端。自动签名帮助只显示一行签名，不抢焦点，随输入关闭；
-`gK` 仍显示完整签名帮助。补全文档窗在 CompleteChanged 与 completionItem/resolve 后设置样式，不再轮询。
-Ctrl+h/j/k/l 用 smart-splits 穿过 Neovim 与 tmux 面板，Alt+h/j/k/l 调整大小。
-tmux 一侧的配置在 `aspects/cli/shell/tmux.nix`。
-同日修复：底部分屏（终端、Trouble、quickfix、旧版 picker）打开时，会先把右侧 AI 面板压矮，再由 Edgy 恢复。
-经典渲染器在这次"缩小再恢复"之后会留下残影（真实 kitty 截图复现）；现在 picker 改为浮在文档列上方的浮窗。
-CodeCompanion 面板按当前宽度选择浮窗或右侧栏，终端内 `Ctrl+h` 回到文档。
-真实 tmux、TTY Alt/Tab、窗口缩放和美观仍需实机验收。
-
-原生 LSP、basedpyright、Taplo、Treesitter、flash、多光标、surround、Oil/Yazi、Snacks、Markdown、
-公式预览、会话/草稿/URL、Heirline、which-key、tiny-inline-diagnostic、TODO、
-rainbow、colorizer 和 gitsigns 保留。语言工具与 parser 仍由原有契约生成。
-undo、会话、草稿、shada 和 AI 历史保持原路径及格式，不转换或清除用户数据。
-Oil 继续回收站删除、独占复制、拒绝覆盖或符号链接目标；不清理普通源文件 undo。
-
-外部改动的文件在 FocusGained（全部缓冲）以及文档缓冲的 BufEnter、CursorHold(I)、TermLeave 时
-`:checktime`，配合默认 `autoread` 自动重载（`config/autocmds.lua`）；有未保存修改时仍由 Neovim 提示冲突。
-tmux 内需 `focus-events on` 才有 FocusGained，CursorHold 随 `updatetime` 兜底。
-Markdown 任务列表键位在 `config/after/ftplugin/markdown.lua`（放在 after 是因为运行时 ftplugin 会重设 `comments`）。
-Markdown 另有 vim-table-mode（`,t` 前缀，避开 `␣t` 终端组）与 img-clip（`,p`，图片存到当前文件旁 `assets/`，不接管 `vim.paste`），均在打开 Markdown/首次命令时懒加载。
-
-文本对象由 mini.ai 统一负责：f/c/l/i 沿用 nvim-treesitter-textobjects 查询，参数 `a` 用 mini.ai 自带实现（无 parser 也可用，结果与旧查询一致）；
-下一个/上一个改为 `aN`/`aL`，保留 `al/il` 循环和 Neovim 0.12 的 `an/in` 节点选择。treesitter-textobjects 仍负责 `]m` 等移动与参数交换。
-dial.nvim 接管 `Ctrl+a/x`，按键时懒加载。
-
-输入法跟随模式（`features/ime.lua`）：离开插入、终端模式或 `/`、`?` 搜索时，若 Fcitx5 处于 Rime 就 `fcitx5-remote -c` 切回英文键盘；
-仅在 Markdown/text/gitcommit/typst/tex/codecompanion 和终端缓冲中，再次进入时按该缓冲上次状态 `-o` 恢复 Rime，代码缓冲始终保持英文。
-Rime 自身的中/英子模式不受影响。没有 `fcitx5-remote` 或图形会话（SSH、TTY、检查环境）时不注册。
-
-## 验证边界
-
-检查含原有 startup/completion/integration/workflow/fileops/lua_workspace/modern/interface、六语言首文件、
-真实 CSS 未保存诊断、normal/dev/reduced wrapper 与故意失败 runner；新增 AI 加载、ACP 可执行路径、
-补全切换、多 buffer/晚到响应、真实 mini.diff 接受/拒绝、AI diff 接受/拒绝与键位 API 扫描。
-`nvim_get_keymap` 只能看到最终有效映射，重复扫描不证明初始化期间没有覆盖；另检查 leader 叶节点前缀冲突。
-
-求值、构建、隔离 headless 与实机验证分开记录。不把 mock 回调或协议 fixture 当成联网模型请求、
-真实模型请求或 GUI 美观的证明。实际 health、构建命令与限制见[历史记录](history/README.md)（原文 `nvim-ai-2026-10-24.md`）。
-
-## 待办
-
-- 应用后验收 Copilot 登录、灰色建议/逐词/候选/菜单互斥；DeepSeek 实际 FIM；
-  codediff 暂存/提交/PR/冲突、ui2 真实 TUI 命令行/pager、restart 保留 UI、窄屏和 Alt 按键。
-
-独立 `neovim` / `neovim-dev` 输出经 `nix/outputs.nix` 调用同一个包工厂生成；功能检查由 `aspects/dev/neovim/checks.nix` 负责。
+汇总检查只是依赖这 9 个域；任一域可单独重跑（`nix build .#checks.x86_64-linux.neovim-<域>`）。
+每条检查使用私有 HOME/XDG、无网络、pinned server；`selfcheck_capture.lua` 在 VIMINIT 前装载，
+捕获 ERROR 通知、echo、autocmd/scheduled 异常、`:messages`、`v:errmsg`、setup 失败与 LSP 原始日志，
+未知错误会让进程失败；负向 fixture 验证捕获机制本身。求值、构建、隔离 headless 与实机是不同证据
+层级：headless 不能证明真实 Kitty graphics、实际模型请求、硬件调试或 Mango/kitty/tmux 的按键路径，
+这些限制与待验项按原样保留。私有 headless sway + 真实 kitty 的截图流程见
+[operations.md 的隔离视觉验证](operations.md#隔离视觉验证)，属于本地集成证据而不是配置应用证据。

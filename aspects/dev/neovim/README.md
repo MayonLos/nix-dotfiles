@@ -10,11 +10,11 @@ The editor uses a quiet One Dark document workbench. A restrained top row shows 
 
 The right-side Aerial outline never opens on its own. `Space o` (also `Space co` and Alt-7) toggles it for the tab's document window, even when focus is in a tool pane; focus stays in the document. It follows the cursor and marks the current symbol with a subtle background and blue rail. Quitting the last source window beside it closes the outline too. `Space ;` opens the document symbol picker.
 
-General pickers use a bottom workbench at about 42% of the editor height. It floats over the document columns instead of splitting, so opening it never resizes the AI panel beside it. In wide windows, results and preview sit side by side; narrow windows stack preview below results or hide it when there is not enough room. Files, recent files and text search show a preview by default when wide; buffers, symbols and other compact sources stay list-only. Alt-p toggles the preview. The fine single-line frame, input row and selection rail use the editor background, with the frame alone defining the edge.
+General pickers use a bottom workbench at about 42% of the editor height. It floats over the document columns instead of splitting, so opening it never resizes the document windows. In wide windows, results and preview sit side by side; narrow windows stack preview below results or hide it when there is not enough room. Files, recent files and text search show a preview by default when wide; buffers, symbols and other compact sources stay list-only. Alt-p toggles the preview. The fine single-line frame, input row and selection rail use the editor background, with the frame alone defining the edge.
 
 CodeCompanion chat opens as a focused float at both widths; its width is resolved at each open and capped at 100 columns so resizing after plugin load cannot leave a cramped chat split. Other tool windows open on request: Project, Neogit Commit, Trouble Problems, terminal, history and AI. `Space o` controls the responsive Aerial outline; Alt-F12 opens the bottom terminal. Aerial owns symbols; Neogit and CodeDiff own Git workflows; Trouble owns Problems. Tasks use the bottom terminal and remember the last selected recipe. Their contextual controls remain available when those tools are open.
 
-Everything shares one canvas: floats, menus, notifications and side panels use the editor background and are separated only by thin rounded borders and faint split lines; inactive documents use muted text and only the focused window has a cursor line. Native UI2 owns commands and messages with `cmdheight=0`; it opens command input on demand. The single bottom statusline shows a compact mode marker, relative path, diagnostic counts, AI provider/activity, encoding and line:column/percentage. It uses color for meaning without mode-colored blocks. Macro recording, running debug sessions and active search counts remain visible. `Space ui` / `:EditorStatus` reports attached LSP clients, the selected AI provider and Git branch. Normal uses blue, Insert green, Visual yellow, Replace red and Command cyan.
+Everything shares one canvas: floats, menus, notifications and side panels use the editor background and are separated only by thin rounded borders and faint split lines; inactive documents use muted text and only the focused window has a cursor line. Native UI2 owns commands and messages with `cmdheight=0`; it opens command input on demand. The single bottom statusline shows a compact mode marker, relative path, diagnostic counts, AI provider/activity, encoding and line:column/percentage. It uses color for meaning without mode-colored blocks. Macro recording, running debug sessions and active search counts remain visible. `:EditorStartup` reports the configuration startup time (`mayon_startup_ms`), loaded Nix payloads against the generated total, registered lz.n spec roots, attached LSP clients, the selected AI provider and Git branch; `:EditorStatus` keeps the short LSP/AI/Git summary. Normal uses blue, Insert green, Visual yellow, Replace red and Command cyan.
 
 Color literals use small virtual squares through nvim-highlight-colors; named colors are disabled. Tiny-inline-diagnostic shows one muted yellow, italic `▲ message` at the cursor without a background or brackets; long messages stay on one line. Other locations retain muted underlines. Folding prefers LSP when supported, otherwise Tree-sitter, starts expanded, and displays a highlighted `… N lines` summary. Tiny-glimmer provides short local edit feedback. Scope guides stay static and faint. Smooth scrolling respects `reducedMotion`; macros/recording and bigfile guards suppress expensive effects. Files over 1MB or with very long average lines use the bigfile path.
 
@@ -38,42 +38,11 @@ Visual selections use blue mixed into the editor background at 10%, with bright 
 
 ## Keys
 
-Leader is Space; localleader is comma. `Space ?` opens the global which-key view. Existing native Vim navigation remains available.
+The canonical user keymap is [docs/keymap.md](../../../docs/keymap.md#neovim-键位); this README does not repeat it. New mappings are registered with an English `desc` so which-key and `keymap_discovery.lua` can audit them.
 
-| Keys | Action |
-|---|---|
-| `Space Space`, Tab / Shift-Tab | Multi-source picker: All / Files / Symbols / Actions / Text |
-| `Space e`, Alt-1 | Project |
-| Alt-2, `:Neogit` | Commit |
-| `Space o` (Alt-7 / `Space co` aliases) | Toggle the Aerial symbol outline for the tab's document |
-| Alt-F12, `Space th` | Bottom terminal |
-| `Space tt`, `Space tv` | Floating / vertical terminal |
-| `Space ;` | Pick document symbols |
-| `/` in Project, Escape | Show the one-line filter; Escape clears the filter and hides the input |
-| `-`, `Space fe` | Browse directory with Oil |
-| `Space ui`, `:EditorStatus` | Show LSP / AI / Git status |
-| `Space pp`, `Space ,`, `Space /` | Projects / buffers / text search |
-| `Space rt`, `Space rr`, `Space rs` | Select task / run last task / explicit serial terminal |
-| `Space ff`, `Space ss`, `Space sS` | Files / document symbols / workspace symbols |
-| `Space sn`, `Space sd`, `Space sk` | Notification history / diagnostics picker / keymaps |
-| Alt-p (picker) | Toggle preview; right when wide, stacked or hidden when narrow |
-| `Space gg`, `Space gd` | Lazygit / CodeDiff |
-| `Space gb` | Toggle current-line Git blame (off by default) |
-| `Space xx`, `Space xq`, `Space xl` | Problems / quickfix / location list |
-| `Space ca`, `Space cr`, `Space cf` | LSP action / rename / format |
-| `gd`, `gi`, `grr`, `K`, `gK` | Definition / implementation / references picker / hover / signature |
-| `[d`, `]d`, `Space ch` | Previous/next diagnostic / C/C++ header-source switch |
-| `Space ds` | Select a launch, attach, or Java test configuration |
-| `Space dc`, `Space db`, `Space dq` | Continue / toggle breakpoint / disconnect |
-| `Space dn`, `Space di`, `Space do` | Debug step over / into / out |
-| `Space du`, `Space dr`, `Space dh`, `Space de` | Toggle panel / open REPL / inspect value / add watch |
-| `,ll`, `,lv`, `,lc` | TeX build / forward search / clean |
-| `:TexlabToggleBuildOnSave` | Optional build on save |
-| `Space uz`, `Space uh` | Zen / inlay hints |
-| `Space ps`, `Space pl`, `Space pd` | Project session / last session / disable saving |
-| Ctrl-h/j/k/l; Alt-h/j/k/l | Move / resize splits, integrated with tmux |
+The top row remains intentionally restrained; search remains available through its existing keys. Which-key uses English groups for Search, Git, LSP, Debug, AI, Terminal, UI, Files, Project, Run, List, Multicursor, Code, Buffers, Quit and Notes. Its compact, horizontally centered bottom card adapts to available width, shows `+N` for the number of mappings inside a collapsed group, and derives its title from the active prefix. Normal prompts wait 200 ms; plugin prompts show immediately. Native operator/motion hints, `g`/`z`, bracket, window, mark/register and `@` hints are enabled; undescribed mappings are hidden. Git hunk and AI completion cycling each have one mapping owner.
 
-The top row remains intentionally restrained; search remains available through its existing keys. Which-key uses English groups for Search, Git, LSP, Debug, AI, Terminal, UI, Files, Project, Run, List, Multicursor, Code, Buffers, Quit and Notes. Its compact, horizontally centered bottom card adapts to available width, shows `+N` for the number of mappings inside a collapsed group, and derives its title from the active prefix. Normal prompts wait 200 ms; plugin prompts show immediately. `Space ?` opens the global map list. Native operator/motion hints, `g`/`z`, bracket, window, mark/register and `@` hints are enabled; undescribed mappings are hidden. Git hunk and AI completion cycling each have one mapping owner.
+## Tasks
 
 Tasks discover justfile recipes, Make targets, package.json scripts and flake apps. Task execution is explicit, opens a bottom terminal and remembers the last selection. Commands are rediscovered and validated before execution.
 
@@ -103,7 +72,7 @@ The macro prefix `@` has a dedicated dynamic hint: nonempty letter registers and
 
 nvim-dap is lazy-loaded on the first Debug action. The editor package injects tool paths from [debug-tools.nix](debug-tools.nix): host GDB with Python/DAP support, codelldb, probe-rs (its `dap-server`), Python with debugpy, the JDK and jdtls, and the Microsoft Java debug/test bundles. A checked GDB data-directory patch makes remote DAP disconnect detach without asking GDB to kill the target. This does not install or alter system SDKs. Versions and exact executable paths are exposed through the generated config metadata.
 
-Select a configuration with `Space ds`; the list is selected by the current filetype.
+Select a configuration from the Debug group; the list is selected by the current filetype.
 
 | Language | Launch | Attach / test |
 |---|---|---|
@@ -111,7 +80,7 @@ Select a configuration with `Space ds`; the list is selected by the current file
 | Rust | codelldb asks for the executable | codelldb process picker |
 | Python | Runs the current file with project `.venv`/`venv`, then `$VIRTUAL_ENV`, then packaged Python | Attach asks for a debugpy port (default `5678`); start debugpy yourself |
 | Lua | Runs the current script in a separate headless Neovim with temporary `osv` | Attach to `127.0.0.1:8086`; `:DebugLuaListen` explicitly starts `osv` in the current editor |
-| Java | Selects jdtls-provided main-class configs after DAP is loaded | `Space dj` runs the nearest Java test; `Space dJ` runs the test class |
+| Java | Selects jdtls-provided main-class configs after DAP is loaded | Runs the nearest Java test or test class from the Debug group |
 
 The C/C++ remote configurations ask for an ELF and a host:port, defaulting to `127.0.0.1:3333` for STM32/OpenOCD and `192.168.7.1:2345` for MP157 gdbserver. Start OpenOCD or gdbserver yourself, then select and confirm the attach configuration.
 
@@ -119,52 +88,23 @@ The C/C++ remote configurations ask for an ELF and a host:port, defaulting to `1
 
 Checked on 2026-11-03 against an ALIENTEK Mini STM32H562 with an ST-Link V2: launch.json flash and halt in about 1 s, breakpoint, step over without entering HAL, Variables scope and `count` evaluation, and disconnect with no leftover probe-rs process, after which the firmware kept running. `tests/debug.lua` covers only the adapter wiring and prompt validation, not hardware.
 
-For MP157 shared-library symbols, use the GDB REPL (`Space dr`) with `set sysroot <existing target sysroot>` and, when source paths differ, `set substitute-path <build prefix> <local source>`. The SDK path depends on the installed SDK; inspect its target sysroot instead of assuming the SDK root is a sysroot. These are native GDB commands, not cppdbg `setupCommands`; the GDB DAP adapter does not consume that cppdbg field.
+For MP157 shared-library symbols, use the GDB REPL from the Debug group with `set sysroot <existing target sysroot>` and, when source paths differ, `set substitute-path <build prefix> <local source>`. The SDK path depends on the installed SDK; inspect its target sysroot instead of assuming the SDK root is a sysroot. These are native GDB commands, not cppdbg `setupCommands`; the GDB DAP adapter does not consume that cppdbg field.
 
 Opening a Java project starts jdtls with the packaged, filtered Microsoft debug/test JAR bundles. Each jdtls project gets its own hashed workspace under Neovim's cache directory; opening Java alone does not load the DAP feature or nvim-jdtls DAP integration.
 
-The DAP view has seven sections: Variables/scopes, Watches, Breakpoints, Stack, Threads, REPL and Console. It auto-toggles with a debug session and can be toggled explicitly with `Space du`; `Space dr` opens its REPL and `Space de` adds a watch expression. Stack rows show frame, source and line; press Enter to focus a frame. Virtual text is compact, end-of-line, muted by default, and highlights changed values. The workspace statusline shows `Running` or `Stopped` while a session is active.
+The DAP view has seven sections: Variables/scopes, Watches, Breakpoints, Stack, Threads, REPL and Console. It auto-toggles with a debug session and can be toggled from the Debug group, which also opens the REPL and adds watch expressions. Stack rows show frame, source and line; press Enter to focus a frame. Virtual text is compact, end-of-line, muted by default, and highlights changed values. The workspace statusline shows `Running` or `Stopped` while a session is active.
 
-| Debug key | Action |
-|---|---|
-| `Space dc`, F5 | Continue debugging |
-| `Space db`, F9 | Toggle breakpoint |
-| `Space dn`, F10 | Step over |
-| `Space di`, F11 | Step into |
-| `Space do`, Shift-F11 | Step out |
-| `Space dq` | Disconnect debugger |
-| `Space dt`, Shift-F5 | Terminate debugging |
-| `Space dC` | Run to cursor |
-| `Space dR` | Restart debugging |
-| `Space dl` | Run last configuration |
-| `Space dX` | Clear breakpoints |
-| `Space dp` | Pause debugging |
-| `Space dB`, `Space dL` | Set conditional breakpoint / logpoint |
-| `Space ds` | Select configuration |
-| `Space du`, `Space dr` | Toggle debug panel / open debug REPL |
-| `Space dh`, `Space de` | Inspect value / add watch expression |
-| `Space dj`, `Space dJ` | Debug nearest Java test / test class |
-
-All which-key labels and F-key descriptions are English action phrases. The same mappings are discoverable under the Debug group.
+Debug keys are listed in [docs/keymap.md](../../../docs/keymap.md#调试键位); all which-key labels and F-key descriptions are English action phrases, and the same mappings are discoverable under the Debug group.
 
 OpenComputers Lua projects can copy the optional [LuaLS template](templates/opencomputers.luarc.json) into their own root as `.luarc.json`; it declares only OpenComputers runtime globals. The template is documented in [the templates guide](templates/README.md). No project file is installed or edited by this feature. In CodeCompanion, a visible `AGENTS.md` rule reference is rendered as the muted `已加载规则：AGENTS.md` label; the rule context and metadata remain intact for the request pipeline.
 
 ## AI and Git
 
-Claude Code, claudecode.nvim and the Claude ACP adapter are not installed (Codex was removed on 2026-11-06; Sidekick was removed on 2026-11-05). CodeCompanion uses `,r` to regenerate a chat reply and DeepSeek HTTP chat by default. Provider tabs, model/connection state, chat roles, code blocks, tools and diff highlights share the workspace palette. The container and native review actions are styled without fabricating messages or authentication.
+Claude Code, claudecode.nvim and the Claude ACP adapter are not installed (Codex was removed on 2026-11-06; Sidekick was removed on 2026-11-05). CodeCompanion uses DeepSeek HTTP chat by default. There are no provider tabs: the AI panel winbar shows the active CodeCompanion adapter and model plus whether `DEEPSEEK_API_KEY` is configured. Chat roles, code blocks, tool calls and diff highlights share the workspace palette. The container and native review actions are styled without fabricating messages or authentication.
 
-Native LSP completion also opens after a short pause while typing an identifier of at least two characters. It skips comments and large-file buffers; Ctrl-Space requests completion explicitly. Ctrl-n/Ctrl-p select items; Enter accepts an explicitly selected item and otherwise inserts a newline. Tab accepts the selected candidate, or the first candidate when none is selected. Escape closes an open menu while staying in Insert mode. With the menu closed, Tab first advances an active snippet, then accepts a Copilot inline suggestion, and otherwise indents; Alt-]/Alt-[ cycle AI suggestions. Ctrl-f/Ctrl-b scroll visible completion documentation. Native completion status messages such as “match 1 of 2” stay hidden. `Space au` (also `Space ua`) cycles Copilot → DeepSeek Minuet → off. Switching away from Copilot now also disables its LSP client; lazy setup respects an already-selected off state. Inlay hints start disabled. DeepSeek reads `DEEPSEEK_API_KEY`; missing keys give a concise Chinese message. Copilot signs in with `:LspCopilotSignIn`. No runtime npx fallback is used. Offline checks verify commands, selections, accept/reject protocols and missing-credential behavior; they do not submit model requests.
+Native LSP completion also opens after a short pause while typing an identifier of at least two characters. It skips comments and large-file buffers and keeps the documented Tab/Enter/Ctrl-n/Ctrl-p/Ctrl-e contract (see [docs/keymap.md](../../../docs/keymap.md#neovim-键位)). Escape closes an open menu while staying in Insert mode. With the menu closed, Tab first advances an active snippet, then accepts a Copilot inline suggestion, and otherwise indents. Native completion status messages such as “match 1 of 2” stay hidden. The completion provider cycles Copilot → DeepSeek Minuet → off; switching away from Copilot also disables its LSP client and lazy setup respects an already-selected off state. Inlay hints start disabled. DeepSeek reads `DEEPSEEK_API_KEY`; missing keys give a concise Chinese message. Copilot signs in with `:LspCopilotSignIn`. No runtime npx fallback is used. Offline checks verify commands, selections, accept/reject protocols and missing-credential behavior; they do not submit model requests.
 
-| AI keys | Action |
-|---|---|
-| `Space ad` | Open or toggle the DeepSeek chat |
-| `Space ai` | Review an inline edit |
-| `Space ae`, `Space at`, `Space am` | Explain diagnostics / write tests for the selection / draft a commit message |
-| `Space ap`, `Space ah` | Prompt library / chat history |
-| `Space au` or `Space ua`; `:AICompletion off` | Cycle completion provider / turn it off |
-| Tab (menu closed, no active snippet), Alt-]/Alt-[ | Accept inline suggestion / next or previous suggestion |
-| `,a`, `,r` in the CodeCompanion diff | Accept / reject the proposed file change |
-| Ctrl-S, `,r` in CodeCompanion chat | Send / regenerate |
+AI, chat and inline-review keys are listed in [docs/keymap.md](../../../docs/keymap.md#neovim-键位).
 
 Review AI changes before accepting: CodeCompanion inline edits use Mini.diff accept/reject; `Space gd` opens CodeDiff for a project-wide review. Opening a panel does not automatically submit a prompt. Offline fixtures test acceptance, rejection, snippet insertion and stale completion callbacks; live authentication, model behavior and network failure remain separate checks.
 
@@ -178,11 +118,11 @@ Nix builds a palette-specific LuaJIT highlight cache and merges all packaged par
 
 Removing the feature removes its package and managed `nvim/init.lua` link after activation. Projects, histories, login state, CodeCompanion sessions and files outside the managed link are preserved. Activation follows the normal NixOS rebuild workflow; existing editor processes must be restarted to load a new configuration.
 
-CodeCompanion 20's tool-based inline flow and ACP adapter overrides were reviewed against the locked source. Existing `interactions`, DeepSeek tool support, and ACP executable/auth options remain compatible. The Mini.diff bridge now implements v20’s `remove_inline_marks()` and original/proposed line snapshots; a fixture invokes real `Inline:review()` accept/reject callbacks without making model requests. The offline integration test gates major upgrades and compares the loaded plugin version to Nix-generated metadata instead of hard-coding an old minor version twice. History, review accept/reject, and chat context fixtures still run against the real plugin; live model/ACP authentication remains a separate runtime check.
+CodeCompanion 20's tool-based inline flow and its ACP preset-hiding option were reviewed against the locked source; existing `interactions` and DeepSeek tool support remain compatible. The Mini.diff bridge now implements v20’s `remove_inline_marks()` and original/proposed line snapshots; a fixture invokes real `Inline:review()` accept/reject callbacks without making model requests. The offline integration test gates major upgrades and compares the loaded plugin version to Nix-generated metadata instead of hard-coding an old minor version twice. History, review accept/reject, and chat context fixtures still run against the real plugin; live model/ACP authentication remains a separate runtime check.
 
 ## Runtime self-check
 
-`nix build --no-link --no-write-lock-file .#checks.x86_64-linux.neovim` now includes a startup observer installed **before VIMINIT**, seven fresh-process startup paths (empty, file, directory, session save/restore, stdin, help), the 13-filetype matrix (TSX, TS, C, header, Nix, Lua, Markdown, Python, JSON, YAML, Shell, Makefile, CMake), and runtime mapping/command inventory. Existing native completion, documentation, snippet, AI, Git, debugger, picker and file-operation checks remain enabled. Checks use private HOME/XDG directories and an in-process Copilot transport; they never require account credentials or submit remote model requests. Headless UIEnter is explicitly exercised. The interactive dashboard and Kitty graphics capability need a real terminal.
+The aggregate `.#checks.x86_64-linux.neovim` check depends on nine independently runnable domain checks: `neovim-core` (negative self-check, seven fresh-process startup paths, runtime mapping/command inventory and the normal/dev/reduced wrapper modes), `neovim-editing` (file safety, sessions, text editing, Markdown, Lua workspace and embedded tooling), `neovim-completion` (native completion, AI ghosts and insertion contracts), `neovim-ui` (dashboard, panels, pickers, outline and visual surfaces), `neovim-lsp` (13-filetype matrix, nine language samples and pinned-server integration), `neovim-integrations` (CodeDiff, debug and Java/GDB wiring), `neovim-startup-budget` (5 fresh HOME/XDG samples per scenario with P0 thresholds), `neovim-manifest` (Nix payload assertions, Lua spec closure and test coverage) and `neovim-health`. Checks use private HOME/XDG directories and an in-process Copilot transport; they never require account credentials or submit remote model requests. Headless UIEnter is explicitly exercised. The interactive dashboard and Kitty graphics capability need a real terminal.
 
 The observer is `config/tests/selfcheck_capture.lua`; pass it with `--cmd 'luafile …/tests/selfcheck_capture.lua'`, followed by `--cmd 'luafile …/tests/selfcheck_offline.lua'` for the offline Copilot fixture. Set `NVIM_TEST_FILE` to a test and execute `tests/run.lua` using `-c 'luafile …/tests/run.lua'`. `NVIM_SELFCHECK_REPORT` optionally selects a JSON report; otherwise it is written to `stdpath("state")/selfcheck.json`. The report preserves WARN/ERROR notifications, error echoes, scheduled/autocmd exceptions, `:messages`, `v:errmsg`, plugin setup failures and raw LSP logs. Errors are rethrown, and captured ERRORs fail the process; the Nix check also inspects the report after process exit. A negative fixture injects notification, echo, callback and LSP failures to verify rejection.
 
@@ -190,7 +130,7 @@ Neovim labels all server stderr as ERROR, including informational traces. The ob
 
 `selfcheck_actions.lua` writes `actions-inventory.json` into a temporary fixture root, or `NVIM_SELFCHECK_ACTIONS_DIR` when explicitly set. Each mapping/command records execution, substituted effect boundaries, a related regression test, or the precise reason it could not be invoked in that context. An inventory entry is not proof that every interactive plugin action or argument combination was executed. AI, device, external opener and process effects must stay offline in this audit.
 
-`selfcheck_health.lua` loads all configured plugins before `:checkhealth`; set `NVIM_HEALTH_REPORT` for its text output. In a real attached UI it rejects health ERRORs. A bare headless terminal cannot prove Kitty graphics support. Accepted health warnings are optional `markitdown` attachments and `ast-grep` search, intentionally skipped dashboard on file startup, Aerial's window-local statuscolumn, the selected devicons provider rather than mini.icons, and native comment/surround prefix overlaps. Norg image integration is disabled at the query resource boundary because the pinned grammar set has no norg parser; other document images remain enabled. Make/CMake parsers are packaged.
+`neovim-health` runs `selfcheck_health.lua` (all configured plugins loaded, `:checkhealth`; a real attached UI rejects every ERROR) and `health.lua` (the explicit classifier that writes the health text to `$out`). In the headless build sandbox only the environment-class ERROR patterns are accepted (missing kitty graphics protocol, img-clip's `Operating system is not supported`, and missing `kitty`/`magick`/`gs` image tools); every other ERROR fails, and a real attached UI rejects all of them. WARNING lines must match the lists in `tests/health.lua`, kept in sync with this paragraph: host-level accepted warnings are the optional `markitdown` attachment, `ast-grep` search, the first-document path intentionally skipping the dashboard (`dashboard did not open`) and the selected devicons provider instead of `mini.icons`; headless-sandbox warnings additionally cover `google-java-format unavailable`, the missing `gs` PDF renderer, `Missing user config file` (the managed `init.lua` belongs to Home Manager), `vim.ui.open: no handler found`, non-executable `docker-langserver`/`matlab-ls` and `No clipboard tool found`. An unknown warning fails the check instead of silently expanding the baseline. Norg image integration is disabled at the query resource boundary because the pinned grammar set has no norg parser; other document images remain enabled. Make/CMake parsers are packaged.
 
 Sessions are named per working directory and Git branch (main/master count as no branch) and written through mini.sessions into the same state directory. Restores source the session file directly, so running terminals and unlisted AI buffers survive a manual load; the current branch is tried first, then the branch-less session and legacy names. The VimLeavePre autosave closes tool tabs and panes first; explicit saves leave the live layout untouched and only hide tool buffers from the write. An instance never overwrites a session file another Neovim instance has rewritten since it last read or wrote it. Copilot only starts for eligible document buffers, so help/dashboard/tool panes do not trigger authentication requests. Clangd uses native LSP 3.17 position encoding negotiation instead of the deprecated offsetEncoding extension. Nixd receives the locked nixpkgs source path and an empty generic options seed at process startup, so it does not need channels or NIX_PATH before workspace configuration arrives; configured host options still apply inside this repository.
 

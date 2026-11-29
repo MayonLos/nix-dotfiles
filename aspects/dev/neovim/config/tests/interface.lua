@@ -404,7 +404,6 @@ for _, group in ipairs({
 	"MayonDashboardMuted",
 	"OilDir",
 	"RainbowDelimiterBlue",
-	"InclineNormal",
 	"TinyInlineDiagnosticVirtualTextError",
 	"TodoFgTODO",
 	"LspInlineCompletion",
@@ -597,7 +596,6 @@ do
 	vim.api.nvim_win_close(bare, true)
 	vim.api.nvim_buf_delete(float_buf, { force = true })
 end
-assert(not package.loaded.satellite, "the removed satellite UI must stay unloaded")
 assert(vim.v.errmsg == "", vim.v.errmsg)
 print("Lazy setup, dashboard, unified pickers, folds and palette groups passed")
 

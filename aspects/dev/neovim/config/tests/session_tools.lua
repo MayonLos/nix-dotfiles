@@ -20,7 +20,7 @@ vim.cmd("tabnew")
 local tool_buf = vim.api.nvim_get_current_buf()
 vim.bo[tool_buf].buftype = "nofile"
 vim.bo[tool_buf].bufhidden = "wipe"
-vim.bo[tool_buf].filetype = "claudecode"
+vim.bo[tool_buf].filetype = "codecompanion"
 vim.bo[tool_buf].buflisted = true
 vim.api.nvim_buf_set_name(tool_buf, "SessionToolsToolFixture")
 vim.cmd("tabnew " .. vim.fn.fnameescape(third_path))

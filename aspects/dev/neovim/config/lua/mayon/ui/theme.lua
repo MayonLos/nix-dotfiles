@@ -309,22 +309,6 @@ local function overrides()
 	set("OilHidden", { fg = c.muted })
 
 	-- Secondary plugin surfaces.
-	set("InclineNormal", { fg = c.fg, bg = c.surface })
-	set("InclineNormalNC", { fg = c.muted, bg = c.bg })
-	set("SatelliteBar", { fg = c.border })
-	set("SatelliteMark", { fg = c.cyan, bg = c.selection })
-	set("SatelliteCursor", { fg = c.brightFg, bg = c.blue })
-	set("SatelliteSearch", { fg = c.bg, bg = c.cyan })
-	set("SatelliteSearchCurrent", { fg = c.bg, bg = c.blue, bold = true })
-	set("SatelliteQuickfix", { fg = c.yellow })
-	set("SatelliteDiagnosticError", { fg = c.red })
-	set("SatelliteDiagnosticWarn", { fg = c.yellow })
-	set("SatelliteDiagnosticInfo", { fg = c.blue })
-	set("SatelliteDiagnosticHint", { fg = c.cyan })
-	set("SatelliteGitSignsAdd", { fg = c.green })
-	set("SatelliteGitSignsChange", { fg = c.orange })
-	set("SatelliteGitSignsDelete", { fg = c.red })
-
 	set("GitSignsAdd", { fg = blend(c.green, c.bg, 0.75), bg = c.bg })
 	set("GitSignsChange", { fg = blend(c.blue, c.bg, 0.75), bg = c.bg })
 	set("GitSignsDelete", { fg = c.red, bg = c.bg })
@@ -348,8 +332,6 @@ local function overrides()
 	set("Directory", { fg = c.blue, bold = true })
 
 	-- AI ghost text and inline diagnostics share a single muted styling.
-	set("ComplHint", { link = "LspInlineCompletion" })
-	set("ComplHintMore", { link = "LspInlineCompletion" })
 	set("MinuetVirtualText", { link = "LspInlineCompletion" })
 
 	set("MayonPopup", { fg = c.brightFg, bg = c.bg })

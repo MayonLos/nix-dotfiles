@@ -1,5 +1,6 @@
 -- Layout skeleton: Edgy side/bottom panels, smart-splits, and the AI panel
--- width fit. The AI-terminal predicate and winbar render live in one place.
+-- width fit. CodeCompanion chat is a fixed float (plugins/ai.lua), so Edgy
+-- carries only bottom views; the fit handles any non-floating AI panel.
 -- smart-splits reads this global before its module is loaded and marks the
 -- active tmux pane as a Neovim pane for the companion tmux bindings.
 vim.g.smart_splits_multiplexer_integration = vim.env.TMUX and "tmux" or false
@@ -7,11 +8,7 @@ vim.g.smart_splits_multiplexer_integration = vim.env.TMUX and "tmux" or false
 local ai_panels = require("mayon.ui.ai_panels")
 local util = require("mayon.util")
 
-local function wide_enough(_, win)
-	return util.wide() and vim.api.nvim_win_get_config(win).relative == ""
-end
-
--- Single owner of the AI side panel width; Edgy and the resize fit share it.
+-- Single owner of the AI side panel width; the resize fit shares it.
 local function ai_panel_width()
 	return math.max(36, math.floor(vim.o.columns * 0.38))
 end
@@ -69,34 +66,10 @@ local function setup_edgy()
 	local palette = util.palette()
 	vim.api.nvim_set_hl(0, "EdgyNormal", { fg = palette.brightFg, bg = palette.bg })
 	vim.api.nvim_set_hl(0, "EdgyWinBar", { fg = palette.blue, bg = palette.bg, bold = true })
-	local ai_winbar = "%!v:lua.require'mayon.ui.ai_panels'.winbar()"
 	require("edgy").setup({
-		right = {
-			{
-				ft = "codecompanion",
-				title = "CodeCompanion",
-				wo = {
-					winbar = ai_winbar,
-					winhighlight = "WinBar:EdgyWinBar,Normal:EdgyNormal",
-					signcolumn = "yes:1",
-					fillchars = "eob: ",
-				},
-				filter = wide_enough,
-			},
-			{
-				ft = "snacks_terminal",
-				title = "AI CLI",
-				wo = {
-					winbar = ai_winbar,
-					winhighlight = "WinBar:EdgyWinBar,Normal:EdgyNormal",
-					signcolumn = "yes:1",
-					fillchars = "eob: ",
-				},
-				filter = function(buf, win)
-					return wide_enough(buf, win) and ai_panels.is_ai_terminal(buf)
-				end,
-			},
-		},
+		-- CodeCompanion chat and AI terminals are not Edgy views: the chat is a
+		-- fixed float and no AI CLI terminal exists, so the right side is empty.
+		right = {},
 		bottom = {
 			{
 				ft = "trouble",
@@ -113,8 +86,8 @@ local function setup_edgy()
 			{
 				ft = "snacks_terminal",
 				title = "Terminal",
-				filter = function(buf, win)
-					return not ai_panels.is_ai_terminal(buf) and vim.api.nvim_win_get_config(win).relative == ""
+				filter = function(_, win)
+					return vim.api.nvim_win_get_config(win).relative == ""
 				end,
 				size = { height = 14 },
 				wo = { winbar = bottom_winbar },

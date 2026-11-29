@@ -29,4 +29,47 @@ else
 	assert(vim.api.nvim_buf_get_name(0) == "", "empty startup unexpectedly restored a file")
 end
 assert(#capture.finish() == 0, vim.inspect(capture.events))
+
+-- P1: :EditorStartup reports startup time, Nix payloads, config roots, LSP,
+-- AI provider and Git branch without touching the network or user state.
+assert(vim.fn.exists(":EditorStartup") == 2, "missing :EditorStartup command")
+local notified
+local original_notify = vim.notify
+vim.notify = function(message, level, opts)
+	notified = { message = message, level = level, opts = opts }
+end
+local reported, report_error = pcall(vim.cmd, "EditorStartup")
+vim.notify = original_notify
+assert(reported, tostring(report_error))
+assert(notified and notified.opts and notified.opts.title == "Editor Startup", "startup report did not notify")
+for _, field in ipairs({
+	"startup:",
+	"payloads:",
+	"config roots:",
+	"LSP clients:",
+	"AI provider:",
+	"Git branch:",
+}) do
+	assert(notified.message:find(field, 1, true), "startup report missing field: " .. field)
+end
+
+-- Outside a Git worktree the branch degrades to "none" instead of failing.
+local cwd = vim.fn.getcwd()
+local nongit = vim.fn.tempname()
+vim.fn.mkdir(nongit, "p")
+vim.cmd.lcd(vim.fn.fnameescape(nongit))
+notified = nil
+vim.notify = function(message, level, opts)
+	notified = { message = message, level = level, opts = opts }
+end
+reported, report_error = pcall(vim.cmd, "EditorStartup")
+vim.notify = original_notify
+vim.cmd.lcd(vim.fn.fnameescape(cwd))
+vim.fn.delete(nongit, "rf")
+assert(reported, tostring(report_error))
+assert(
+	notified and notified.message:find("Git branch: none", 1, true),
+	"startup report must degrade gracefully outside a Git worktree"
+)
+print("startup report passed")
 print("startup passed: " .. kind)
