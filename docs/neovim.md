@@ -140,7 +140,7 @@ CodeCompanion 面板按当前宽度选择浮窗或右侧栏，终端内 `Ctrl+h`
 真实 tmux、TTY Alt/Tab、窗口缩放和美观仍需实机验收。
 
 原生 LSP、basedpyright、Taplo、Treesitter、flash、多光标、surround、Oil/Yazi、Snacks、Markdown、
-公式预览、会话/草稿/URL、Heirline、which-key、Satellite、tiny-inline-diagnostic、TODO、
+公式预览、会话/草稿/URL、Heirline、which-key、tiny-inline-diagnostic、TODO、
 rainbow、colorizer 和 gitsigns 保留。语言工具与 parser 仍由原有契约生成。
 undo、会话、草稿、shada 和 AI 历史保持原路径及格式，不转换或清除用户数据。
 Oil 继续回收站删除、独占复制、拒绝覆盖或符号链接目标；不清理普通源文件 undo。
@@ -174,5 +174,4 @@ Rime 自身的中/英子模式不受影响。没有 `fcitx5-remote` 或图形会
 - 应用后验收 Copilot 登录、灰色建议/逐词/候选/菜单互斥；DeepSeek 实际 FIM；
   codediff 暂存/提交/PR/冲突、ui2 真实 TUI 命令行/pager、restart 保留 UI、窄屏和 Alt 按键。
 
-独立 `neovim` / `neovim-dev` 输出的 ACP adapter 路径由
-`nix/outputs.nix` 注入；功能检查由 `aspects/dev/neovim/checks.nix` 负责。
+独立 `neovim` / `neovim-dev` 输出经 `nix/outputs.nix` 调用同一个包工厂生成；功能检查由 `aspects/dev/neovim/checks.nix` 负责。

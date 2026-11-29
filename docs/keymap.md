@@ -147,7 +147,7 @@ tmux/编辑器不会被强制重载。
 
 ## Neovim 键位
 
-Leader 为 Space（下表 `␣`），localleader 为逗号。which-key 分组为中文与统一 Nerd Font 图标。
+Leader 为 Space（下表 `␣`），localleader 为逗号。which-key 分组为英文与统一 Nerd Font 图标。
 未列出的 Vim 原生移动、窗口、编辑和折叠键继续可用；`s` 为明确自定义入口。
 
 | 键位 | 行为 |

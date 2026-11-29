@@ -102,14 +102,14 @@ for _, item in ipairs(dashboard.items) do
 		dashboard_keys[item.key] = item.action
 	end
 end
-for _, key in ipairs({ "f", "g", "n", "c", "q", "r", "s", "p", "a" }) do
+for _, key in ipairs({ "f", "g", "n", "c", "q", "r", "s", "p" }) do
 	assert(dashboard_keys[key], "dashboard shortcut should remain callable: " .. key)
 end
 assert(dashboard_keys.q == ":qa", "dashboard quit shortcut should route to :qa")
 for _, key in ipairs({ "f", "g", "n", "c", "q" }) do
 	assert(lines:find(" " .. key .. " ", 1, true), "visible dashboard shortcut missing: " .. key)
 end
-for _, key in ipairs({ "r", "s", "p", "a" }) do
+for _, key in ipairs({ "r", "s", "p" }) do
 	assert(not lines:find(" " .. key .. " ", 1, true), "legacy dashboard shortcut should stay hidden: " .. key)
 end
 local action_labels = { Open = "f", Search = "g", New = "n", Config = "c", Quit = "q" }

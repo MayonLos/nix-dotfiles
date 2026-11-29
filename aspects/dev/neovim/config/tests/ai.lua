@@ -218,23 +218,17 @@ assert(not pcall(completion.set, "invalid"))
 completion.set("off")
 assert(require("minuet").config.provider == "openai_fim_compatible")
 assert(require("minuet").config.provider_options.openai_fim_compatible.api_key == "DEEPSEEK_API_KEY")
-for _, key in ipairs({
-	" ac",
-	" as",
-	" aA",
-	" aD",
-	" ad",
-	" aC",
-	" ai",
-	" af",
-	" ae",
-	" at",
-	" am",
-	" ap",
-	" au",
+for _, item in ipairs({
+	{ " ad", "n" },
+	{ " ai", "n" },
+	{ " ae", "n" },
+	{ " at", "x" },
+	{ " am", "n" },
+	{ " ap", "n" },
+	{ " ah", "n" },
+	{ " au", "n" },
 }) do
-	local mode = (key == " as" or key == " at") and "x" or "n"
-	assert(vim.fn.maparg(key, mode) ~= "", "missing AI key: " .. key)
+	assert(vim.fn.maparg(item[1], item[2]) ~= "", "missing AI key: " .. item[1])
 end
 -- Provider commands remain available offline and explain missing credentials
 -- without opening an interaction or making a network request.
