@@ -7,6 +7,8 @@
 }:
 let
   backend = nixos.nixDotfiles.greeterBackend;
+  mix = import ../../../lib/color-mix.nix { inherit lib; };
+  greeterPrimary = mix.mixHex appearance.blue appearance.fg 0.4;
 in
 if backend == "gtkgreet" then
   let
@@ -73,7 +75,8 @@ else
       test -f ${greeterToml}
       grep -Fq '[appearance.palette]' ${greeterTomlFile}
       grep -Fq 'default = "Mango"' ${greeterTomlFile}
-      grep -Fq 'primary = "${appearance.blue}"' ${greeterTomlFile}
+      grep -Fq 'primary = "${greeterPrimary}"' ${greeterTomlFile}
+      grep -Fq 'secondary = "${appearance.blue}"' ${greeterTomlFile}
       grep -Fq 'on_surface = "${appearance.brightFg}"' ${greeterTomlFile}
       grep -Fq 'on_surface_variant = "${appearance.fg}"' ${greeterTomlFile}
       grep -Fq 'scheme_selector_position = "hidden"' ${greeterTomlFile}

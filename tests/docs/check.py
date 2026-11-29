@@ -12,8 +12,9 @@ keys = ("summary", "read_when", "code", "checks")
 
 # Words that must not appear in current docs: they name components removed on
 # 2026-11-27 (mangobar/mako/fuzzel/... and the experimental sessions). A line
-# is exempt when it explicitly says the component is gone, and a whole section
-# is exempt when its heading announces removed components.
+# is exempt when the same clause explicitly says the component is gone, fenced
+# code blocks are skipped, and a whole section is exempt when its heading
+# announces removed components.
 REMOVED_COMPONENTS = [
     "mangobar",
     "mako",
@@ -29,25 +30,55 @@ REMOVED_COMPONENTS = [
     "luciole",
     "wetypex",
 ]
-REMOVAL_LINE_WORDS = (
+REMOVAL_WORDS = (
     "移除",
     "删除",
     "停用",
     "不再",
     "没有",
+    "替换",
+    "替代",
+    "改用",
+    "迁移",
+    "换成",
+    "原来",
+    "早前",
+    "此前",
+    "曾经",
     "removed",
     "remove",
     "dropped",
+    "replaced",
+    "migrated",
+    "retired",
     "no longer",
     "not installed",
+    "not used",
+    "unused",
 )
 REMOVAL_HEADING_WORDS = ("removed", "removal", "已移除", "已删除", "删除")
 COMPONENT_PATTERNS = [
-    (word, re.compile(r"(?<![A-Za-z0-9_])" + re.escape(word), re.IGNORECASE))
+    (
+        word,
+        re.compile(r"(?<![A-Za-z0-9_])" + re.escape(word) + r"(?![A-Za-z0-9_])", re.IGNORECASE),
+    )
     for word in REMOVED_COMPONENTS
 ]
 STALE_STATUS = re.compile(r"本轮|未应用")
 HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+CLAUSE_SPLIT = re.compile(r"[，。；,;:!?]|(?<=\w)\.(?=\s)")
+
+
+def exempt_clause(content: str, position: int) -> bool:
+    """The component is only allowed when its own clause states the removal."""
+    offset = 0
+    for clause in CLAUSE_SPLIT.split(content):
+        finish = offset + len(clause)
+        if offset <= position <= finish:
+            return any(word in clause.lower() for word in REMOVAL_WORDS)
+        offset = finish + 1
+    return False
+
 
 for doc in sorted(docs.glob("*.md")):
     text = doc.read_text()
@@ -89,7 +120,13 @@ for source in component_sources:
     if rel.parts[:2] == ("docs", "history"):
         continue
     skip_level = 0
+    in_fence = False
     for line, content in enumerate(source.read_text().splitlines(), 1):
+        if content.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
         heading = HEADING.match(content)
         if heading:
             level = len(heading.group(1))
@@ -102,10 +139,10 @@ for source in component_sources:
             continue
         if skip_level:
             continue
-        if any(word in content.lower() for word in REMOVAL_LINE_WORDS):
-            continue
         for word, pattern in COMPONENT_PATTERNS:
-            if pattern.search(content):
+            for found in pattern.finditer(content):
+                if exempt_clause(content, found.start()):
+                    continue
                 errors.append(
                     f"{rel}:{line}: references removed component '{word}' "
                     "(state that it is removed or rewrite the sentence)"

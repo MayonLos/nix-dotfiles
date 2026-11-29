@@ -85,4 +85,4 @@ aspect 和嵌入式组合 fixture 中：
 `architecture` 在求值时执行，内置负例证明各规则会拒绝违规；`statix` 只检查，
 `deadnix` 带 `--no-lambda-pattern-names`。检查结果必须区分求值、构建和应用。
 
-`tests/docs/` 由 `checks.docs` 运行，校验 `docs/` 顶层文档的 front matter、路由表登记、本地链接和过时状态词。
+`tests/docs/` 由 `checks.docs` 运行，校验 `docs/` 顶层文档的 front matter、路由表登记、本地链接和过时状态词，根 `README.md` 的过时状态词，现行文档（根 README、AGENTS.md、docs 与 `aspects/**/README.md`，排除 `docs/history/`）里的已移除组件名，以及 feature README 的本地链接。

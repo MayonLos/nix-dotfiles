@@ -10,8 +10,17 @@ _: {
     assert builtins.all safeId (builtins.attrNames projects);
     {
       homeManager =
-        { pkgs, lib, ... }:
+        {
+          config,
+          pkgs,
+          lib,
+          ...
+        }:
         let
+          # The session already installs programs.tmux.package (patched tmux,
+          # hiPrio). Reuse it instead of adding a second tmux derivation; keep
+          # a standalone fallback for compositions without the tmux module.
+          tmuxPackage = lib.attrByPath [ "programs" "tmux" "package" ] null config;
           tmuxpConfig =
             id: project:
             pkgs.writeText "tmuxp-${id}.json" (
@@ -90,7 +99,7 @@ _: {
             pkgs.kitty
           ]
           ++ lib.optionals hasWorkspaces [
-            pkgs.tmux
+            (if tmuxPackage != null then tmuxPackage else pkgs.tmux)
             pkgs.tmuxp
           ];
           xdg.desktopEntries = desktopEntries;

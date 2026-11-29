@@ -60,6 +60,9 @@ in
         EXPECTED_ON_SURFACE = appearance.brightFg;
         EXPECTED_ON_SURFACE_VARIANT = appearance.fg;
         EXPECTED_BLUE = appearance.blue;
+        EXPECTED_FG = appearance.fg;
+        EXPECTED_BG = appearance.bg;
+        EXPECTED_SURFACE = appearance.surface;
         # The local hideclients plugin: manifest and the generated Luau entry.
         PLUGIN_MANIFEST = home.home.file.".local/share/noctalia/plugins/hideclients/plugin.toml".source;
         PLUGIN_ENTRY = home.home.file.".local/share/noctalia/plugins/hideclients/indicator.luau".source;
@@ -127,6 +130,44 @@ in
         want(
             palette["secondary"] == os.environ["EXPECTED_BLUE"],
             "focus rings and current-item markers must use the shared blue token",
+        )
+
+        # The shell primary is 60% blue + 40% fg (ratio 0.4 weights fg). Recompute
+        # it here so a change to the mix cannot silently drift from docs/visual.md.
+        def rgb(value):
+            value = value.lstrip("#")
+            return [int(value[index:index + 2], 16) for index in (0, 2, 4)]
+
+        def mix(base, toward, ratio):
+            return "#" + "".join(
+                f"{int(round(b * (1.0 - ratio) + t * ratio)):02x}"
+                for b, t in zip(rgb(base), rgb(toward))
+            )
+
+        def luminance(value):
+            def channel(raw):
+                raw /= 255.0
+                return raw / 12.92 if raw <= 0.04045 else ((raw + 0.055) / 1.055) ** 2.4
+
+            r, g, b = rgb(value)
+            return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
+        def contrast(a, b):
+            high, low = sorted((luminance(a), luminance(b)), reverse=True)
+            return (high + 0.05) / (low + 0.05)
+
+        expected_primary = mix(os.environ["EXPECTED_BLUE"], os.environ["EXPECTED_FG"], 0.4)
+        want(
+            palette["primary"] == expected_primary,
+            f"shell primary {palette['primary']} is not the 60/40 blue+fg mix {expected_primary}",
+        )
+        want(
+            contrast(palette["primary"], os.environ["EXPECTED_BG"]) >= 6.9,
+            "shell primary lost its large-text contrast on the shell background",
+        )
+        want(
+            contrast(palette["primary"], os.environ["EXPECTED_SURFACE"]) >= 6.0,
+            "shell primary lost its large-text contrast on panel surfaces",
         )
 
         # Generated config: wallpaper browsing root, OSD corner, bar hierarchy.

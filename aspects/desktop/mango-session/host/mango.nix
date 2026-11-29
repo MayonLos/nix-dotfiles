@@ -23,6 +23,10 @@ in
       }).overrideAttrs
         (old: {
           patches = (old.patches or [ ]) ++ [ ../mango/r52-center-rule-sized-floats.patch ];
+          # Upstream's flake names every build "nightly"; pin the real release
+          # so store paths and generation diffs are readable. The tag is pinned
+          # in flake.nix.
+          version = "0.19.4";
           passthru = (old.passthru or { }) // {
             barBlurScenefx = scenefx;
           };

@@ -20,47 +20,7 @@ let
   mangoPackage = lib.attrByPath [ "wayland" "windowManager" "mango" "package" ] null config;
   mmsg = if mangoPackage != null then lib.getExe' mangoPackage "mmsg" else "mmsg";
 
-  # Mix two palette tokens in sRGB. Shell-only Material roles are derived from
-  # primary/secondary, so a desaturated shell accent has to be built from the
-  # shared tokens rather than added as a new source color.
-  mixHex =
-    base: toward: ratio:
-    let
-      digits = {
-        "0" = 0;
-        "1" = 1;
-        "2" = 2;
-        "3" = 3;
-        "4" = 4;
-        "5" = 5;
-        "6" = 6;
-        "7" = 7;
-        "8" = 8;
-        "9" = 9;
-        "a" = 10;
-        "b" = 11;
-        "c" = 12;
-        "d" = 13;
-        "e" = 14;
-        "f" = 15;
-      };
-      hexChars = lib.stringToCharacters "0123456789abcdef";
-      body = hex: builtins.substring 1 6 hex;
-      value = pair: digits.${builtins.substring 0 1 pair} * 16 + digits.${builtins.substring 1 1 pair};
-      byte = i: builtins.substring (2 * i) 2;
-      blended =
-        i:
-        let
-          from = value (byte i (body base));
-          to = value (byte i (body toward));
-        in
-        builtins.floor (from * (1.0 - ratio) + to * ratio + 0.5);
-      hex =
-        n:
-        builtins.elemAt hexChars (builtins.div n 16)
-        + builtins.elemAt hexChars (n - builtins.div n 16 * 16);
-    in
-    "#" + hex (blended 0) + hex (blended 1) + hex (blended 2);
+  mix = import ../../../lib/color-mix.nix { inherit lib; };
 
   # One Dark -> Noctalia palette format 2 (16 direct roles plus terminal ANSI).
   oneDark = {
@@ -70,10 +30,10 @@ let
       # Noctalia derives large fills (launcher selection, control-center tiles,
       # sliders) from primary. One Dark blue as a full tile is exactly the
       # high-saturation block the visual contract avoids, so the shell uses a
-      # 40% blue + 60% secondary-text mix: same hue, much lower chroma, and
-      # still >=7:1 as text on the shell bg. The bar's focused workspace keeps
+      # 60% blue + 40% secondary-text mix: same hue, much lower chroma, and
+      # ~7:1 as large text on the shell bg. The bar's focused workspace keeps
       # the true blue as a fixed hex marker.
-      primary = mixHex palette.blue palette.fg 0.4;
+      primary = mix.mixHex palette.blue palette.fg 0.4;
       on_primary = palette.black;
       # Focus rings, current-item markers and the wallpaper panel selection use
       # secondary; keep them the shared focus blue instead of One Dark green.

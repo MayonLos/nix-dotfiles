@@ -209,7 +209,7 @@ checks: []
 
 入口：[Noctalia 配置](../aspects/desktop/noctalia-shell/noctalia.nix)、[会话服务](../aspects/desktop/noctalia-shell/services.nix)、[输入法](../aspects/desktop/session-support/input-method.nix)、[Portal/keyring](../aspects/desktop/mango-session/host/portal.nix)。启动器、剪贴板、壁纸面板和通知都由 Noctalia 提供（`Alt+Space`/`Super+V`/`Super+W`）；没有 fuzzel/Matuwall/sweetbg 或第二套桌面 shell。旧用户数据保留。
 
-输入法补充：2026-11-27 曾按用户要求试用 WeTypeX（`fcitx5-wetypex` 可选 addon），同日按用户要求删除；Rime 始终是 `DefaultIM`，其用户词库与学习数据不受影响。后续若要再试，需要重新引入 flake 输入并把专有 runtime 下载到用户目录（不进 Nix store）。
+输入法补充：2026-11-27 按用户要求删除了试用过的 WeTypeX（`fcitx5-wetypex` 可选 addon）；Rime 始终是 `DefaultIM`，其用户词库与学习数据不受影响。后续若要再试，需要重新引入 flake 输入并把专有 runtime 下载到用户目录（不进 Nix store）。
 
 | 项目 | 结论 |
 |---|---|

@@ -13,6 +13,7 @@
 }:
 let
   greeter = pkgs.local.noctaliaDesktop.greeter;
+  mix = import ../../../lib/color-mix.nix { inherit lib; };
   wallpaper =
     (import ../../appearance/appearance/resources/wallpaper/package.nix {
       inherit pkgs palette;
@@ -33,10 +34,13 @@ let
       scheme_selector_position = "hidden";
       corner_radius_scale = 0.8;
       font_family = "Inter";
+      # Mirror the session shell palette: a desaturated primary for large
+      # fills, the shared blue as the focus/accent color. Keeping the same
+      # contract means the login screen, lock screen and desktop agree.
       palette = {
-        primary = palette.blue;
+        primary = mix.mixHex palette.blue palette.fg 0.4;
         on_primary = palette.black;
-        secondary = palette.green;
+        secondary = palette.blue;
         on_secondary = palette.black;
         tertiary = palette.cyan;
         on_tertiary = palette.black;

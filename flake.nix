@@ -34,7 +34,9 @@
     # inputs there is no binary cache to preserve here (mango publishes none),
     # but there is also nothing to lose: it is dwl-sized C and builds in
     # seconds.
-    mango.url = "github:mangowm/mango";
+    # Pin the release tag: the branch head moves past published releases and
+    # `nix flake update mango` would otherwise pick an unreleased commit.
+    mango.url = "github:mangowm/mango/0.19.4";
 
     # Daily-updated packages for AI coding agents: dsh, grok, antigravity
     # and the review/usage tooling around them. zcode is deliberately NOT
