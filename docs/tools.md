@@ -16,6 +16,7 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 |---|---|---|---|---|
 | Clash | `clashtui-mayon` | `Super+Shift+C` | `pkgs.mayonTui.clash` | `~/.local/share/mayon-clash/` |
 | 工具箱 | `mayon-tools [docker\|ports\|serial\|keys\|voice]` | `Super+Shift+D` | `pkgs.mayonTui.tools` | 见下 |
+| 体检 | `mayon-doctor [--json\|--watch]` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
 | Bilibili | `bilitui-mayon` | `Super+Shift+B` | `pkgs.bilitui` | `~/.local/share/bilitui/`、`~/.config/bilitui/`、`~/Videos/Bilibili/` |
 | 语音输入 | `mayon-voice {toggle,start,stop,status,models fetch}` | 专用键，松开触发 | `pkgs.mayonVoice` | `~/.local/share/mayon-voice/models/` |
 
@@ -31,6 +32,12 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 
 非交互子命令挂在对应页下，如 `mayon-tools keys list --json`、`mayon-tools serial list`。
 详情见 [packages/mayon-tui/README.md](../packages/mayon-tui/README.md) 与各 crate README。
+
+## 体检（mayon-doctor）
+
+`mayon-doctor` 是只读一次性健康报告，随 `pkgs.mayonTui.tools` 安装：检查当前/启动的 NixOS generation、失败 systemd 单元、Noctalia 与 `home-manager-mayon` 服务、磁盘、内存/swap、电池、热区、负载和本次启动的 journal 错误行。默认一行一项并给出 `9 ok, 1 warn` 汇总；`--json` 输出 `{version, generated_at, checks[], summary, exit_code}`，`--watch` 每 2 s 刷新。
+
+退出码 `0/1/2` = 全部正常 / 有 warn / 有 fail，可直接用在更新或登录钩子里。阈值与解析器在 `packages/mayon-tui/crates/doctor/`，`cargo test -p mayon-doctor` 与 `checks.mayon-tui` 覆盖；它不写配置、状态或 systemd 单元。
 
 ## 已移除（不要找也不要恢复接线）
 

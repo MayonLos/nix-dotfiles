@@ -27,6 +27,7 @@ in
           # so store paths and generation diffs are readable. The tag is pinned
           # in flake.nix.
           version = "0.19.4";
+          __intentionallyOverridingVersion = true;
           passthru = (old.passthru or { }) // {
             barBlurScenefx = scenefx;
           };

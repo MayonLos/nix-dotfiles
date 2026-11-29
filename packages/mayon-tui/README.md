@@ -12,6 +12,7 @@ Clash client or the shared toolbox.
 | [ui](crates/ui/README.md) | shared library | all tools |
 | [clash](crates/clash/README.md) | `clashtui-mayon` | `clash-tui` aspect in laptop-network |
 | [tools](crates/tools/README.md) | `mayon-tools` | mayon-tools aspect |
+| [doctor](crates/doctor/README.md) | `mayon-doctor` | `pkgs.mayonTui.tools` (with the toolbox) |
 | docker / ports / serial / keys / voice | toolbox pages and CLI subcommands | existing features include mayon-tools |
 
 Features use `pkgs.mayonTui.<output>`; they never import a sibling feature's

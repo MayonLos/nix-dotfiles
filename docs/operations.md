@@ -68,7 +68,10 @@ systemctl --failed
 journalctl -b -p 3 --no-pager | tail -50
 journalctl -b -1 --no-pager | tail -50
 systemd-analyze blame
+mayon-doctor      # 只读体检：generation、服务、磁盘、内存、电池、温度、负载与日志错误
 ```
+
+`mayon-doctor --json` 输出机器可读报告，退出码 `0/1/2` 表示 ok/warn/fail，可用于更新或登录钩子；阈值见 `packages/mayon-tui/crates/doctor/`。
 
 已修的仓库侧问题：`mayon-voice.socket` 的隐式 `Before=sockets.target` 曾在关机时造成 ordering cycle，现由 `DefaultDependencies=false` 只保留 session 顺序；Tumbler 的 D-Bus 文件名与 bus name 不一致会产生 dbus-broker 警告，现由 `nix/pkgs.nix` 重命名；`pwvucontrol` 启动崩溃已移除。
 

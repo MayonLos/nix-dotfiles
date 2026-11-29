@@ -1,0 +1,14 @@
+[package]
+name = "mayon-doctor"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "mayon-doctor"
+path = "src/main.rs"
