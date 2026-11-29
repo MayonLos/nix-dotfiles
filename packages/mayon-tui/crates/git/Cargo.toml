@@ -1,0 +1,21 @@
+[package]
+name = "mayon-git"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Read-only overview of the git repositories under one or more directories"
+
+# The One Dark palette and CJK-safe clipping are shared with every other Mayon
+# tool through `mayon-ui`; `ratatui` is only the type that carries a palette
+# token to the ANSI conversion. Both are existing workspace dependencies, so
+# this crate adds no external package and no Cargo.lock entry beyond itself.
+[dependencies]
+mayon-ui = { workspace = true }
+ratatui = { workspace = true }
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "mayon-git"
+path = "src/main.rs"

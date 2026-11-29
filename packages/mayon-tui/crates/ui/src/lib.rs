@@ -41,13 +41,14 @@ use std::io;
 pub use shell::{is_too_small, shell, too_small, Shell, ShellLayout, Tab};
 pub use style::{ListState, Notice, Tone};
 pub use widgets::{
-    body_style, card, card_titled, empty_state, hint_bar, key_chip, numeric, row_marker, rule,
-    scrollbar, selected_row_style, table_header, tabs_line, DataTable, TableGeometry,
+    body_style, body_style_for, card, card_titled, empty_state, hint_bar, key_chip, numeric,
+    row_marker, rule, scrollbar, selected_row_style, table_header, tabs_line, DataTable,
+    TableGeometry,
 };
 
 /// Canvas text style: bright foreground on the terminal's translucent background.
-/// Use it for top-level rows; content inside a card uses [`body_style`] so the
-/// card's opaque `BG` is not reset.
+/// Use it for top-level rows; content inside a card uses [`body_style`] or
+/// [`body_style_for`] so the card's opaque surface is not reset.
 pub fn base() -> Style {
     Style::default().fg(theme::BRIGHTFG).bg(Color::Reset)
 }

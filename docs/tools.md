@@ -17,6 +17,7 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 | Clash | `clashtui-mayon` | `Super+Shift+C` | `pkgs.mayonTui.clash` | `~/.local/share/mayon-clash/` |
 | 工具箱 | `mayon-tools [docker\|ports\|serial\|keys\|voice]` | `Super+Shift+D` | `pkgs.mayonTui.tools` | 见下 |
 | 体检 | `mayon-doctor [--json\|--watch]` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
+| 仓库总览 | `mayon-git [--root DIR]… [--depth N] [--json]` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
 | Bilibili | `bilitui-mayon` | `Super+Shift+B` | `pkgs.bilitui` | `~/.local/share/bilitui/`、`~/.config/bilitui/`、`~/Videos/Bilibili/` |
 | 语音输入 | `mayon-voice {toggle,start,stop,status,models fetch}` | 专用键，松开触发 | `pkgs.mayonVoice` | `~/.local/share/mayon-voice/models/` |
 
@@ -38,6 +39,12 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 `mayon-doctor` 是只读一次性健康报告，随 `pkgs.mayonTui.tools` 安装：检查当前/启动的 NixOS generation、失败 systemd 单元、Noctalia 与 `home-manager-mayon` 服务、磁盘、内存/swap、电池、热区、负载和本次启动的 journal 错误行。默认一行一项并给出 `9 ok, 1 warn` 汇总；`--json` 输出 `{version, generated_at, checks[], summary, exit_code}`，`--watch` 每 2 s 刷新。
 
 退出码 `0/1/2` = 全部正常 / 有 warn / 有 fail，可直接用在更新或登录钩子里。阈值与解析器在 `packages/mayon-tui/crates/doctor/`，`cargo test -p mayon-doctor` 与 `checks.mayon-tui` 覆盖；它不写配置、状态或 systemd 单元。
+
+## 仓库总览（mayon-git）
+
+`mayon-git` 是只读一次性仓库总览，随 `pkgs.mayonTui.tools` 安装：从 `--root`（可重复，默认当前目录）向下扫描 `--depth`（默认 3）层，跳过 `target`、`node_modules`、`result*`、`.venv` 等噪声目录，把 `.git` 目录或 worktree/子模块的 `.git` 文件识别为仓库，输出路径（相对 root）、分支、dirty 数、`↑ahead ↓behind` 和最近提交相对时间，汇总为 `N repos, M dirty`。`--json` 输出 `{repos[], summary}`（字段见 crate README），`--color auto|always|never` 默认只在 tty 上色，`--fail-dirty` 在有未提交改动时退出 1。
+
+它没有配置、缓存或持久状态：每个仓库只执行 `git status --porcelain=v2 --branch` 与 `git log -1` 读取，并设置 `GIT_OPTIONAL_LOCKS=0`，不刷新 index、不修改仓库，也不 fetch 或 commit；git 调用失败显示为 warning 而不是中断报告。退出码 `0` 正常、`1` `--fail-dirty` 下有 dirty、`64` 参数或根目录无效。实现与测试在 `packages/mayon-tui/crates/git/`，`cargo test -p mayon-git` 与 `checks.mayon-tui` 覆盖。
 
 ## 已移除（不要找也不要恢复接线）
 

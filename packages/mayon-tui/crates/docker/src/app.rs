@@ -1444,10 +1444,12 @@ impl App {
         } else {
             ("◌", MUTED, "启动中")
         };
-        let mut spans = vec![Span::styled(
-            format!("{mark} {label}"),
-            Style::default().fg(color),
-        )];
+        // Strong symbol, quiet word: the header states the engine phase without
+        // painting a colored sentence.
+        let mut spans = vec![
+            Span::styled(mark.to_owned(), Style::default().fg(color)),
+            Span::styled(format!(" {label}"), Style::default().fg(dim(color))),
+        ];
         if !self.info.version.is_empty() {
             spans.push(ui::muted(format!(" · {}", self.info.version)));
         }
@@ -1851,7 +1853,7 @@ impl App {
             Some(ui::muted("VM 严格只读")),
         );
         f.render_widget(
-            Paragraph::new(summary.join("\n")).style(widgets::body_style()),
+            Paragraph::new(summary.join("\n")).style(widgets::body_style_for(false)),
             inner,
         );
         let wide = area.width >= WIDE_LAYOUT;
@@ -1993,7 +1995,7 @@ impl App {
         let inner = widgets::card_titled(f, area, "Docker Engine 概览", false, count);
         f.render_widget(
             Paragraph::new(body)
-                .style(widgets::body_style())
+                .style(widgets::body_style_for(false))
                 .wrap(Wrap { trim: false }),
             inner,
         );

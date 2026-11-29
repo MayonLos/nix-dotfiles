@@ -466,7 +466,8 @@ fn context(app: &App, width: u16) -> Vec<Span<'static>> {
     };
     let settings = &app.profile.settings;
     vec![
-        Span::styled(format!("{mark} {state}"), Style::default().fg(color)),
+        Span::styled(mark.to_owned(), Style::default().fg(color)),
+        Span::styled(format!(" {state}"), Style::default().fg(dim(color))),
         ui::muted(format!(
             " · {device} · {} {}{}{} · RX {:.1}kB/s  TX {:.1}kB/s",
             settings.baud,
@@ -659,7 +660,7 @@ fn monitor(f: &mut Frame, area: Rect, app: &App) {
             )),
             ui::muted(format!(" · RX {} B / TX {} B", app.rx_total, app.tx_total)),
         ]))
-        .style(widgets::body_style()),
+        .style(widgets::body_style_for(false)),
         inner,
     );
 }
@@ -735,7 +736,7 @@ fn devices(f: &mut Frame, area: Rect, app: &App) {
                 "也可：mayon-tools serial /dev/serial/by-id/… -b 115200",
             )),
         ])
-        .style(widgets::body_style()),
+        .style(widgets::body_style_for(false)),
         inner,
     );
 }
@@ -820,7 +821,7 @@ fn settings(f: &mut Frame, area: Rect, app: &App) {
     ];
     f.render_widget(
         Paragraph::new(lines)
-            .style(widgets::body_style())
+            .style(widgets::body_style_for(false))
             .wrap(Wrap { trim: false }),
         inner,
     );
@@ -890,7 +891,10 @@ fn commands(f: &mut Frame, area: Rect, app: &App) {
     if lines.is_empty() {
         widgets::empty_state(f, inner, "·", "暂无历史", "i 输入 · t 定时", Tone::Info);
     } else {
-        f.render_widget(Paragraph::new(lines).style(widgets::body_style()), inner);
+        f.render_widget(
+            Paragraph::new(lines).style(widgets::body_style_for(false)),
+            inner,
+        );
     }
 }
 fn flash(f: &mut Frame, area: Rect, app: &App) {
@@ -937,7 +941,10 @@ fn flash(f: &mut Frame, area: Rect, app: &App) {
         )),
     ];
     let inner = widgets::card(f, chunks[0], "烧录联动", false);
-    f.render_widget(Paragraph::new(lines).style(widgets::body_style()), inner);
+    f.render_widget(
+        Paragraph::new(lines).style(widgets::body_style_for(false)),
+        inner,
+    );
     let title = if app.flash.is_some() {
         "执行中 · Esc 取消"
     } else {
@@ -964,7 +971,10 @@ fn flash(f: &mut Frame, area: Rect, app: &App) {
             Tone::Info,
         );
     } else {
-        f.render_widget(Paragraph::new(lines).style(widgets::body_style()), inner);
+        f.render_widget(
+            Paragraph::new(lines).style(widgets::body_style_for(false)),
+            inner,
+        );
     }
 }
 fn hex(raw: &[u8], limit: usize) -> String {
@@ -982,6 +992,18 @@ fn hex(raw: &[u8], limit: usize) -> String {
     }
     text
 }
+/// Quiet tone of the log-line kind column. The direction/status word carries a
+/// dim hue; the payload stays foreground ink so a log never becomes a colored
+/// paragraph. RX is the neutral default and stays muted.
+fn record_kind_color(kind: &str) -> ratatui::style::Color {
+    match kind {
+        "TX" => dim(CYAN),
+        "错误" => dim(RED),
+        "断开" => dim(YELLOW),
+        _ => MUTED,
+    }
+}
+
 fn record_line(
     app: &App,
     r: &crate::app::Record,
@@ -994,11 +1016,12 @@ fn record_line(
         1 => format!("+{:9.3}", r.elapsed),
         _ => String::new(),
     };
-    let prefix = format!("{timestamp} {:>2} │ ", r.kind);
+    let prefix_width = ui::text::width(&format!("{timestamp} {:>2} │ ", r.kind));
+    let kind_color = record_kind_color(r.kind);
     let plain = codec::plain(&r.text);
     let body = if r.kind == "RX" {
         match app.mode {
-            1 => hex(&r.raw, width.saturating_sub(prefix.len()) / 3),
+            1 => hex(&r.raw, width.saturating_sub(prefix_width) / 3),
             2 => format!(
                 "{:<47} │ {}",
                 hex(&r.raw, 16),
@@ -1016,8 +1039,14 @@ fn record_line(
     } else {
         r.text.clone()
     };
-    let mut spans = vec![ui::muted(prefix.clone())];
-    let remaining = width.saturating_sub(Span::raw(&prefix).width());
+    let mut spans = vec![
+        ui::muted(timestamp),
+        Span::raw(" "),
+        Span::styled(format!("{:>2}", r.kind), Style::default().fg(kind_color)),
+        ui::muted(" │ "),
+    ];
+    let remaining = width.saturating_sub(prefix_width);
+    let prefix_spans = spans.len();
     let mode0_rx = app.mode == 0 && r.kind == "RX";
     // Rows rendered from raw text can share one plain conversion between the
     // visible span and the highlight ranges.
@@ -1037,15 +1066,7 @@ fn record_line(
     } else {
         spans.push(Span::styled(
             clip(plain_body.as_deref().unwrap_or_default(), remaining),
-            Style::default().fg(if r.kind == "TX" {
-                CYAN
-            } else if r.kind == "错误" {
-                RED
-            } else if r.kind == "断开" {
-                YELLOW
-            } else {
-                FG
-            }),
+            Style::default().fg(FG),
         ));
     }
     let query = if !app.search.is_empty() {
@@ -1059,16 +1080,16 @@ fn record_line(
             None => clip(&codec::plain(&body), remaining),
         };
         let mut highlighted = query_matcher.highlight(&text).spans;
-        spans.truncate(1);
+        spans.truncate(prefix_spans);
         spans.append(&mut highlighted);
     }
     let mut line = Line::from(spans);
     let is_match = search_matcher
         .is_some_and(|matcher| app.search_cache.matches(matcher, &codec::plain(&r.text)));
     if app.found == Some(r.id) {
-        line = line.style(Style::default().bg(SELECTION).fg(BLUE));
+        line = line.style(Style::default().bg(selection_fill()).fg(BLUE));
     } else if is_match {
-        line = line.style(Style::default().bg(SELECTION));
+        line = line.style(Style::default().bg(selection_fill()));
     }
     if !app.store.config.highlights.is_empty() {
         let plain_upper = plain.to_uppercase();
@@ -1081,7 +1102,7 @@ fn record_line(
         {
             line = line.style(
                 Style::default()
-                    .fg(if plain.contains("WARN") { YELLOW } else { RED })
+                    .fg(dim(if plain.contains("WARN") { YELLOW } else { RED }))
                     .add_modifier(Modifier::BOLD),
             );
         }
@@ -1105,6 +1126,7 @@ fn graph(f: &mut Frame, area: Rect, app: &App) {
         return;
     }
     let colors = [BLUE, GREEN, YELLOW, CYAN, RED];
+    let colors = colors.map(dim);
     let data: Vec<_> = app
         .series
         .iter()
@@ -1155,7 +1177,7 @@ fn graph(f: &mut Frame, area: Rect, app: &App) {
     );
     let chunks = Layout::vertical([C::Min(1), C::Length(1)]).split(inner);
     let chart = Chart::new(sets)
-        .style(widgets::body_style())
+        .style(widgets::body_style_for(false))
         .x_axis(
             Axis::default()
                 .title("秒")
@@ -1341,6 +1363,14 @@ mod tests {
             screen(&app, width, height);
         }
     }
+    #[test]
+    fn record_kind_tones_are_quiet_and_payload_stays_neutral() {
+        assert_eq!(record_kind_color("TX"), dim(CYAN));
+        assert_eq!(record_kind_color("错误"), dim(RED));
+        assert_eq!(record_kind_color("断开"), dim(YELLOW));
+        assert_eq!(record_kind_color("RX"), MUTED);
+    }
+
     #[test]
     fn n_and_uppercase_n_cycle_both_ways_and_keep_record_id() {
         let root = tempfile::tempdir().unwrap();

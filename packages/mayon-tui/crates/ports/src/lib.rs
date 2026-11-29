@@ -10,7 +10,10 @@ use mayon_ui::{
     widgets::{self, DataTable, TableGeometry},
 };
 use ratatui::layout::{Alignment, Constraint, Rect};
-use ratatui::{style::Style, text::Line};
+use ratatui::{
+    style::Style,
+    text::{Line, Span},
+};
 use serde::Serialize;
 use std::{
     collections::HashMap,
@@ -758,12 +761,7 @@ fn render_in(f: &mut ratatui::Frame, app: &mut App, viewport: Rect) {
     for index in &ids {
         let row = &app.rows[*index];
         let dev = is_dev_port(row.port);
-        let address = format!(
-            "{}:{}{}",
-            row.address,
-            row.port,
-            if dev { " · DEV" } else { "" }
-        );
+        let endpoint = format!("{}:{}", row.address, row.port);
         let process = if row.docker.is_empty() {
             row.process.clone()
         } else {
@@ -774,10 +772,15 @@ fn render_in(f: &mut ratatui::Frame, app: &mut App, viewport: Rect) {
             .map(|x| x.to_string())
             .unwrap_or_else(|| "系统".into());
         let label = scope(&row.address);
-        let scope_color = match label {
-            "对外" => RED,
-            "本机" => GREEN,
-            _ => YELLOW,
+        // Exposure is a status word: a dim tone symbol carries the hue and the
+        // word stays in neutral ink, so the scope column reads as a quiet label
+        // instead of a red/green text stripe.
+        // The 1-cell symbol keeps the strong tone so exposure is scannable;
+        // the word itself stays neutral ink.
+        let (scope_symbol, scope_tone) = match label {
+            "对外" => ("!", RED),
+            "本机" => ("○", GREEN),
+            _ => ("◌", YELLOW),
         };
         let cell = |text: &str| -> Line<'static> {
             if unfiltered {
@@ -786,15 +789,32 @@ fn render_in(f: &mut ratatui::Frame, app: &mut App, viewport: Rect) {
                 app.search_cache.highlight(&matcher, text)
             }
         };
-        let address_line = if dev && unfiltered {
-            Line::styled(address, Style::default().fg(CYAN))
+        let address_line = if dev {
+            let mut line = if unfiltered {
+                Line::styled(endpoint.clone(), Style::default().fg(FG))
+            } else {
+                app.search_cache.highlight(&matcher, &endpoint)
+            };
+            line.spans
+                .push(Span::styled(" · DEV", Style::default().fg(dim(CYAN))));
+            line
+        } else if unfiltered {
+            Line::styled(endpoint, Style::default().fg(FG))
         } else {
-            cell(&address)
+            app.search_cache.highlight(&matcher, &endpoint)
         };
         let scope_line = if unfiltered {
-            Line::styled(label, Style::default().fg(scope_color))
+            Line::from(vec![
+                Span::styled(format!("{scope_symbol} "), Style::default().fg(scope_tone)),
+                Span::styled(label, Style::default().fg(FG)),
+            ])
         } else {
-            cell(label)
+            let mut line = app.search_cache.highlight(&matcher, label);
+            line.spans.insert(
+                0,
+                Span::styled(format!("{scope_symbol} "), Style::default().fg(scope_tone)),
+            );
+            line
         };
         let mut cells = vec![
             cell(&row.protocol),
@@ -1533,15 +1553,21 @@ mod tests {
                     "{expected} missing at width {width}"
                 );
             }
+            // The exposure symbol keeps the strong tone; its word stays neutral.
             let red = buffer
                 .content()
                 .iter()
-                .any(|cell| cell.symbol() == "对" && cell.fg == RED);
+                .any(|cell| cell.symbol() == "!" && cell.fg == RED);
+            let scope_word = buffer
+                .content()
+                .iter()
+                .any(|cell| cell.symbol() == "对" && cell.fg == FG);
             let cyan = buffer
                 .content()
                 .iter()
-                .any(|cell| cell.symbol() == "D" && cell.fg == CYAN);
+                .any(|cell| cell.symbol() == "D" && cell.fg == dim(CYAN));
             assert!(red, "external binding is not highlighted at width {width}");
+            assert!(scope_word, "scope word should stay neutral ink");
             assert!(cyan, "development port is not highlighted at width {width}");
             app.detail = true;
             term.draw(|f| render(f, &mut app)).unwrap();
@@ -1681,7 +1707,7 @@ mod tests {
             .buffer()
             .cell((geometry.area.x + 4, data_y))
             .unwrap();
-        assert_eq!(selected_text.bg, SELECTION);
+        assert_eq!(selected_text.bg, selection_fill());
     }
     #[test]
     fn mouse_click_maps_to_visible_rows_through_rendered_geometry() {

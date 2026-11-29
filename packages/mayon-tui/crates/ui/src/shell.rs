@@ -305,12 +305,14 @@ fn render_footer(frame: &mut Frame, footer: Rect, shell: &Shell) {
         let cells = width(tone.symbol()) + 1 + width(&text);
         let start = footer.right().saturating_sub(1 + cells as u16);
         frame.render_widget(
+            // The tone symbol carries the semantics; the sentence stays in the
+            // foreground ink so a notice never becomes a saturated text block.
             Paragraph::new(Line::from(vec![
                 Span::styled(
                     format!("{} ", tone.symbol()),
                     Style::default().fg(tone.color()),
                 ),
-                Span::styled(text, Style::default().fg(tone.color())),
+                Span::styled(text, Style::default().fg(FG)),
             ])),
             Rect::new(start, footer.y, cells as u16, 1),
         );
@@ -409,6 +411,8 @@ mod tests {
         // "✓ 已连接" is 1 + 1 + 6 cells, right aligned with one padding cell.
         assert_eq!(tick, 120 - 1 - 8);
         assert_eq!(buffer[(tick, 29)].fg, GREEN);
+        // The notice sentence itself is neutral ink, not tone colored.
+        assert_eq!(buffer[(tick + 2, 29)].fg, FG);
         // Separators are drawn with the low-saturation selection token.
         assert_eq!(buffer[(0, 1)].symbol(), "─");
         assert_eq!(buffer[(0, 1)].fg, SELECTION);

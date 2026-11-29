@@ -34,6 +34,11 @@ impl Tone {
         }
     }
 
+    /// Quiet, text-safe version of [`Tone::color`] for status words and numbers.
+    pub fn dim_color(self) -> Color {
+        dim(self.color())
+    }
+
     pub fn symbol(self) -> &'static str {
         match self {
             Self::Info => "·",
@@ -45,14 +50,16 @@ impl Tone {
     }
 }
 
-/// A tone symbol followed by the message text, both in the tone color.
+/// A tone symbol in the tone color followed by the message text in `FG`. Keeping
+/// the word neutral stops status messages from turning into colored sentences
+/// while the symbol still carries the semantic hue (WCAG 1.4.1).
 pub fn message(text: impl Into<String>, tone: Tone) -> Line<'static> {
     Line::from(vec![
         Span::styled(
             format!("{} ", tone.symbol()),
             Style::default().fg(tone.color()),
         ),
-        Span::styled(text.into(), Style::default().fg(tone.color())),
+        Span::styled(text.into(), Style::default().fg(FG)),
     ])
 }
 
@@ -166,7 +173,11 @@ mod tests {
         assert_eq!(ListState::Error.tone(), Tone::Error);
         assert_eq!(ListState::Error.symbol(), "×");
         assert_eq!(Tone::Success.color(), GREEN);
+        assert_eq!(Tone::Success.dim_color(), dim(GREEN));
         assert_eq!(Tone::Warning.symbol(), "!");
+        let line = message("完成", Tone::Success);
+        assert_eq!(line.spans[0].style.fg, Some(GREEN));
+        assert_eq!(line.spans[1].style.fg, Some(FG));
     }
 
     #[test]

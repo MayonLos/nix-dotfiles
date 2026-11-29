@@ -269,12 +269,14 @@ fn draw_in(
     let context = if !app.query.is_empty() {
         vec![
             ui::muted("Mango"),
-            Span::styled(" · 过滤中", Style::default().fg(BLUE)),
+            Span::styled(" · 过滤中", Style::default().fg(dim(BLUE))),
         ]
     } else if conflicts > 0 {
+        // The conflict count is a status word: dim red `!` plus neutral ink.
         vec![
             ui::muted("Mango"),
-            Span::styled(format!(" · ! {conflicts} 冲突"), Style::default().fg(RED)),
+            Span::styled(" · !", Style::default().fg(dim(RED))),
+            ui::muted(format!(" {conflicts} 冲突")),
         ]
     } else {
         vec![ui::muted("Mango · 无冲突")]
@@ -377,25 +379,38 @@ fn draw_in(
                 let entry = &items[visible[*selection]];
                 let selected = app.selected == *selection;
                 let row = Rect::new(col.x, ry, col.width, 1);
-                if selected {
-                    f.buffer_mut().set_style(row, ui::selected_row_style());
+                let focused = !app.editing;
+                if selected && focused {
+                    f.buffer_mut().set_style(row, ui::selected_row_style(true));
                 }
-                let chord = format!("{}{}", if entry.conflict { "! " } else { "" }, entry.chord);
                 let mode = if entry.binding.mode == "default" {
                     String::new()
                 } else {
                     format!(" · {}", entry.binding.mode)
                 };
+                let chord_width = Line::from(entry.chord.as_str()).width();
+                let conflict_width = if entry.conflict { 2 } else { 0 };
                 let pad = CHORD_COLUMN
-                    .saturating_sub(Line::from(chord.as_str()).width())
+                    .saturating_sub(chord_width + conflict_width)
                     .max(1);
-                let text = format!("{chord}{}{}{mode}", &padding[..pad], entry.description);
-                let mut line =
-                    matcher.highlight(&clip(&text, col.width.saturating_sub(2) as usize));
+                let text = format!("{}{}{mode}", &padding[..pad], entry.description);
+                // The conflict symbol owns the only hue on the row; the chord
+                // and description stay foreground ink.
+                let marker_width = 2 + if entry.conflict { 2 } else { 0 };
+                let mut line = matcher.highlight(&clip(
+                    &text,
+                    col.width.saturating_sub(marker_width) as usize,
+                ));
                 line.spans.insert(0, Span::raw(" "));
-                line.spans.insert(0, ui::row_marker(selected));
-                let color = if entry.conflict { RED } else { BRIGHTFG };
-                f.render_widget(Paragraph::new(line).style(Style::default().fg(color)), row);
+                if entry.conflict {
+                    line.spans
+                        .insert(1, Span::styled("! ", Style::default().fg(dim(RED))));
+                }
+                line.spans.insert(0, ui::row_marker(selected, focused));
+                f.render_widget(
+                    Paragraph::new(line).style(ui::widgets::body_style_for(focused)),
+                    row,
+                );
                 app.hits.push((row, *selection));
             } else {
                 f.render_widget(
@@ -403,7 +418,7 @@ fn draw_in(
                         Span::raw(" "),
                         Span::styled(
                             GROUPS[*group],
-                            Style::default().fg(BLUE).add_modifier(Modifier::BOLD),
+                            Style::default().fg(MUTED).add_modifier(Modifier::BOLD),
                         ),
                     ])),
                     Rect::new(col.x, ry, col.width, 1),
@@ -434,7 +449,7 @@ fn draw_in(
                 let head = Line::from(vec![
                     Span::styled(
                         entry.chord.clone(),
-                        Style::default().fg(BRIGHTFG).add_modifier(Modifier::BOLD),
+                        Style::default().fg(FG).add_modifier(Modifier::BOLD),
                     ),
                     Span::styled(
                         format!(
@@ -446,7 +461,7 @@ fn draw_in(
                 ]);
                 let raw = Line::from(vec![
                     Span::styled("动作  ", Style::default().fg(MUTED)),
-                    Span::styled(entry.binding.raw.clone(), Style::default().fg(BRIGHTFG)),
+                    Span::styled(entry.binding.raw.clone(), Style::default().fg(FG)),
                 ]);
                 let lines = vec![
                     ui::text::clip_line(head, inner.width as usize),
@@ -770,7 +785,7 @@ mod tests {
                 .buffer()
                 .content
                 .iter()
-                .any(|c| c.fg == RED));
+                .any(|c| c.fg == dim(RED)));
             assert!(text.contains("Super"));
             app.details = true;
             terminal

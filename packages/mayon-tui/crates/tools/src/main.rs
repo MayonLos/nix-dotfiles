@@ -187,7 +187,8 @@ fn local_event(event: Event) -> Event {
 fn strip_context(screen: &Screen) -> Vec<Span<'static>> {
     let mut spans = Vec::new();
     if let Screen::Error(_) = screen {
-        spans.push(Span::styled("× 工具启动失败", Style::default().fg(RED)));
+        spans.push(Span::styled("×", Style::default().fg(RED)));
+        spans.push(Span::styled(" 工具启动失败", Style::default().fg(dim(RED))));
     } else if let Some(summary) = screen.summary() {
         spans.push(summary);
     }
@@ -318,7 +319,7 @@ fn draw_error(f: &mut Frame, area: Rect, error: &str) {
     if inner.height > 0 && inner.width > 0 {
         f.render_widget(
             Paragraph::new(error.to_owned())
-                .style(ui::widgets::body_style())
+                .style(ui::widgets::body_style_for(false))
                 .wrap(Wrap { trim: false }),
             inner,
         );

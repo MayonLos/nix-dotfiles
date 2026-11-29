@@ -977,6 +977,14 @@ name = "mayon-doctor"
 version = "0.1.0"
 
 [[package]]
+name = "mayon-git"
+version = "0.1.0"
+dependencies = [
+ "mayon-ui",
+ "ratatui",
+]
+
+[[package]]
 name = "mayon-tools"
 version = "0.2.0"
 dependencies = [

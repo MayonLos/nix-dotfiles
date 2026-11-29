@@ -27,13 +27,15 @@ const HELP: &str = "空格 开始/结束录音   1/2 切页\n\
                     录音只暂存在私有 runtime；不保留转写历史。\n\
                     首次使用先运行 mayon-voice models fetch 下载模型。";
 
-fn phase(status: &serde_json::Value) -> (&'static str, Color) {
+/// Phase split into a strong symbol, a quiet word and the tone token, so the
+/// status line does not become a colored sentence.
+fn phase(status: &serde_json::Value) -> (&'static str, &'static str, Color) {
     match status["phase"].as_str().unwrap_or("inactive") {
-        "recording" => ("● 录音中", GREEN),
-        "transcribing" => ("◌ 识别中", YELLOW),
-        "idle" => ("○ 就绪", GREEN),
-        "error" => ("! 操作失败", RED),
-        _ => ("○ 按需待命", MUTED),
+        "recording" => ("●", "录音中", GREEN),
+        "transcribing" => ("◌", "识别中", YELLOW),
+        "idle" => ("○", "就绪", GREEN),
+        "error" => ("!", "操作失败", RED),
+        _ => ("○", "按需待命", MUTED),
     }
 }
 
@@ -85,7 +87,7 @@ fn field(label: &str, value: impl Into<String>) -> Line<'static> {
     ])
 }
 
-fn render_lines(f: &mut Frame, inner: Rect, lines: Vec<Line<'static>>) {
+fn render_lines(f: &mut Frame, inner: Rect, lines: Vec<Line<'static>>, focused: bool) {
     if inner.width == 0 || inner.height == 0 {
         return;
     }
@@ -95,7 +97,7 @@ fn render_lines(f: &mut Frame, inner: Rect, lines: Vec<Line<'static>>) {
         .take(inner.height as usize)
         .collect::<Vec<_>>();
     f.render_widget(
-        Paragraph::new(lines).style(ui::widgets::body_style()),
+        Paragraph::new(lines).style(ui::widgets::body_style_for(focused)),
         Rect::new(inner.x, inner.y, inner.width, inner.height),
     );
 }
@@ -114,6 +116,7 @@ fn note_card(f: &mut Frame, area: Rect, lines: &[&str]) {
             .iter()
             .map(|line| Line::styled((*line).to_owned(), Style::default().fg(MUTED)))
             .collect(),
+        false,
     );
 }
 
@@ -249,8 +252,11 @@ impl Screen {
     /// page's own shell shows the engine/device context instead. The phase
     /// color carries through so recording/errors stay recognizable up there.
     pub fn summary(&self) -> Option<Span<'static>> {
-        let (label, color) = phase(&self.status);
-        Some(Span::styled(label.to_owned(), Style::default().fg(color)))
+        let (mark, label, color) = phase(&self.status);
+        Some(Span::styled(
+            format!("{mark} {label}"),
+            Style::default().fg(dim(color)),
+        ))
     }
     /// Five-second error notice that lives in the shell footer.
     fn notice(&self) -> Option<(Tone, String)> {
@@ -308,7 +314,7 @@ impl Screen {
         }
     }
     fn draw_status(&self, f: &mut Frame, body: Rect) {
-        let (label, color) = phase(&self.status);
+        let (mark, label, color) = phase(&self.status);
         // Fixed card heights; whatever is left stays as canvas whitespace
         // instead of stretching a caption card over half the page.
         let note = body.height.saturating_sub(8).min(6);
@@ -324,7 +330,8 @@ impl Screen {
             inner,
             vec![
                 Line::from(vec![
-                    Span::styled(label, Style::default().fg(color)),
+                    Span::styled(mark, Style::default().fg(color)),
+                    Span::styled(format!(" {label}"), Style::default().fg(dim(color))),
                     Span::styled("  空格开始或结束", Style::default().fg(MUTED)),
                 ]),
                 field(
@@ -335,6 +342,7 @@ impl Screen {
                 field("模型", model_path(&self.config)),
                 field("提示", status_error(&self.status)),
             ],
+            true,
         );
         note_card(
             f,
@@ -381,6 +389,7 @@ impl Screen {
                 ),
                 field("空闲退出", format!("{}s", self.config.idle_seconds)),
             ],
+            true,
         );
         note_card(
             f,
@@ -434,21 +443,28 @@ impl Screen {
             .collect::<Vec<_>>();
         f.render_widget(
             Paragraph::new(lines)
-                .style(ui::widgets::body_style())
+                .style(ui::widgets::body_style_for(self.filtering))
                 .scroll((u16::try_from(self.scroll).unwrap_or(u16::MAX), 0)),
             inner,
         );
         // Long filtered pages scroll inside the card; the scrollbar keeps the
         // position visible without stealing a column from the text.
-        ui::scrollbar(f, inner, self.scroll, count, inner.height as usize);
+        ui::scrollbar(
+            f,
+            inner,
+            self.scroll,
+            count,
+            inner.height as usize,
+            self.filtering,
+        );
     }
     /// Rows the inline filter matches against; they mirror the values shown in
     /// the cards so `/` still finds the same information as before.
     fn info_lines(&self) -> Vec<Line<'static>> {
-        let (label, _) = phase(&self.status);
+        let (mark, label, _) = phase(&self.status);
         if self.page == 0 {
             vec![
-                Line::raw(label.to_owned()),
+                Line::raw(format!("{mark} {label}")),
                 field(
                     "引擎",
                     format!("{} / {}", self.config.engine, self.config.device),

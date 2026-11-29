@@ -16,7 +16,7 @@ use mayon_ui::{
     modal,
     search::Matcher,
     shell::{self, Tab},
-    widgets::{self, body_style},
+    widgets::{self, body_style_for},
     ListState, Tone,
 };
 use ratatui::{
@@ -49,6 +49,12 @@ const IMPORT_HEIGHT: u16 = 13;
 /// Fixed height of the overview traffic card: two 7-row charts plus the card
 /// border and title stay proportional to the 60 one-second samples.
 const TRAFFIC_HEIGHT: u16 = 10;
+
+/// Height of the overview subscription card: five content rows plus the hint
+/// row, the two border rows and one row of breathing room. The card keeps its
+/// natural height instead of stretching to the bottom of a tall window, which
+/// would leave a large empty outline floating on the canvas.
+const SUBSCRIPTION_HEIGHT: u16 = 10;
 
 pub fn draw(frame: &mut Frame, app: &App) {
     let chrome = ui::Shell::new("Clash")
@@ -96,13 +102,16 @@ pub fn draw(frame: &mut Frame, app: &App) {
     }
 }
 
-fn phase(app: &App) -> (&'static str, Tone) {
+/// Run state split into a strong symbol, a dimmed word and the tone token. The
+/// symbol keeps the saturated color; the word next to it is quieted so the
+/// header does not read as a colored sentence.
+fn phase(app: &App) -> (&'static str, &'static str, Tone) {
     if app.online {
-        ("● 运行", Tone::Success)
+        ("●", "运行", Tone::Success)
     } else if app.loading() {
-        ("◌ 连接中", Tone::Info)
+        ("◌", "连接中", Tone::Info)
     } else {
-        ("○ 未运行", Tone::Warning)
+        ("○", "未运行", Tone::Warning)
     }
 }
 
@@ -110,20 +119,34 @@ fn phase(app: &App) -> (&'static str, Tone) {
 /// shell hides it entirely on narrow terminals, where the overview card still
 /// carries the same state.
 fn context(app: &App) -> Vec<Span<'static>> {
-    let (label, tone) = phase(app);
-    let rate = app
+    let (mark, label, tone) = phase(app);
+    let (up, down) = app
         .traffic
         .as_ref()
-        .map(|traffic| format!("↑{}/s ↓{}/s", bytes(traffic.up), bytes(traffic.down)))
-        .unwrap_or_else(|| "流量 --".into());
+        .map(|traffic| {
+            (
+                format!("{}/s", bytes(traffic.up)),
+                format!("{}/s", bytes(traffic.down)),
+            )
+        })
+        .unwrap_or_else(|| ("--".into(), "--".into()));
     let mode = if app.online {
         app.config.mode.as_str()
     } else {
         "s 启动"
     };
+    // Arrows name the direction (so hue is not the only cue) and stay muted;
+    // the numbers carry the value in foreground ink.
     vec![
-        Span::styled(format!("{label}  "), Style::default().fg(tone.color())),
-        ui::muted(format!("{mode}  {rate}")),
+        Span::styled(mark.to_owned(), Style::default().fg(tone.color())),
+        Span::styled(format!(" {label}  "), Style::default().fg(tone.dim_color())),
+        ui::muted(mode.to_owned()),
+        Span::raw("  "),
+        Span::styled("↑", Style::default().fg(MUTED)),
+        Span::styled(up, Style::default().fg(FG)),
+        Span::raw(" "),
+        Span::styled("↓", Style::default().fg(MUTED)),
+        Span::styled(down, Style::default().fg(FG)),
     ]
 }
 
@@ -222,7 +245,7 @@ fn offline(frame: &mut Frame, app: &App, area: Rect) {
     if y < inner.bottom() {
         let keys = widgets::hint_bar("s 启动服务  3 订阅  7 设置  ? 新手指引", width);
         frame.render_widget(
-            Paragraph::new(keys).style(body_style()),
+            Paragraph::new(keys).style(body_style_for(false)),
             Rect::new(inner.x, y, inner.width, 1),
         );
         y += 2;
@@ -232,7 +255,7 @@ fn offline(frame: &mut Frame, app: &App, area: Rect) {
             break;
         }
         frame.render_widget(
-            Paragraph::new(ui::muted(clip(&line, width))).style(body_style()),
+            Paragraph::new(ui::muted(clip(&line, width))).style(body_style_for(false)),
             Rect::new(inner.x, y, inner.width, 1),
         );
         y += 1;
@@ -271,11 +294,12 @@ fn overview(frame: &mut Frame, app: &App, area: Rect) {
                 rest.x,
                 subscription_y,
                 rest.width,
-                rest.bottom() - subscription_y,
+                (rest.bottom() - subscription_y).min(SUBSCRIPTION_HEIGHT),
             ),
         );
     } else {
-        subscription_card(frame, app, rest);
+        let height = rest.height.min(SUBSCRIPTION_HEIGHT);
+        subscription_card(frame, app, Rect::new(rest.x, rest.y, rest.width, height));
     }
 }
 
@@ -285,10 +309,11 @@ fn status_card(frame: &mut Frame, app: &App, area: Rect) {
         return;
     }
     let width = inner.width as usize;
-    let (label, tone) = phase(app);
+    let (mark, label, tone) = phase(app);
     let mut lines = vec![
         Line::from(vec![
-            Span::styled(label.to_owned(), Style::default().fg(tone.color())),
+            Span::styled(mark.to_owned(), Style::default().fg(tone.color())),
+            Span::styled(format!(" {label}"), Style::default().fg(tone.dim_color())),
             ui::muted(format!("  {} · {}", app.version, app.config.mode)),
         ]),
         Line::from(clip(
@@ -334,7 +359,7 @@ fn status_card(frame: &mut Frame, app: &App, area: Rect) {
             ))));
         }
     }
-    frame.render_widget(Paragraph::new(lines).style(body_style()), inner);
+    frame.render_widget(Paragraph::new(lines).style(body_style_for(false)), inner);
 }
 
 fn traffic_card(frame: &mut Frame, app: &App, area: Rect) {
@@ -363,10 +388,10 @@ fn traffic_series(frame: &mut Frame, app: &App, area: Rect, upload: bool) {
     if area.width < 4 || area.height < 2 {
         return;
     }
-    let (label, color) = if upload {
-        ("↑ 上传", BLUE)
+    let (arrow, label, color) = if upload {
+        ("↑", "上传", BLUE)
     } else {
-        ("↓ 下载", GREEN)
+        ("↓", "下载", GREEN)
     };
     let speed = app
         .traffic
@@ -378,10 +403,11 @@ fn traffic_series(frame: &mut Frame, app: &App, area: Rect, upload: bool) {
         .unwrap_or_else(|| "--".into());
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled(format!("{label} "), Style::default().fg(color)),
-            Span::styled(speed, Style::default().fg(color)),
+            Span::styled(format!("{arrow} "), Style::default().fg(MUTED)),
+            Span::styled(format!("{label} "), Style::default().fg(MUTED)),
+            Span::styled(speed, Style::default().fg(FG)),
         ]))
-        .style(body_style()),
+        .style(body_style_for(false)),
         Rect::new(area.x, area.y, area.width, 1),
     );
     let spark = Rect::new(
@@ -397,15 +423,18 @@ fn traffic_series(frame: &mut Frame, app: &App, area: Rect, upload: bool) {
             .map(|(up, down)| if upload { *up } else { *down })
             .collect();
         frame.render_widget(
+            // Charts are large areas: use the quiet tone so the overview stays a
+            // dark surface with a hint of hue instead of two neon lines.
             Sparkline::default()
                 .data(&data)
-                .style(Style::default().fg(color)),
+                .style(Style::default().fg(dim(color))),
             spark,
         );
     }
     let total = if upload { app.totals.0 } else { app.totals.1 };
     frame.render_widget(
-        Paragraph::new(ui::muted(format!("本次内核累计 {}", bytes(total)))).style(body_style()),
+        Paragraph::new(ui::muted(format!("本次内核累计 {}", bytes(total))))
+            .style(body_style_for(false)),
         Rect::new(area.x, area.y + area.height - 1, area.width, 1),
     );
 }
@@ -440,7 +469,7 @@ fn subscription_card(frame: &mut Frame, app: &App, area: Rect) {
         .or(item.extra);
     let mut lines = vec![Line::from(Span::styled(
         item.name.as_deref().unwrap_or("未命名订阅").to_owned(),
-        Style::default().fg(BLUE),
+        Style::default().fg(FG),
     ))];
     lines.extend(usage_lines(usage, width));
     // Anchor the tall card: subscription metadata above the bottom border and a
@@ -468,7 +497,7 @@ fn subscription_card(frame: &mut Frame, app: &App, area: Rect) {
     }
     let lines_height = inner.height.saturating_sub(1);
     frame.render_widget(
-        Paragraph::new(lines).style(body_style()),
+        Paragraph::new(lines).style(body_style_for(false)),
         Rect::new(inner.x, inner.y, inner.width, lines_height),
     );
     if inner.height >= 3 {
@@ -477,7 +506,7 @@ fn subscription_card(frame: &mut Frame, app: &App, area: Rect) {
                 "3 查看所有订阅  u 更新  f 刷新用量",
                 width,
             ))
-            .style(body_style()),
+            .style(body_style_for(false)),
             Rect::new(inner.x, inner.bottom() - 1, inner.width, 1),
         );
     }
@@ -516,7 +545,7 @@ fn proxies(frame: &mut Frame, app: &App, area: Rect) {
             y,
             selected,
             Line::from(vec![
-                widgets::row_marker(selected),
+                widgets::row_marker(selected, groups.focused),
                 Span::raw(clip(name, group_width.saturating_sub(1))),
             ]),
         );
@@ -584,14 +613,14 @@ fn proxies(frame: &mut Frame, app: &App, area: Rect) {
         };
         let selected = index == app.node;
         let current = app.current_node() == Some(name.as_str());
-        let (delay, color) = delay_label(app, name);
         let line = aligned_spans(
             selected,
+            nodes.focused,
             name,
-            Span::styled(delay, Style::default().fg(color)),
+            delay_spans(app, name),
             node_width,
             if current { "●" } else { " " },
-            CYAN,
+            dim(CYAN),
         );
         rows.push(nodes.y(index, 1), selected, line);
     }
@@ -645,8 +674,11 @@ fn profiles(frame: &mut Frame, app: &App, area: Rect) {
             y,
             selected,
             Line::from(vec![
-                widgets::row_marker(selected),
-                Span::styled(if current { "● " } else { "  " }, Style::default().fg(BLUE)),
+                widgets::row_marker(selected, window.focused),
+                Span::styled(
+                    if current { "● " } else { "  " },
+                    Style::default().fg(GREEN),
+                ),
                 Span::raw(clip(
                     item.name.as_deref().unwrap_or("未命名订阅"),
                     width.saturating_sub(3),
@@ -745,9 +777,10 @@ fn connections(frame: &mut Frame, app: &App, area: Rect) {
             y,
             selected,
             aligned_line(
+                window.focused,
                 selected,
                 &format!("{host}:{}", connection.metadata.destination_port),
-                Span::styled(right, Style::default().fg(BLUE)),
+                Span::styled(right, Style::default().fg(FG)),
                 width,
             ),
         );
@@ -843,7 +876,7 @@ fn providers(frame: &mut Frame, app: &App, area: Rect) {
             y,
             selected,
             Line::from(vec![
-                widgets::row_marker(selected),
+                widgets::row_marker(selected, window.focused),
                 Span::raw(clip(
                     &format!("{name} · {} · {}", provider.vehicle_type, provider.kind),
                     width.saturating_sub(1),
@@ -910,7 +943,7 @@ fn rules(frame: &mut Frame, app: &App, area: Rect) {
             y,
             selected,
             Line::from(vec![
-                widgets::row_marker(selected),
+                widgets::row_marker(selected, window.focused),
                 Span::raw(clip(
                     &format!("{}  {}", rule.kind, rule.payload),
                     width.saturating_sub(1),
@@ -987,17 +1020,18 @@ fn logs(frame: &mut Frame, app: &App, area: Rect) {
             continue;
         };
         let selected = index == app.log;
+        // The level word is the status; only warning/error keep a hue and even
+        // those are dimmed so the column never becomes a saturated wall.
         let color = match entry.level.as_str() {
-            "error" => RED,
-            "warning" | "warn" => YELLOW,
-            "debug" => MUTED,
-            _ => GREEN,
+            "error" => dim(RED),
+            "warning" | "warn" => dim(YELLOW),
+            _ => MUTED,
         };
         rows.push(
             window.y(index, 1),
             selected,
             Line::from(vec![
-                widgets::row_marker(selected),
+                widgets::row_marker(selected, window.focused),
                 Span::styled(
                     format!("{:<7}", clip(&entry.level, 7)),
                     Style::default().fg(color),
@@ -1034,13 +1068,14 @@ fn tools(frame: &mut Frame, app: &App, area: Rect) {
         let (label, value) = split_tool_name(name);
         let line = match value {
             Some(value) => aligned_line(
+                window.focused,
                 selected,
                 label,
                 Span::styled(value.to_owned(), Style::default().fg(FG)),
                 width,
             ),
             None => Line::from(vec![
-                widgets::row_marker(selected),
+                widgets::row_marker(selected, window.focused),
                 Span::raw(clip(label, width.saturating_sub(1))),
             ]),
         };
@@ -1124,6 +1159,9 @@ struct ListWindow {
     rows: Rect,
     offset: usize,
     count: usize,
+    /// Whether the owning card is the focused panel. Drives the body ink, the
+    /// selection fill and the marker strength.
+    focused: bool,
 }
 
 impl ListWindow {
@@ -1212,6 +1250,7 @@ impl CardList<'_> {
         );
         window.offset = offset;
         window.count = rows;
+        window.focused = self.focused;
         if scrollbar {
             widgets::scrollbar(
                 frame,
@@ -1219,6 +1258,7 @@ impl CardList<'_> {
                 offset,
                 self.len,
                 visible,
+                self.focused,
             );
         }
         window
@@ -1264,7 +1304,7 @@ fn draw_table_header(
         spans.push(arrow);
     }
     frame.render_widget(
-        Paragraph::new(ui::text::clip_line(Line::from(spans), width)).style(body_style()),
+        Paragraph::new(ui::text::clip_line(Line::from(spans), width)).style(body_style_for(false)),
         Rect::new(inner.x, inner.y, inner.width, 1),
     );
     frame.render_widget(
@@ -1278,9 +1318,9 @@ struct Rows {
     lines: Vec<(u16, bool, Line<'static>)>,
 }
 
-/// Selected rows sit on the `selection` fill, where the `muted` token only
-/// reaches 3.38:1. `docs/visual.md` requires 4.5:1 for secondary text, so the
-/// selected item lifts muted spans to `fg` (5.5:1 on selection) instead.
+/// The focused selection fill is a quiet step above `DEEP`, but `muted` still
+/// reads better lifted one step when a row is the current item. Unfocused rows
+/// keep `muted` because they have no fill behind them.
 fn selected_text(mut line: Line<'static>) -> Line<'static> {
     for span in &mut line.spans {
         if span.style.fg == Some(MUTED) {
@@ -1302,20 +1342,26 @@ impl Rows {
             Some(Matcher::new(app.filter()))
         };
         for (y, selected, line) in self.lines {
-            if selected {
+            // Only the focused panel gets a fill; an unfocused panel keeps just
+            // its muted marker so two side-by-side lists never both light up.
+            if selected && window.focused {
                 frame.buffer_mut().set_style(
                     Rect::new(window.rows.x, y, window.rows.width, 1),
-                    widgets::selected_row_style(),
+                    widgets::selected_row_style(true),
                 );
             }
             let line = match &matcher {
                 Some(matcher) => highlight(app, matcher, line),
                 None => line,
             };
-            let line = if selected { selected_text(line) } else { line };
+            let line = if selected && window.focused {
+                selected_text(line)
+            } else {
+                line
+            };
             frame.render_widget(
                 Paragraph::new(ui::text::clip_line(line, window.rows.width as usize))
-                    .style(body_style()),
+                    .style(body_style_for(window.focused)),
                 Rect::new(window.rows.x, y, window.rows.width, 1),
             );
         }
@@ -1349,12 +1395,18 @@ fn highlight(app: &App, matcher: &Matcher, line: Line<'static>) -> Line<'static>
 }
 
 /// A row whose right-hand value stays flush even when the left label is clipped.
-fn aligned_line(selected: bool, left: &str, right: Span<'static>, width: usize) -> Line<'static> {
+fn aligned_line(
+    focused: bool,
+    selected: bool,
+    left: &str,
+    right: Span<'static>,
+    width: usize,
+) -> Line<'static> {
     let available = width.saturating_sub(1);
     let right_width = ui::text::width(right.content.as_ref()).min(available);
     let left = clip(left, available.saturating_sub(right_width + 1));
     let pad = available.saturating_sub(ui::text::width(&left) + right_width);
-    let mut spans = vec![widgets::row_marker(selected), Span::raw(left)];
+    let mut spans = vec![widgets::row_marker(selected, focused), Span::raw(left)];
     if pad > 0 {
         spans.push(Span::raw(" ".repeat(pad)));
     }
@@ -1367,19 +1419,23 @@ fn aligned_line(selected: bool, left: &str, right: Span<'static>, width: usize) 
 /// not shift when a node is selected.
 fn aligned_spans(
     selected: bool,
+    focused: bool,
     name: &str,
-    delay: Span<'static>,
+    value: Vec<Span<'static>>,
     width: usize,
     dot: &str,
     dot_color: ratatui::style::Color,
 ) -> Line<'static> {
     const DOT_WIDTH: usize = 2;
     let available = width.saturating_sub(1);
-    let delay_width = ui::text::width(delay.content.as_ref());
-    let name = clip(name, available.saturating_sub(DOT_WIDTH + delay_width + 1));
-    let used = ui::text::width(&name) + DOT_WIDTH + delay_width;
+    let value_width = value
+        .iter()
+        .map(|span| ui::text::width(span.content.as_ref()))
+        .sum::<usize>();
+    let name = clip(name, available.saturating_sub(DOT_WIDTH + value_width + 1));
+    let used = ui::text::width(&name) + DOT_WIDTH + value_width;
     let pad = available.saturating_sub(used);
-    let mut spans = vec![widgets::row_marker(selected)];
+    let mut spans = vec![widgets::row_marker(selected, focused)];
     spans.push(Span::styled(
         format!("{dot} "),
         Style::default().fg(dot_color),
@@ -1388,22 +1444,31 @@ fn aligned_spans(
     if pad > 0 {
         spans.push(Span::raw(" ".repeat(pad)));
     }
-    spans.push(delay);
+    spans.extend(value);
     Line::from(spans)
 }
 
-fn delay_label(app: &App, node: &str) -> (String, ratatui::style::Color) {
+/// Right-aligned latency value. Numbers follow the delay threshold but dimmed;
+/// a timeout is a dim red `×` plus a muted word instead of a red `超时` word, so
+/// a column of timeouts no longer paints the list red.
+fn delay_spans(app: &App, node: &str) -> Vec<Span<'static>> {
     match app.delay(node) {
-        Some(Some(delay)) => (
-            format!("{delay}ms"),
-            if delay >= app.opts.settings.timeout_ms {
+        Some(Some(delay)) => {
+            let color = if delay >= app.opts.settings.timeout_ms {
                 RED
             } else {
                 delay_color(Some(delay))
-            },
-        ),
-        Some(None) => ("超时".into(), RED),
-        None => ("--".into(), MUTED),
+            };
+            vec![Span::styled(
+                format!("{delay}ms"),
+                Style::default().fg(dim(color)),
+            )]
+        }
+        Some(None) => vec![
+            Span::styled("×", Style::default().fg(dim(RED))),
+            Span::styled(" 超时", Style::default().fg(MUTED)),
+        ],
+        None => vec![Span::styled("--", Style::default().fg(MUTED))],
     }
 }
 
@@ -1456,7 +1521,7 @@ fn usage_lines(usage: Option<Usage>, width: usize) -> Vec<Line<'static>> {
         Line::from(vec![
             Span::styled(
                 format!("{}{}", "━".repeat(fill), "─".repeat(bar_width - fill)),
-                Style::default().fg(if progress >= 0.9 { YELLOW } else { BLUE }),
+                Style::default().fg(dim(if progress >= 0.9 { YELLOW } else { BLUE })),
             ),
             ui::muted(percent),
         ]),
@@ -1469,7 +1534,7 @@ fn usage_lines(usage: Option<Usage>, width: usize) -> Vec<Line<'static>> {
         ))),
         Line::from(Span::styled(
             clip(&format!("到期 {expiry}{expiry_text}"), width),
-            Style::default().fg(if warning { YELLOW } else { MUTED }),
+            Style::default().fg(if warning { dim(YELLOW) } else { MUTED }),
         )),
     ]
 }
@@ -1602,14 +1667,14 @@ fn import_dialog(frame: &mut Frame, url: &TextInput, name: &TextInput, field: bo
             1,
         );
         frame.render_widget(
-            Block::default().style(Style::default().bg(DEEP)),
+            Block::default().style(Style::default().bg(field_surface())),
             field_area,
         );
         let redacted = crate::native::redact_url(url.as_str());
         frame.render_widget(
             Paragraph::new(Span::styled(
                 clip(&redacted, field_area.width as usize),
-                Style::default().fg(FG).bg(DEEP),
+                Style::default().fg(FG).bg(field_surface()),
             )),
             field_area,
         );
@@ -1630,7 +1695,10 @@ fn import_dialog(frame: &mut Frame, url: &TextInput, name: &TextInput, field: bo
     ]) {
         if row < content.bottom().saturating_sub(1) {
             frame.render_widget(
-                Paragraph::new(ui::muted(clip(note, content.width as usize))).style(body_style()),
+                Paragraph::new(Span::styled(
+                    clip(note, content.width as usize),
+                    Style::default().fg(FG),
+                )),
                 Rect::new(content.x, row, content.width, 1),
             );
         }
@@ -1644,7 +1712,7 @@ fn hint_line(frame: &mut Frame, content: Rect, hint: &str) {
     }
     frame.render_widget(
         Paragraph::new(clip(hint, content.width as usize))
-            .style(Style::default().fg(MUTED))
+            .style(Style::default().fg(FG))
             .alignment(Alignment::Right),
         Rect::new(content.x, content.bottom() - 1, content.width, 1),
     );
@@ -1910,6 +1978,7 @@ mod tests {
     #[test]
     fn aligned_rows_keep_values_flush_for_cjk_labels() {
         let line = aligned_line(
+            true,
             true,
             "香港特别行政区节点",
             Span::styled("123ms", Style::default().fg(BLUE)),

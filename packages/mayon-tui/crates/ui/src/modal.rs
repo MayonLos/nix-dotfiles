@@ -1,9 +1,11 @@
 //! Unified centered overlays: help, confirmation, error, detail and input modals.
 //!
 //! Every overlay is a `SURFACE` rounded card with a tone-colored border and title,
-//! one cell of horizontal body padding, a right-aligned muted hint at the bottom
-//! and a `Clear` behind the card. Width is capped at 72 cells and the height
-//! follows the wrapped body so long text never grows past the terminal.
+//! one cell of horizontal body padding, a right-aligned `FG` hint at the bottom
+//! and a `Clear` behind the card. `MUTED` is not used on `SURFACE` because it
+//! only reaches 4.03:1 there and `docs/visual.md` requires 4.5:1 for secondary
+//! text. Width is capped at 72 cells and the height follows the wrapped body so
+//! long text never grows past the terminal.
 
 use crate::{
     input::TextInput,
@@ -170,7 +172,7 @@ fn draw_text(
     if content.height > 1 && !hint.is_empty() {
         frame.render_widget(
             Paragraph::new(clip(hint, content.width as usize))
-                .style(Style::default().fg(MUTED))
+                .style(Style::default().fg(FG))
                 .alignment(Alignment::Right),
             Rect::new(content.x, content.y + content.height - 1, content.width, 1),
         );
@@ -214,7 +216,7 @@ pub fn scroll_dialog(
     draw_text(frame, area, title, body, tone, hint, scroll)
 }
 
-/// Single-line input overlay with a label and a `DEEP` focused field.
+/// Single-line input overlay with a label and an inset focused field.
 pub fn input(frame: &mut Frame, title: &str, label: &str, value: &TextInput, hint: &str) {
     let rect = input_rect(frame.area());
     let content = panel(frame, rect, title, Tone::Action);
@@ -235,7 +237,7 @@ pub fn input(frame: &mut Frame, title: &str, label: &str, value: &TextInput, hin
     if content.height >= 2 && !hint.is_empty() {
         frame.render_widget(
             Paragraph::new(clip(hint, content.width as usize))
-                .style(Style::default().fg(MUTED))
+                .style(Style::default().fg(FG))
                 .alignment(Alignment::Right),
             Rect::new(content.x, content.bottom() - 1, content.width, 1),
         );
@@ -243,7 +245,8 @@ pub fn input(frame: &mut Frame, title: &str, label: &str, value: &TextInput, hin
 }
 
 /// A labelled one-line field inside a modal. Returns the editable text rect.
-/// Focused fields use `DEEP` and a real cursor; unfocused fields are read-only.
+/// Focused fields use the inset `field_surface` and a real cursor; unfocused
+/// fields are read-only.
 pub fn field(frame: &mut Frame, area: Rect, label: &str, focused: bool, value: &TextInput) -> Rect {
     field_impl(frame, area, label, focused, value, false)
 }
@@ -280,7 +283,7 @@ fn field_impl(
         .min(area.width);
     if label_width > 0 {
         frame.render_widget(
-            Paragraph::new(Span::styled(prefix, Style::default().fg(MUTED))),
+            Paragraph::new(Span::styled(prefix, Style::default().fg(FG))),
             Rect::new(area.x, area.y, label_width, 1),
         );
     }
@@ -288,7 +291,7 @@ fn field_impl(
     if field.width == 0 {
         return field;
     }
-    let style = Style::default().fg(BRIGHTFG).bg(DEEP);
+    let style = Style::default().fg(BRIGHTFG).bg(field_surface());
     if focused {
         if masked {
             value.render_masked(frame, field, style);
@@ -398,7 +401,8 @@ mod tests {
             .unwrap();
         let hint_start = column_of(buffer, hint_row, "E").unwrap();
         assert!(hint_start > 40, "hint is right aligned");
-        assert_eq!(buffer[(hint_start, hint_row)].fg, MUTED);
+        // MUTED on SURFACE is only 4.03:1; overlay hints use FG.
+        assert_eq!(buffer[(hint_start, hint_row)].fg, FG);
         // The surface behind the body is opaque SURFACE, not the canvas.
         assert_eq!(buffer[(hint_start, hint_row)].bg, SURFACE);
     }
@@ -430,7 +434,7 @@ mod tests {
     }
 
     #[test]
-    fn input_modal_renders_a_deep_focused_field() {
+    fn input_modal_renders_an_inset_focused_field() {
         let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
         let value = TextInput::from("香港");
         terminal
@@ -451,7 +455,7 @@ mod tests {
             .find(|y| column_of(buffer, *y, "香").is_some())
             .unwrap();
         let glyph = (column_of(buffer, glyph_row, "香").unwrap(), glyph_row);
-        assert_eq!(buffer[glyph].bg, DEEP);
+        assert_eq!(buffer[glyph].bg, field_surface());
         assert_eq!(buffer[glyph].fg, BRIGHTFG);
     }
 

@@ -68,7 +68,7 @@ checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session, mayon-tui, bi
 
 ## TUI（mayon-ui）
 
-Rust TUI（`packages/mayon-tui` 与 `bilitui`）共用 `packages/mayon-tui/crates/ui` 设计系统：整屏 `Color::Reset` 画布继承 Kitty 的 One Dark 背景与 0.96 透明度；卡片用 `BG`、浮层 `SURFACE`、选中底 `SELECTION`，焦点边框 blue、其余 selection；顶部是标题 + 下划线导航（当前项蓝色编号 + brightFg 文本）与右对齐上下文，底部一条快捷键栏，通知在右下；选中行为 `SELECTION` 底 + 蓝色 `▎` 标记；状态色只染文字/符号。最小 72×18，<100 列隐藏编号与上下文，窄屏由各页隐藏次要列。组件与行为以 `crates/ui/src/shell.rs`、`widgets.rs` 为准（`checks.mayon-tui`、`checks.bilitui` 覆盖构建与测试）。
+Rust TUI（`packages/mayon-tui` 与 `bilitui`）共用 `packages/mayon-tui/crates/ui` 设计系统：整屏 `Color::Reset` 画布继承 Kitty 的 One Dark 背景与 0.96 透明度；**卡片表面用 `card_surface() = mix(BG, DEEP, 0.4)`**（比画布高一档的不透明表面，只靠圆角细描边、标题和留白分层；`DEEP` 与 Kitty 默认背景同色，直接填充会随 `background_opacity` 变成半透明，故只作为派生基准），浮层仍是 `SURFACE`，输入域用 `field_surface() = mix(DEEP, BLACK, 0.35)` 的不透明内陷表面，`BG` 保留为调色板层级与对比度测试用、不再做卡片底色；顶部是标题 + 下划线导航（当前项蓝色编号 + brightFg 文本）与右对齐上下文，底部一条快捷键栏，通知在右下。**焦点层级**：只有当前面板用蓝色边框 + `BRIGHTFG` 正文/标题 + 蓝色 `▎`；非聚焦面板边框 `SELECTION`、正文 `FG`、次要文字 `MUTED`、选中行没有整行填充（只保留 `MUTED ▎`）。选中行填充是 `selection_fill = mix(SELECTION, card_surface(), 0.3)`，比卡片表面高一档而不成亮块；滚动条 thumb 只在聚焦面板用 `BLUE`，非聚焦面板用与卡片表面混合的暗蓝。**状态色只做小面积**：强色用于 1 格符号或当前行，状态词、延迟数字、超时/错误文字与流量数字用 `dim(tone) = mix(tone, FG, 0.6)`（在 `DEEP`/`BG`/`SURFACE`/选中填充上均 ≥4.5:1），超时写作 dim red 的 `×` + muted 的 `超时`；浮层正文 `BRIGHTFG`、hint/标签 `FG`（`MUTED` 在 `SURFACE` 只有 4.03:1）。最小 72×18，<100 列隐藏编号与上下文，窄屏由各页隐藏次要列。组件与行为以 `crates/ui/src/shell.rs`、`widgets.rs`、`theme.rs` 为准（`checks.mayon-tui`、`checks.bilitui` 覆盖构建与测试）。
 
 ## 顶栏透明度
 

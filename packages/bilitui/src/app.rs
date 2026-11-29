@@ -1508,13 +1508,18 @@ impl App {
             "游客"
         };
         let mut context = vec![if logged_in {
-            Span::styled(
-                format!("{} {auth}", tone.symbol()),
-                Style::default().fg(tone.color()),
-            )
+            // Strong symbol, quiet word: the login state stays legible without
+            // painting a saturated word in the header.
+            Span::styled(tone.symbol(), Style::default().fg(tone.color()))
         } else {
             ui::muted(auth)
         }];
+        if logged_in {
+            context.push(Span::styled(
+                format!(" {auth}"),
+                Style::default().fg(tone.dim_color()),
+            ));
+        }
         context.push(ui::muted(format!(
             " · 弹幕 {}",
             if self.config.danmaku { "开" } else { "关" }
@@ -1728,7 +1733,7 @@ impl App {
                     };
                     vec![
                         self.search.highlight(&matcher, &item.title),
-                        Line::styled(item.state.clone(), Style::default().fg(tone.color())),
+                        Line::styled(item.state.clone(), Style::default().fg(tone.dim_color())),
                         ui::numeric(format!("{:.1} MiB", item.bytes as f64 / 1048576.)),
                     ]
                 })
@@ -1863,10 +1868,10 @@ impl App {
                     .map(|line| Line::from(text::clip(line, cells))),
             );
             if !video.collection.is_empty() {
-                lines.push(Line::from(ui::blue(format!(
-                    "合集 · {} 集 · g 浏览 / G 下载",
-                    video.collection.len()
-                ))));
+                lines.push(Line::from(Span::styled(
+                    format!("合集 · {} 集 · g 浏览 / G 下载", video.collection.len()),
+                    Style::default().fg(dim(BLUE)),
+                )));
             }
             if !self.related.is_empty() {
                 lines.push(Line::from(ui::muted(format!(
@@ -1888,7 +1893,7 @@ impl App {
         }
         frame.render_widget(
             Paragraph::new(lines)
-                .style(widgets::body_style())
+                .style(widgets::body_style_for(false))
                 .wrap(Wrap { trim: false }),
             Rect::new(inner.x, y, inner.width, inner.bottom().saturating_sub(y)),
         );
@@ -1942,7 +1947,7 @@ impl App {
                     let is_selected = *selected == Some(index);
                     frame.render_widget(
                         Paragraph::new(Line::from(vec![
-                            ui::widgets::row_marker(is_selected),
+                            ui::widgets::row_marker(is_selected, true),
                             Span::styled(
                                 text::clip(choice, content.width.saturating_sub(2) as usize),
                                 Style::default().fg(if is_selected { BLUE } else { MUTED }),
@@ -1977,15 +1982,18 @@ impl App {
                     Line::default(),
                 ];
                 if folders.is_empty() {
-                    lines.push(Line::from(Span::styled(
-                        "没有收藏夹，请先在官方客户端创建",
-                        Style::default().fg(YELLOW),
-                    )));
+                    lines.push(Line::from(vec![
+                        Span::styled("! ", Style::default().fg(dim(YELLOW))),
+                        Span::styled(
+                            "没有收藏夹，请先在官方客户端创建",
+                            Style::default().fg(BRIGHTFG),
+                        ),
+                    ]));
                 } else {
                     lines.extend(folders.iter().enumerate().map(|(index, folder)| {
                         let is_selected = index == *selected;
                         Line::from(vec![
-                            ui::widgets::row_marker(is_selected),
+                            ui::widgets::row_marker(is_selected, true),
                             Span::styled(
                                 text::clip(&folder.title, 40),
                                 Style::default().fg(if is_selected { BRIGHTFG } else { FG }),
@@ -2009,7 +2017,7 @@ impl App {
                     .map(|(index, (quality, name))| {
                         let is_selected = index == *selected;
                         Line::from(vec![
-                            ui::widgets::row_marker(is_selected),
+                            ui::widgets::row_marker(is_selected, true),
                             Span::styled(
                                 text::clip(name, 40),
                                 Style::default().fg(if is_selected { BRIGHTFG } else { FG }),
@@ -2050,7 +2058,7 @@ impl App {
                 if clipped || art_height > content.height.saturating_sub(2) {
                     frame.render_widget(
                         Paragraph::new("请放大终端以完整显示二维码\n\nEsc 取消登录")
-                            .style(Style::default().fg(YELLOW))
+                            .style(Style::default().fg(dim(YELLOW)))
                             .wrap(Wrap { trim: false }),
                         content,
                     );
@@ -2081,7 +2089,7 @@ impl App {
                             ),
                             Span::styled(
                                 text::clip(status, content.width.saturating_sub(2) as usize),
-                                Style::default().fg(tone.color()),
+                                Style::default().fg(FG),
                             ),
                         ])),
                         Rect::new(
@@ -2165,8 +2173,9 @@ impl App {
         );
         if !hint.is_empty() {
             frame.render_widget(
+                // MUTED on SURFACE is only 4.03:1; overlay hints use FG.
                 Paragraph::new(text::clip(hint, content.width as usize))
-                    .style(Style::default().fg(MUTED))
+                    .style(Style::default().fg(FG))
                     .alignment(Alignment::Right),
                 Rect::new(content.x, content.bottom() - 1, content.width, 1),
             );
@@ -2830,8 +2839,8 @@ mod tests {
             .find(|y| buffer[(2, *y)].symbol() == "▎")
             .expect("selected row marker");
         assert_eq!(buffer[(2, first_row)].fg, BLUE);
-        assert_eq!(buffer[(2, first_row)].bg, SELECTION);
-        assert_eq!(buffer[(60, first_row)].bg, SELECTION);
+        assert_eq!(buffer[(2, first_row)].bg, selection_fill());
+        assert_eq!(buffer[(60, first_row)].bg, selection_fill());
         // Footer hint keys use the blue token, then the muted description.
         let enter = (0..40)
             .find(|x| buffer[(*x, 29)].symbol() == "E")

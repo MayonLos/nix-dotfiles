@@ -2,8 +2,10 @@
 //! chrome, selection markers, hints, empty states, scrollbars and inline filters.
 //!
 //! All widgets paint only their own surface. Text helpers deliberately do not set
-//! a background so content drawn inside a card keeps the card's `BG`; the canvas
-//! itself is [`Color::Reset`](ratatui::style::Color::Reset).
+//! a background so content drawn inside a card keeps the card's opaque surface;
+//! the canvas itself is [`Color::Reset`](ratatui::style::Color::Reset). Only the
+//! focused panel uses `BRIGHTFG` and the blue marker; everywhere else the ink
+//! steps down to `FG`/`MUTED` so two panels never compete for attention.
 
 use crate::{
     input::TextInput,
@@ -20,14 +22,22 @@ use ratatui::{
     Frame,
 };
 
-/// Foreground-only body style for content inside cards and overlays. Use this
-/// instead of [`crate::base`] on surfaces: `base()` resets the background to the
-/// translucent canvas and would punch holes in a card.
+/// Foreground-only body style for content inside overlays and isolated rows.
+/// Use it instead of [`crate::base`] on surfaces: `base()` resets the background
+/// to the translucent canvas and would punch holes in a card.
 pub fn body_style() -> Style {
     Style::default().fg(BRIGHTFG)
 }
 
-/// Rounded card with a title embedded in the top border and a `BG` surface.
+/// Body ink for card content: `BRIGHTFG` in the focused panel, `FG` elsewhere.
+/// The focus flag is what makes the current panel read as "where typing goes"
+/// without a second accent color.
+pub fn body_style_for(focused: bool) -> Style {
+    Style::default().fg(if focused { BRIGHTFG } else { FG })
+}
+
+/// Rounded card with a title embedded in the top border and the near-canvas
+/// opaque card surface.
 /// Returns the content rect (1 cell of border plus 1 cell of horizontal padding).
 pub fn card(frame: &mut Frame, area: Rect, title: &str, focused: bool) -> Rect {
     card_titled(frame, area, title, focused, None)
@@ -50,7 +60,7 @@ pub fn card_titled(
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(border))
-        .style(Style::default().bg(BG));
+        .style(Style::default().bg(card_surface()));
     if !title.is_empty() {
         block = block.title(Span::styled(
             format!(" {title} "),
@@ -64,7 +74,7 @@ pub fn card_titled(
             let cells = u16::try_from(cells).unwrap_or(u16::MAX);
             let x = area.right().saturating_sub(2 + cells);
             frame.render_widget(
-                Paragraph::new(Line::from(span)).style(Style::default().bg(BG)),
+                Paragraph::new(Line::from(span)).style(Style::default().bg(card_surface())),
                 Rect::new(x, area.bottom() - 1, cells, 1),
             );
         }
@@ -168,19 +178,26 @@ pub fn table_header(cells: &[(&str, Alignment)], sort: Option<(usize, bool)>) ->
     Row::new(cells).style(Style::default().fg(MUTED))
 }
 
-/// Blue left marker for the selected row, or a blank cell that keeps columns
-/// aligned. Never a full-width highlight: the row fill is `SELECTION`.
-pub fn row_marker(selected: bool) -> Span<'static> {
-    if selected {
-        Span::styled("▎", Style::default().fg(BLUE))
-    } else {
-        Span::raw(" ")
+/// Left marker for the selected row, or a blank cell that keeps columns aligned.
+/// In the focused panel the marker is blue; in an unfocused panel it steps down
+/// to `MUTED`. The marker is the only strong selection affordance on purpose —
+/// there is never a full-width saturated block.
+pub fn row_marker(selected: bool, focused: bool) -> Span<'static> {
+    match (selected, focused) {
+        (true, true) => Span::styled("▎", Style::default().fg(BLUE)),
+        (true, false) => Span::styled("▎", Style::default().fg(MUTED)),
+        (false, _) => Span::raw(" "),
     }
 }
 
-/// Low-saturation fill of a selected row.
-pub fn selected_row_style() -> Style {
-    Style::default().bg(SELECTION)
+/// Quiet fill of a selected row in the focused panel. Unfocused panels keep no
+/// fill at all, so only the `▎` marker moves when focus changes.
+pub fn selected_row_style(focused: bool) -> Style {
+    if focused {
+        Style::default().bg(selection_fill())
+    } else {
+        Style::default()
+    }
 }
 
 /// One keyboard key, blue and readable.
@@ -281,14 +298,18 @@ pub fn empty_state(
     );
 }
 
-/// One-column scrollbar on the right edge of `area`: `SELECTION` track, `BLUE`
-/// thumb. Nothing is drawn when the content fits the viewport.
+/// One-column scrollbar on the right edge of `area`: a quiet track (halfway
+/// between `SELECTION` and the card surface) and a thumb that is `BLUE` only in
+/// the focused panel. An unfocused panel keeps a dimmed blue thumb so a
+/// side-by-side pair never shows two strong accents at the same time. Nothing is
+/// drawn when the content fits the viewport.
 pub fn scrollbar(
     frame: &mut Frame,
     area: Rect,
     offset: usize,
     content_len: usize,
     viewport: usize,
+    focused: bool,
 ) {
     let area = area.intersection(frame.area());
     if area.width == 0 || area.height == 0 || viewport == 0 || content_len <= viewport {
@@ -307,6 +328,11 @@ pub fn scrollbar(
         offset.min(max_offset) * max_start / max_offset
     };
     let x = area.right() - 1;
+    let thumb_color = if focused {
+        BLUE
+    } else {
+        mix(BLUE, card_surface(), 0.5)
+    };
     let buffer = frame.buffer_mut();
     for row in 0..height {
         let y = area.y + u16::try_from(row).unwrap_or(u16::MAX);
@@ -314,15 +340,15 @@ pub fn scrollbar(
         let cell = &mut buffer[(x, y)];
         cell.set_symbol("▐");
         cell.set_style(if selected {
-            Style::default().fg(BLUE)
+            Style::default().fg(thumb_color)
         } else {
-            Style::default().fg(SELECTION)
+            Style::default().fg(mix(SELECTION, card_surface(), 0.5))
         });
     }
 }
 
 /// Inline single-line filter for the shell footer: blue `▏` marker, muted label,
-/// `DEEP` input surface and a muted placeholder. Returns the text rect.
+/// inset `field_surface` input and a muted placeholder. Returns the text rect.
 pub fn filter_bar(
     frame: &mut Frame,
     area: Rect,
@@ -353,13 +379,19 @@ pub fn filter_bar(
     if field.width == 0 {
         return field;
     }
-    frame.render_widget(Block::default().style(Style::default().bg(DEEP)), field);
-    let style = Style::default().fg(BRIGHTFG).bg(DEEP);
+    frame.render_widget(
+        Block::default().style(Style::default().bg(field_surface())),
+        field,
+    );
+    let style = Style::default().fg(BRIGHTFG).bg(field_surface());
     value.render(frame, field, style);
     if value.is_empty() {
         let text = clip(placeholder, field.width as usize);
         frame.render_widget(
-            Paragraph::new(Span::styled(text, Style::default().fg(MUTED).bg(DEEP))),
+            Paragraph::new(Span::styled(
+                text,
+                Style::default().fg(MUTED).bg(field_surface()),
+            )),
             field,
         );
     }
@@ -488,10 +520,7 @@ impl<'a> DataTable<'a> {
                 }
                 let line =
                     clip_line(Line::from(spans), column.width as usize).alignment(*alignment);
-                frame.render_widget(
-                    Paragraph::new(line).style(Style::default().fg(MUTED)),
-                    *column,
-                );
+                frame.render_widget(Paragraph::new(line), *column);
             }
             y += 1;
             if y < inner.bottom() {
@@ -519,11 +548,11 @@ impl<'a> DataTable<'a> {
             if is_selected {
                 frame.buffer_mut().set_style(
                     Rect::new(inner.x, row_y, inner.width, 1),
-                    selected_row_style(),
+                    selected_row_style(self.focused),
                 );
             }
             frame.render_widget(
-                Paragraph::new(row_marker(is_selected)),
+                Paragraph::new(row_marker(is_selected, self.focused)),
                 Rect::new(inner.x, row_y, 1, 1),
             );
             for (column_index, column) in columns.iter().enumerate() {
@@ -539,7 +568,7 @@ impl<'a> DataTable<'a> {
                     .unwrap_or(Alignment::Left);
                 let line = clip_line(cell.clone(), column.width as usize).alignment(alignment);
                 frame.render_widget(
-                    Paragraph::new(line).style(body_style()),
+                    Paragraph::new(line).style(body_style_for(self.focused)),
                     Rect::new(data_x + column.x, row_y, column.width, 1),
                 );
             }
@@ -583,8 +612,8 @@ mod tests {
         assert_eq!(buffer[(0, 1)].fg, BLUE);
         assert_eq!(buffer[(20, 0)].fg, SELECTION);
         assert_eq!(buffer[(20, 1)].fg, SELECTION);
-        // Card surface is opaque BG; content text is bright foreground.
-        assert_eq!(buffer[(5, 3)].bg, BG);
+        // Card surface is the quiet near-canvas step; content text is bright.
+        assert_eq!(buffer[(5, 3)].bg, card_surface());
         assert_eq!(buffer[(2, 1)].symbol(), "内");
         assert_eq!(buffer[(2, 1)].fg, BRIGHTFG);
     }
@@ -608,7 +637,7 @@ mod tests {
         assert!(row.contains("12 项"), "{row}");
         let start = column_of(buffer, 7, "1").unwrap();
         assert_eq!(buffer[(start, 7)].fg, MUTED);
-        assert_eq!(buffer[(start, 7)].bg, BG);
+        assert_eq!(buffer[(start, 7)].bg, card_surface());
     }
 
     #[test]
@@ -661,11 +690,13 @@ mod tests {
     }
 
     #[test]
-    fn selected_marker_and_row_style_use_selection_surface() {
-        assert_eq!(row_marker(true).content, "▎");
-        assert_eq!(row_marker(true).style.fg, Some(BLUE));
-        assert_eq!(row_marker(false).content, " ");
-        assert_eq!(selected_row_style().bg, Some(SELECTION));
+    fn selected_marker_and_row_style_follow_panel_focus() {
+        assert_eq!(row_marker(true, true).content, "▎");
+        assert_eq!(row_marker(true, true).style.fg, Some(BLUE));
+        assert_eq!(row_marker(true, false).style.fg, Some(MUTED));
+        assert_eq!(row_marker(false, true).content, " ");
+        assert_eq!(selected_row_style(true).bg, Some(selection_fill()));
+        assert_eq!(selected_row_style(false).bg, None);
         assert_eq!(key_chip("Enter").style.fg, Some(BLUE));
         assert_eq!(numeric("12").alignment, Some(Alignment::Right));
     }
@@ -719,20 +750,30 @@ mod tests {
         let mut terminal = Terminal::new(TestBackend::new(20, 10)).unwrap();
         terminal
             .draw(|frame| {
-                scrollbar(frame, Rect::new(0, 0, 20, 10), 45, 100, 10);
+                scrollbar(frame, Rect::new(0, 0, 20, 10), 45, 100, 10, true);
             })
             .unwrap();
         let buffer = terminal.backend().buffer();
         let x = 19;
         // Height 10, viewport 10 of 100 rows => one-cell thumb at 4/9.
-        assert_eq!(buffer[(x, 0)].fg, SELECTION);
+        assert_eq!(buffer[(x, 0)].fg, mix(SELECTION, card_surface(), 0.5));
         assert_eq!(buffer[(x, 4)].fg, BLUE);
-        assert_eq!(buffer[(x, 9)].fg, SELECTION);
+        assert_eq!(buffer[(x, 9)].fg, mix(SELECTION, card_surface(), 0.5));
+        // An unfocused panel keeps the quiet thumb so only one panel competes.
+        let mut terminal = Terminal::new(TestBackend::new(20, 10)).unwrap();
+        terminal
+            .draw(|frame| {
+                scrollbar(frame, Rect::new(0, 0, 20, 10), 45, 100, 10, false);
+            })
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        assert_eq!(buffer[(x, 4)].fg, mix(BLUE, card_surface(), 0.5));
+        assert_ne!(buffer[(x, 4)].fg, BLUE);
         // Fitting content draws nothing.
         let mut terminal = Terminal::new(TestBackend::new(20, 10)).unwrap();
         terminal
             .draw(|frame| {
-                scrollbar(frame, Rect::new(0, 0, 20, 10), 0, 5, 10);
+                scrollbar(frame, Rect::new(0, 0, 20, 10), 0, 5, 10, true);
             })
             .unwrap();
         assert_eq!(terminal.backend().buffer()[(19, 0)].symbol(), " ");
@@ -756,7 +797,7 @@ mod tests {
         assert_eq!(buffer[(label, 0)].fg, MUTED);
         assert_eq!(buffer[(field.x, 0)].symbol(), "香");
         assert_eq!(buffer[(field.x, 0)].fg, BRIGHTFG);
-        assert_eq!(buffer[(field.x, 0)].bg, DEEP);
+        assert_eq!(buffer[(field.x, 0)].bg, field_surface());
         // Placeholder only when empty.
         let empty = TextInput::default();
         terminal
@@ -799,11 +840,12 @@ mod tests {
         let rule_row = row_text(buffer, 2);
         assert!(rule_row.contains('─'), "{rule_row}");
         assert_eq!(buffer[(3, 2)].fg, SELECTION);
-        // Selected row has the selection fill across the card and a blue marker.
+        // Selected row has the quiet focused fill across the card and a blue
+        // marker; the table defaults to the focused panel.
         let data_y = geometry.body.y;
         assert_eq!(data_y, 3);
-        assert_eq!(buffer[(2, data_y + 1)].bg, SELECTION);
-        assert_eq!(buffer[(37, data_y + 1)].bg, SELECTION);
+        assert_eq!(buffer[(2, data_y + 1)].bg, selection_fill());
+        assert_eq!(buffer[(37, data_y + 1)].bg, selection_fill());
         assert_eq!(buffer[(2, data_y + 1)].symbol(), "▎");
         assert_eq!(buffer[(2, data_y + 1)].fg, BLUE);
         // Numeric column is right aligned and its header follows the arrow.
@@ -816,6 +858,35 @@ mod tests {
         assert_eq!(geometry.row_at(10, data_y + 1), Some(1));
         assert_eq!(geometry.row_at(10, data_y + 2), None);
         assert_eq!(geometry.row_at(10, 0), None);
+    }
+
+    #[test]
+    fn unfocused_table_keeps_only_the_muted_marker() {
+        let headers = [("名称", Alignment::Left)];
+        let widths = [Constraint::Length(10)];
+        let rows = vec![vec![Line::raw("第一行")], vec![Line::raw("第二行")]];
+        let table = DataTable::new("列表", &headers, &widths, rows)
+            .focused(false)
+            .selected(Some(1));
+        let mut terminal = Terminal::new(TestBackend::new(30, 8)).unwrap();
+        let mut geometry = TableGeometry::default();
+        terminal
+            .draw(|frame| {
+                geometry = table.draw(frame, frame.area());
+            })
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        let data_y = geometry.body.y;
+        // No fill in the unfocused panel; the marker steps down to muted and the
+        // body ink follows FG instead of BRIGHTFG.
+        assert_eq!(buffer[(2, data_y + 1)].bg, card_surface());
+        assert_eq!(buffer[(2, data_y + 1)].symbol(), "▎");
+        assert_eq!(buffer[(2, data_y + 1)].fg, MUTED);
+        let text = (0..30)
+            .find(|x| buffer[(*x, data_y)].symbol() == "第")
+            .unwrap();
+        assert_eq!(buffer[(text, data_y)].fg, FG);
+        assert_eq!(buffer[(0, 0)].fg, SELECTION);
     }
 
     #[test]

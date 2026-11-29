@@ -49,7 +49,7 @@ pkgs.rustPlatform.buildRustPackage {
     (cd packages/mayon-tui && cargo clippy --offline --workspace --all-targets -- -D warnings)
   '';
   postInstall = ''
-    for pair in "clash clashtui-mayon" "tools mayon-tools" "tools mayon-doctor"; do
+    for pair in "clash clashtui-mayon" "tools mayon-tools" "tools mayon-doctor" "tools mayon-git"; do
       read -r output binary <<< "$pair"
       destination="''${!output}"
       mkdir -p "$destination/bin"
