@@ -1,4 +1,4 @@
-local ui = require("mayon.features.completion_ui")
+local ui = require("mayon.features.completion.ui")
 ui.setup()
 ui.setup()
 assert(#vim.api.nvim_get_autocmds({ group = "MayonCompletionUI", event = "CompleteChanged" }) == 1)

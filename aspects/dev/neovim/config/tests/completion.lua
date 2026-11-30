@@ -1,4 +1,4 @@
-local completion = require("mayon.features.native_completion")
+local completion = require("mayon.features.completion")
 if vim.env.NVIM_EXPECTED_CONFIG_DIR then
 	local source = debug.getinfo(completion.setup, "S").source:sub(2)
 	local expected = vim.fs.normalize(vim.env.NVIM_EXPECTED_CONFIG_DIR) .. "/"

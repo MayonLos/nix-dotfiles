@@ -26,7 +26,7 @@ function M.attach(event)
 		vim.lsp.document_color.enable(true, { bufnr = bufnr, client_id = client.id })
 	end
 	if supports("textDocument/completion") then
-		require("mayon.features.native_completion").attach(client, bufnr)
+		require("mayon.features.completion").attach(client, bufnr)
 	end
 end
 

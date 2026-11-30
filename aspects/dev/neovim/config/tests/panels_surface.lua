@@ -1,7 +1,7 @@
 vim.api.nvim_exec_autocmds("User", { pattern = "MayonVeryLazy" })
 local floats = require("mayon.ui.floats")
 floats.setup()
-require("mayon.features.completion_ui").setup()
+require("mayon.features.completion.ui").setup()
 require("lz.n").trigger_load("neogit")
 local palette = require("mayon.generated.theme").palette
 local neogit_border = vim.api.nvim_get_hl(0, { name = "NeogitFloatBorder", link = false })

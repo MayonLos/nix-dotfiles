@@ -1,5 +1,5 @@
 local function setup()
-	require("mayon.features.native_completion").setup()
+	require("mayon.features.completion").setup()
 end
 
 vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "InsertEnter" }, {

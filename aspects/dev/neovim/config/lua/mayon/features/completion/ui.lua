@@ -1,10 +1,12 @@
--- Presentation around native completion: core owns candidates, resolve and docs.
+-- Presentation around native completion: core owns candidates, resolve and
+-- docs; this module styles the documentation window on core events and adds the
+-- compact automatic signature hint. Scrolling is exposed through the completion
+-- module so the plugin keymap string has one owner.
 local M = {}
 local util = require("mayon.util")
 local floats = require("mayon.ui.floats")
 local ready = false
 local styled_doc
-
 local function docs_window()
 	if vim.fn.pumvisible() ~= 1 then
 		return
@@ -255,7 +257,7 @@ function M.setup()
 	for key, direction in pairs({ ["<C-f>"] = 1, ["<C-b>"] = -1 }) do
 		vim.keymap.set("i", key, function()
 			if docs_window() then
-				return "<Cmd>lua require('mayon.features.completion_ui').scroll(" .. direction .. ")<CR>"
+				return "<Cmd>lua require('mayon.features.completion').scroll(" .. direction .. ")<CR>"
 			end
 			return key
 		end, { expr = true, silent = true, desc = "Scroll Completion Documentation" })

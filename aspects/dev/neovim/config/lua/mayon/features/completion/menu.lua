@@ -1,13 +1,12 @@
--- Native LSP completion for 0.12.6.
+-- Native LSP completion candidates for 0.12.6.
 --
 -- vim.lsp.completion's built-in autotrigger only fires on the server's
 -- triggerCharacters (`.`, `:`, …). Typing an ordinary identifier never opens
--- the menu, so we drive "popup while typing identifiers" with a TextChangedI
--- debounce (~100ms) that calls vim.lsp.completion.get(). The menu, resolve and
--- docs stay owned by core; we only supply items, kind icons/detail and the
--- Tab/Enter/Escape key contract plus the repository C++ snippet source.
+-- the menu, so this module drives "popup while typing identifiers" with a
+-- TextChangedI debounce (~100ms) that calls vim.lsp.completion.get(). The menu,
+-- resolve and docs stay owned by core; this module supplies items, kind
+-- icons/detail, the repository C++ snippet source and the request guards.
 local M = {}
-local util = require("mayon.util")
 
 local snippets
 local snippet_prefixes
@@ -190,6 +189,18 @@ local function schedule_auto(buf)
 	)
 end
 
+function M.suppress(buf)
+	stop_auto_timer(buf)
+	invalidate(buf)
+	suppressed[buf] = true
+end
+
+function M.reset(buf)
+	suppressed[buf] = nil
+	stop_auto_timer(buf)
+	invalidate(buf)
+end
+
 -- Repository C++ snippets ------------------------------------------------------
 
 local function load_snippets()
@@ -257,45 +268,6 @@ local function expand_completed_snippet()
 	vim.snippet.expand(body)
 end
 
--- AI completion controller -----------------------------------------------------
--- The AI owner (copilot / deepseek ghost text) is consumed through this single
--- accessor so the menu layer never hard-wires the AI module.
-local ai
-local function ai_completion()
-	if not ai then
-		ai = require("mayon.features.ai_completion")
-	end
-	return ai
-end
-
-function M.tab()
-	if vim.fn.pumvisible() == 1 then
-		local selected = vim.fn.complete_info({ "selected" }).selected
-		return selected ~= nil and selected >= 0 and "<C-y>" or "<C-n><C-y>"
-	end
-	if vim.snippet.active({ direction = 1 }) then
-		return "<Cmd>lua vim.snippet.jump(1)<CR>"
-	end
-	if ai_completion().accept() then
-		return ""
-	end
-	return "<Tab>"
-end
-
-function M.enter(menu_visible, selected)
-	if menu_visible and selected ~= nil and selected >= 0 then
-		return "<C-y>"
-	end
-	return "<CR>"
-end
-
-local function accept_word()
-	if ai_completion().accept_word() then
-		return ""
-	end
-	return vim.api.nvim_replace_termcodes("<C-Right>", true, false, true)
-end
-
 -- Item conversion (kind icons + detail truncation) ----------------------------
 
 local kind_names = vim.lsp.protocol.CompletionItemKind
@@ -341,13 +313,10 @@ function M.setup()
 	while next(auto_timers) do
 		stop_auto_timer(next(auto_timers))
 	end
-	vim.o.pumborder = util.border
-	vim.o.pumblend = 0
-	require("mayon.features.completion_ui").setup()
 	local group = vim.api.nvim_create_augroup("MayonNativeCompletion", { clear = true })
 
 	local function configure_cpp(buf)
-		vim.bo[buf].completefunc = "v:lua.require'mayon.features.native_completion'.snippet_complete"
+		vim.bo[buf].completefunc = "v:lua.require'mayon.features.completion'.snippet_complete"
 		local complete = vim.bo[buf].complete
 		if not vim.tbl_contains(vim.split(complete, ",", { plain = true }), "F") then
 			vim.bo[buf].complete = complete .. (complete == "" and "" or ",") .. "F"
@@ -399,66 +368,6 @@ function M.setup()
 			end
 		end,
 	})
-
-	vim.keymap.set("i", "<C-Space>", function()
-		if vim.fn.pumvisible() == 1 then
-			return
-		end
-		local buf = vim.api.nvim_get_current_buf()
-		suppressed[buf] = nil
-		stop_auto_timer(buf)
-		invalidate(buf)
-		if vim.lsp.completion then
-			vim.lsp.completion.get()
-		end
-	end, { desc = "Trigger Native Completion" })
-	vim.keymap.set("i", "<C-y>", function()
-		return "<C-y>"
-	end, { expr = true, desc = "Accept Completion" })
-	vim.keymap.set("i", "<CR>", function()
-		local visible = vim.fn.pumvisible() == 1
-		local selected = vim.fn.complete_info({ "selected" }).selected
-		if visible and selected and selected >= 0 then
-			return "<C-y>"
-		end
-		local pairs = package.loaded["nvim-autopairs"]
-		return pairs and pairs.autopairs_cr() or M.enter(visible, selected)
-	end, { expr = true, desc = "Accept Completion or Insert Newline" })
-	vim.keymap.set("i", "<Tab>", function()
-		return M.tab()
-	end, { expr = true, desc = "Accept Completion, Jump Snippet, or AI" })
-	vim.keymap.set("i", "<C-Right>", accept_word, { expr = true, desc = "Accept AI Word" })
-	vim.keymap.set("i", "<M-l>", accept_word, { expr = true, desc = "Accept AI Word" })
-	vim.keymap.set("i", "<M-]>", function()
-		ai_completion().step("next")
-		return ""
-	end, { expr = true, desc = "Show Next AI Completion" })
-	vim.keymap.set("i", "<M-[>", function()
-		ai_completion().step("prev")
-		return ""
-	end, { expr = true, desc = "Show Prev AI Completion" })
-	vim.keymap.set("i", "<C-]>", function()
-		if ai_completion().dismiss() then
-			return ""
-		end
-		return vim.api.nvim_replace_termcodes("<C-]>", true, false, true)
-	end, { expr = true, desc = "Dismiss AI Completion" })
-	vim.keymap.set("i", "<Esc>", function()
-		if vim.fn.pumvisible() == 1 then
-			suppress(vim.api.nvim_get_current_buf())
-			return "<C-e>"
-		end
-		if ai_completion().dismiss() then
-			return ""
-		end
-		return vim.api.nvim_replace_termcodes("<Esc>", true, false, true)
-	end, { expr = true, nowait = true, desc = "Close Completion or Exit Insert" })
-	vim.keymap.set("i", "<S-Tab>", function()
-		if vim.snippet.active({ direction = -1 }) then
-			return "<Cmd>lua vim.snippet.jump(-1)<CR>"
-		end
-		return "<C-d>"
-	end, { expr = true, desc = "Jump Back or Dedent" })
 end
 
 return M

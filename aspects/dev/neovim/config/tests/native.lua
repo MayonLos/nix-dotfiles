@@ -33,7 +33,7 @@ local originals = {
 	linked = lsp.linked_editing_range.enable,
 	on_type = lsp.on_type_formatting.enable,
 	color = lsp.document_color.enable,
-	completion = require("mayon.features.native_completion").attach,
+	completion = require("mayon.features.completion").attach,
 }
 local calls = {}
 lsp.get_client_by_id = function(id)
@@ -61,7 +61,7 @@ end
 lsp.document_color.enable = function(enable, filter)
 	calls.color = { enable, filter }
 end
-require("mayon.features.native_completion").attach = function(client, bufnr)
+require("mayon.features.completion").attach = function(client, bufnr)
 	calls.completion = { client.id, bufnr }
 end
 vim.api.nvim_exec_autocmds("LspAttach", { group = "NativeLspAttach", buffer = buf, data = { client_id = -2 } })
@@ -76,7 +76,7 @@ lsp.codelens.enable = originals.codelens
 lsp.linked_editing_range.enable = originals.linked
 lsp.on_type_formatting.enable = originals.on_type
 lsp.document_color.enable = originals.color
-require("mayon.features.native_completion").attach = originals.completion
+require("mayon.features.completion").attach = originals.completion
 
 -- Initialize the LSP bridge when this test runs outside the startup path.
 local has_progress_bridge, progress_bridge = pcall(vim.api.nvim_get_autocmds, { group = "NativeLspProgressBridge" })
