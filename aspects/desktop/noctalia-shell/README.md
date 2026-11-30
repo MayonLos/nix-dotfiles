@@ -40,8 +40,8 @@ works for the session.
 - Bar remains 30px, fully transparent, One Dark palette v2; the same widgets
   serve the Mango session. The palette maps `on_surface`/`on_surface_variant` to
   the `brightFg`/`fg` text roles, workspace tags use `on_surface` (Noctalia
-  dims unoccupied tags) with the focused tag pinned to `#61afef`, and the clock
-  shows `%m月%d日 %H:%M`.
+  dims unoccupied tags) with the focused tag using the `blue` token, and the
+  clock shows `%m月%d日 %H:%M`.
 - The shell `primary` is a 40/60 mix of `blue` and `fg`: Noctalia derives large
   fills (launcher selection, control-center tiles, sliders) from it, and the raw
   One Dark blue as a full tile is the high-saturation block the visual contract

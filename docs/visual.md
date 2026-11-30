@@ -36,7 +36,7 @@ checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session, mayon-tui, bi
 ## 用色规则
 
 - 正文统一 brightFg，次级用 fg。选中态是 blue 短标记加 brightFg/加粗文字，不填底色、不铺整块蓝。
-- Noctalia shell 和登录器 greeter 的 Material `primary` 是 `blue` 与 `fg` 的 60/40 混合（`lib/color-mix.nix` 的 ratio 0.4 是 fg 权重；同色相、低饱和），用于启动器选中行、控制中心开关、滑块等大面积填充。实测它压 bg 约 6.96:1、压 surface 卡约 6.12:1，因此只用于大字号/填充，不承担正文。一等焦点蓝留给 GTK/Qt/Firefox 焦点线、顶栏当前工作区（固定 `#61afef`）和 shell/greeter 的 `secondary` 焦点环。
+- Noctalia shell 和登录器 greeter 的 Material `primary` 是 `blue` 与 `fg` 的 60/40 混合（`lib/color-mix.nix` 的 ratio 0.4 是 fg 权重；同色相、低饱和），用于启动器选中行、控制中心开关、滑块等大面积填充。实测它压 bg 约 6.96:1、压 surface 卡约 6.12:1，因此只用于大字号/填充，不承担正文。一等焦点蓝留给 GTK/Qt/Firefox 焦点线、顶栏当前工作区（直接取 `blue` token）和 shell/greeter 的 `secondary` 焦点环。
 - 红、紫只做标记，错误句子正文仍用 brightFg。状态要配文字或符号，不只靠颜色。
 - 对比度门槛：正文 ≥7，次级 ≥4.5。muted 在 surface 和 selection 上不达标（4.03、3.38），border 不能作文字。`palette-contrast` 检查负责校验。
 - 浮层、认证输入、候选框和通知保持高不透明度：Noctalia 通知 0.97、OSD 0.95（不是 1.0），也不加模糊。

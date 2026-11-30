@@ -342,9 +342,9 @@ in
         show_labels = true;
         label_source = "id";
         max_label_chars = 1;
-        # A fixed hex keeps the current tag the same One Dark blue as GTK/Qt
-        # focus lines; the palette primary is a desaturated fill tone.
-        focused_color = "#61afef";
+        # The shared blue token keeps the current tag the same One Dark blue as
+        # GTK/Qt focus lines; the palette primary is a desaturated fill tone.
+        focused_color = palette.blue;
         # Occupied and empty are a text hierarchy, not surfaces: both use the
         # body role and Noctalia dims unoccupied tags on top of it. Mapping
         # empty to on_surface_variant (fg) would stack that dimming and render
