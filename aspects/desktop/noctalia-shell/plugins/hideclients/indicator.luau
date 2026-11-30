@@ -39,7 +39,7 @@ function update()
     return
   end
   busy = true
-  noctalia.runAsync(MMSG .. " get all-monitors", function(result)
+  local started = noctalia.runAsync(MMSG .. " get all-monitors", function(result)
     busy = false
     if not result or result.exitCode ~= 0 or type(result.stdout) ~= "string" then
       return
@@ -57,6 +57,12 @@ function update()
       apply()
     end
   end)
+  -- runAsync returns false when the host refuses the process (per-plugin or
+  -- global async limit, thread failure). No callback follows in that case, so
+  -- clearing the guard here is what keeps the counter from freezing forever.
+  if not started then
+    busy = false
+  end
 end
 
 function onClick()

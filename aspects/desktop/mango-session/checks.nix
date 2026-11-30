@@ -345,4 +345,28 @@ in
         grep -qF 'Config is valid' "$report"
         touch "$out"
       '';
+
+  # The plugin only runs inside a live Noctalia/Mango session, so this executes
+  # the templated Luau entry against mocked host globals and covers the logic a
+  # config assertion cannot: count aggregation, hiding at zero, the click gate,
+  # and recovery when noctalia.runAsync refuses to start a poll.
+  hideclients-plugin =
+    pkgs.runCommand "hideclients-plugin-check"
+      {
+        nativeBuildInputs = [ pkgs.lua5_4 ];
+        ENTRY = home.home.file.".local/share/noctalia/plugins/hideclients/indicator.luau".source;
+      }
+      ''
+        for scenario in \
+          hides_at_zero \
+          count \
+          click_gate \
+          busy_recovery \
+          poll_error \
+          decode_failure \
+          non_mango; do
+          ${pkgs.lib.getExe pkgs.lua5_4} ${./mango/hideclients-check.lua} "$ENTRY" "$scenario"
+        done
+        touch "$out"
+      '';
 }

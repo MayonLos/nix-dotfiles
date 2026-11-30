@@ -59,14 +59,17 @@ works for the session.
   Clicking restores the latest minimized client through
   `mmsg dispatch toggle_scratchpad`. The `mmsg` path is substituted at build
   time instead of relying on the service PATH, and the widget stays hidden in
-  sessions without that IPC.
+  sessions without that IPC. A refused `runAsync` launch clears the in-flight
+  guard so a failed poll cannot freeze the counter.
 
 ## Checks
 
 `checks.unified-noctalia-session` reads the generated config, palette and
 templates; `checks.noctalia-config-schema` runs the pinned
 `noctalia config validate` over the generated TOML so unknown, renamed or
-mistyped settings fail the build.
+mistyped settings fail the build, and `checks.hideclients-plugin` executes the
+templated Luau entry against mocked host globals (aggregation, hide-at-zero,
+click gate, refused-poll recovery).
 
 ## Removal
 
