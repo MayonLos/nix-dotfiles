@@ -1,7 +1,28 @@
 local M = { state = "" }
-local tools = require("mayon.generated.runtime").tools
+local tools = require("mayon.generated.runtime").tools or {}
 local lua_jobs = {}
 local state_listeners = {}
+
+-- The minimal package profile carries the debug plugin stack but no debugger
+-- tools. Entry points then explain the profile instead of failing on a nil
+-- adapter command, so a debug key press is a notice, not a stack trace.
+local tools_available = tools.gdb ~= nil
+local warned_unavailable = false
+
+function M.available()
+	return tools_available
+end
+
+local function unavailable()
+	if not warned_unavailable then
+		warned_unavailable = true
+		vim.notify(
+			"Debug tools are not installed in this package profile (the minimal profile drops GDB/DAP, codelldb, probe-rs, debugpy and the jdtls debug stack); use the default neovim package to debug.",
+			vim.log.levels.WARN,
+			{ title = "nvim-dap" }
+		)
+	end
+end
 
 local function stop_lua_job(job)
 	if job and lua_jobs[job] then
@@ -275,6 +296,9 @@ function M.setup()
 		return
 	end
 	M.configured = true
+	if not tools_available then
+		return
+	end
 	local dap = require("dap")
 	for name, adapter in pairs(adapters) do
 		dap.adapters[name] = adapter
@@ -332,18 +356,28 @@ function M.setup()
 end
 
 function M.ensure()
+	if not tools_available then
+		unavailable()
+		return nil
+	end
 	require("lz.n").trigger_load("nvim-dap")
 	M.setup()
 	return require("dap")
 end
 function M.select()
 	local dap = M.ensure()
+	if not dap then
+		return
+	end
 	-- The native selector resolves asynchronous providers (notably jdtls) and
 	-- project launch.json configurations before presenting its choices.
 	dap.continue({ new = true })
 end
 function M.breakpoint(kind)
 	local dap = M.ensure()
+	if not dap then
+		return
+	end
 	vim.ui.input({ prompt = kind == "log" and "Log message: " or "Breakpoint condition: " }, function(value)
 		if value and value ~= "" then
 			if kind == "log" then
@@ -355,6 +389,9 @@ function M.breakpoint(kind)
 	end)
 end
 function M.listen()
+	if not M.ensure() then
+		return
+	end
 	require("mayon.config.loader").pack("one-small-step-for-vimkind")
 	return require("osv").launch({ host = "127.0.0.1", port = 8086, output = true })
 end

@@ -1,0 +1,35 @@
+# Neovim patches and overrides
+
+Every plugin patch, `postPatch` replacement and dependency override in this
+feature is listed here with its guard and the check that re-tests it. Adding an
+override without a row breaks the review trail; removing a row means deleting
+the override. The wrapper is Nix-owned, so there is no in-editor update path:
+never use `:Lazy`, `:TSInstall` or any runtime git/network install.
+
+| # | Patch / override | Upstream location | Reason | Guard | Upgrade review |
+|---|---|---|---|---|---|
+| 1 | `patches/snacks-lsp-coroutine.patch` | Snacks picker LSP finder coroutine | LSP responses must enter the finder coroutine before its time-budget yield; a mixed-source picker otherwise yields through Neovim's callback boundary | patch application fails the build | `tests/picker_lsp.lua` (`neovim-ui`) + build |
+| 2 | Snacks `image/init.lua` `--replace-fail` | mmdc health probe | Chromium/mmdc is not installed; report the disabled mermaid capability explicitly instead of claiming a missing tool | `--replace-fail` | build + `neovim-health` |
+| 3 | Snacks `image/doc.lua` `--replace-fail` | mermaid doc rendering | same disabled mermaid capability; no renderer is installed | `--replace-fail` | build |
+| 4 | Snacks `picker/core/{picker,finder,list}.lua` `--replace-fail` | picker resize/close callbacks | a resize or finder completion can reach a picker after it was closed and released; drop the stale callback | `--replace-fail` | `tests/panels_picker.lua` + `tests/picker_lsp.lua` (`neovim-ui`) |
+| 5 | Snacks `dashboard.lua` `--replace-fail` | dashboard setup idempotence | a second setup must not clear the visible dashboard state | `--replace-fail` | `tests/interface.lua` (`neovim-ui`) |
+| 6 | Snacks `queries/norg/images.scm` removal | norg document-image integration | the pinned grammar set has no norg parser; only the unsupported integration is disabled | `test -f` before `rm` | build |
+| 7 | Rainbow-delimiters `health.lua` `--replace-fail` | 0.12 health early return | upstream returns before its default-config report, which 0.12 reports as an empty/error health check | `--replace-fail` | build + `neovim-health` |
+| 8 | CodeCompanion `dependencies = [ plenary-nvim ]` | plugin dependency graph | keep the runtime graph on the editor's stable LuaJIT/Plenary instead of introducing a second LuaJIT | nixpkgs override; build | `tests/ai.lua` (`neovim-completion`) |
+| 9 | CodeCompanion-history `dependencies = [ plenary-nvim ]` + `doCheck = false` | plugin dependency graph and check | same single-Plenary rule; the upstream check does not apply to this wrapper | nixpkgs override; build | `tests/ai.lua` (`neovim-completion`) |
+| 10 | `patches/gdb-dap-detach.patch` | GDB `python/gdb/dap/server.py` | remote disconnect(false) must detach instead of asking GDB to kill the target | patch application fails the build | `tests/debug_gdb.lua` (`neovim-integrations`) |
+
+Related non-patch pins:
+
+- `nvim-treesitter` and every grammar/query come from nixpkgs `withPlugins`
+  (`parsers.nix`); runtime-provided grammars are excluded there, not patched.
+- `nvim-unwrapped`/`codecompanion-nvim` are unstable exceptions owned by
+  `nix/pkgs.nix`; their reason comments live with the whitelist, not here.
+- `debug-tools.nix` applies patch #10 to a copied GDB data directory, keeping
+  the locked GDB binary and ABI unchanged.
+
+Upgrade procedure: change `flake.lock` or the `nix/pkgs.nix` exception in its
+own commit, run `nix build .#packages.x86_64-linux.neovim` so every guard
+(patch apply or `--replace-fail`) fails first, update this table and the
+affected test, then build the matching domain checks and finally run
+`nix flake check --no-build --no-write-lock-file`.

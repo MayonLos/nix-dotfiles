@@ -14,12 +14,20 @@ let
       reducedMotion = true;
     };
   };
+  # Minimal profile: same config and plugin inventory, no debug tool closure.
+  minimal = import ./package.nix {
+    inherit pkgs contributions;
+    palette = appearance;
+    profile = "minimal";
+  };
   plugins = import ./plugins.nix { inherit pkgs; };
 
   inherit (neovim) configDir;
+  minimalConfigDir = minimal.configDir;
   normalNvim = "${neovim.normal}/bin/nvim";
   devNvim = "${neovim.dev}/bin/nvim";
   reducedNvim = "${reduced.normal}/bin/nvim";
+  minimalNvim = "${minimal.normal}/bin/nvim";
   jqBin = "${pkgs.jq}/bin/jq";
 
   # Every domain check runs the same pinned servers/tools with the same private
@@ -136,6 +144,7 @@ let
       "samples"
       "document_startup"
       "lsp"
+      "lsp_contract"
     ];
     integrations = [
       "codediff"
@@ -151,7 +160,11 @@ let
     "health"
     "selfcheck_health"
   ];
-  allReferencedTests = lib.unique (lib.flatten (lib.attrValues domainTests) ++ healthTests);
+  # The minimal-profile check has a bespoke runner and its own test file.
+  minimalTests = [ "minimal" ];
+  allReferencedTests = lib.unique (
+    lib.flatten (lib.attrValues domainTests) ++ healthTests ++ minimalTests
+  );
   coverageFile = pkgs.writeText "neovim-test-coverage.txt" (
     lib.concatMapStrings (test: "${test}.lua\n") allReferencedTests
   );
@@ -283,28 +296,55 @@ let
     ${runAll runObserved [ "outline_race" ]}
   '';
 
-  lspCheck = mkDomainCheck "lsp" ''
-    # 13-filetype matrix with the observer and server log classification.
-    for sample in tsx ts c h nix lua md py json yaml sh make cmake; do
-      NVIM_SAMPLE="$sample" NVIM_TEST_FILE="${testPath "selfcheck_languages"}" \
-        ${normalNvim} --headless ${errorObserver} ${offlineFixture} \
-        -c 'luafile ${configDir}/tests/run.lua'
-      ${jqBin} -e '[.events[] | select(.level >= 4)] | length == 0' "$XDG_STATE_HOME/nvim/selfcheck.json"
-    done
+  # The LSP domain also owns the P3 contract: no legacy lspconfig API, enabled
+  # config inventory, native default-key audit and `:checkhealth vim.lsp`.
+  lspCheck =
+    pkgs.runCommand "neovim-lsp-check"
+      {
+        nativeBuildInputs = nativeInputs;
+      }
+      ''
+        ${environment}
 
-    # Passing a file on argv is a different lazy-loading path from :edit.
-    printf 'int main(void) { return 0; }\n' > "$TMPDIR/workbench-startup.c"
-    NVIM_TEST_FILE="${testPath "document_startup"}" ${normalNvim} --headless \
-      ${offlineFixture} "$TMPDIR/workbench-startup.c" -c 'luafile ${configDir}/tests/run.lua'
+        # Server definitions come from generated language data through
+        # vim.lsp.config/enable; the deprecated lspconfig module API is forbidden.
+        if grep -RIn 'require("lspconfig")' ${./config} > "$TMPDIR/lspconfig-hits"; then
+          cat "$TMPDIR/lspconfig-hits" >&2
+          echo "legacy lspconfig API is forbidden" >&2
+          exit 1
+        fi
 
-    # Real LSP attach samples: pinned servers come from nativeBuildInputs.
-    for sample in lua cpp python toml markdown nix tex rust go; do
-      NVIM_SAMPLE="$sample" NVIM_TEST_FILE="${testPath "samples"}" ${normalNvim} --headless \
-        ${offlineFixture} -c 'luafile ${configDir}/tests/run.lua'
-    done
+        # 13-filetype matrix with the observer and server log classification.
+        for sample in tsx ts c h nix lua md py json yaml sh make cmake; do
+          NVIM_SAMPLE="$sample" NVIM_TEST_FILE="${testPath "selfcheck_languages"}" \
+            ${normalNvim} --headless ${errorObserver} ${offlineFixture} \
+            -c 'luafile ${configDir}/tests/run.lua'
+          ${jqBin} -e '[.events[] | select(.level >= 4)] | length == 0' "$XDG_STATE_HOME/nvim/selfcheck.json"
+        done
 
-    NVIM_LSP_INTEGRATION=1 ${runTest "lsp"}
-  '';
+        # Passing a file on argv is a different lazy-loading path from :edit.
+        printf 'int main(void) { return 0; }\n' > "$TMPDIR/workbench-startup.c"
+        NVIM_TEST_FILE="${testPath "document_startup"}" ${normalNvim} --headless \
+          ${offlineFixture} "$TMPDIR/workbench-startup.c" -c 'luafile ${configDir}/tests/run.lua'
+
+        # Real LSP attach samples: pinned servers come from nativeBuildInputs.
+        for sample in lua cpp python toml markdown nix tex rust go; do
+          NVIM_SAMPLE="$sample" NVIM_TEST_FILE="${testPath "samples"}" ${normalNvim} --headless \
+            ${offlineFixture} -c 'luafile ${configDir}/tests/run.lua'
+        done
+
+        NVIM_LSP_INTEGRATION=1 ${runTest "lsp"}
+
+        NVIM_LSP_AUDIT_REPORT="$TMPDIR/lsp-contract.json" \
+          NVIM_TEST_FILE="${testPath "lsp_contract"}" ${normalNvim} --headless \
+          ${offlineFixture} -c 'luafile ${configDir}/tests/run.lua'
+        test -s "$TMPDIR/lsp-contract.json"
+
+        {
+          echo "neovim-lsp: ${lib.concatStringsSep " " domainTests.lsp}"
+          cat "$TMPDIR/lsp-contract.json"
+        } > "$out"
+      '';
 
   integrationsCheck = mkDomainCheck "integrations" ''
     ${runAll runTest [
@@ -599,6 +639,22 @@ let
         cp "$NVIM_HEALTH_REPORT" "$out"
       '';
 
+  # Minimal package profile: the debug tool closure is gone, while startup,
+  # plugins, LSP and formatting keep working and debug actions explain the gap.
+  minimalCheck =
+    pkgs.runCommand "neovim-minimal-check"
+      {
+        nativeBuildInputs = [ pkgs.jq ];
+      }
+      ''
+        ${environment}
+        NVIM_TEST_FILE="${minimalConfigDir}/tests/wrapper.lua" NVIM_CHECK_MODE=minimal \
+          ${minimalNvim} --headless ${offlineFixture} -c 'luafile ${minimalConfigDir}/tests/run.lua'
+        NVIM_TEST_FILE="${minimalConfigDir}/tests/minimal.lua" ${minimalNvim} --headless \
+          ${offlineFixture} -c 'luafile ${minimalConfigDir}/tests/run.lua'
+        echo "neovim-minimal: wrapper mode and debug-unavailable contract passed" > "$out"
+      '';
+
   domainChecks = {
     core = coreCheck;
     editing = editingCheck;
@@ -611,6 +667,7 @@ let
     startup-budget = startupBudgetCheck;
     manifest = manifestCheck;
     health = healthCheck;
+    minimal = minimalCheck;
   };
   allChecks = domainChecks // infrastructureChecks;
 in

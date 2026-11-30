@@ -54,13 +54,15 @@
             mayonVoice = import ../packages/mayon-voice { pkgs = final; };
             # Explicit exceptions to stable; each consumer uses this shared instance.
             unstable = {
-              # unstable: Neovim 0.12.6 fixes TUI/runtime issues after stable 0.12.4.
+              # unstable: Neovim 0.12.6 fixes TUI/runtime issues after stable 0.12.4
+              # (the locked stable nixpkgs still ships 0.12.4).
               inherit (u) neovim-unwrapped;
               # New official QQ release and its compatibility fixes.
               inherit (u) qq;
               # Stable still has the older official Linux client.
               inherit (u) wechat;
-              # Stable CodeCompanion 19.13 lacks the ACP fixes; the editor uses the reviewed v20 API.
+              # Stable CodeCompanion 19.13.0 lacks the ACP fixes; the editor uses
+              # the reviewed 20.2.0 API instead of downgrading the plugin.
               codecompanion-nvim = u.vimPlugins.codecompanion-nvim;
               # Unstable provides the Legion 0.1.4 fan-table fix (83DG/NMCN).
               # Its kernel is currently the same 6.18.64 release as stable;

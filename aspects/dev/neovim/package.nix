@@ -3,6 +3,9 @@
   palette,
   contributions,
   nixOptions ? null,
+  # full keeps the debug stack; minimal drops its tool closure and lets the
+  # debug feature report the missing tools instead of failing (see README).
+  profile ? "full",
 }:
 
 let
@@ -13,7 +16,7 @@ let
     lua = pkgs.luajit;
   };
   languages = (import ../languages/contract.nix { inherit (pkgs) lib; }).collect contributions;
-  debugTools = import ./debug-tools.nix { inherit pkgs; };
+  debugTools = import ./debug-tools.nix { inherit pkgs profile; };
   pluginSet = import ./plugins.nix { inherit pkgs; };
   generated = import ./generated.nix {
     inherit
@@ -66,21 +69,25 @@ let
     test -s "$out/lua/mayon/generated_highlights.lua"
 
   '';
+  # PATH tools are part of the editor contract: keep one entry per actual
+  # runtime consumer (see the feature README "PATH tools" table). nodejs and
+  # lsof were removed in P3 -- packaged language servers bundle their own Node
+  # runtime and nothing spawns `lsof`. The sqlite CLI stays: CodeCompanion's
+  # health probe reports it when absent (it reads Copilot tokens from the
+  # database) and that WARNING is not worth accepting as the permanent baseline.
   editorTools = with pkgs; [
-    file
-    curl
-    tree-sitter
-    fd
-    ripgrep
-    lazygit
-    yazi
-    trash-cli
-    nodejs
-    tmux
-    procps
-    lsof
-    wl-clipboard
-    sqlite
+    file # CodeCompanion attachment MIME detection
+    curl # CodeCompanion/minuet HTTP transport and nvim-treesitter health
+    tree-sitter # nvim-treesitter health requirement (no install API is exposed)
+    fd # Snacks picker file/explorer source
+    ripgrep # Snacks grep, :Urls and project text search
+    lazygit # <leader>gg through Snacks.lazygit
+    yazi # yazi.nvim file manager
+    trash-cli # fileops rename/delete trash path
+    tmux # smart-splits multiplexer integration
+    procps # nvim-dap process picker (ps)
+    wl-clipboard # Wayland clipboard provider and img-clip paste
+    sqlite # CodeCompanion health-probed optional Copilot token reader
   ];
 
   mkNeovim =

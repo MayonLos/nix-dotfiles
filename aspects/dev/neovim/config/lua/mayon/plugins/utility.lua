@@ -6,9 +6,27 @@ local function todo_picker()
 	})
 end
 
+-- Debug entry points go through the feature's availability check first: the
+-- minimal package profile keeps these mappings discoverable but explains the
+-- missing debugger instead of calling into an unconfigured nvim-dap.
+local function debug_available()
+	return require("mayon.features.debug").ensure() ~= nil
+end
+
 local function debug_action(method)
 	return function()
-		require("dap")[method]()
+		local dap = require("mayon.features.debug").ensure()
+		if dap then
+			dap[method]()
+		end
+	end
+end
+
+local function debug_view(callback)
+	return function()
+		if debug_available() then
+			callback()
+		end
 	end
 end
 
@@ -58,31 +76,31 @@ return {
 			},
 			{
 				"<leader>du",
-				function()
+				debug_view(function()
 					require("dap-view").toggle()
-				end,
+				end),
 				desc = "Toggle debug panel",
 			},
 			{
 				"<leader>dr",
-				function()
+				debug_view(function()
 					require("dap-view").open()
 					require("dap-view").jump_to_view("repl")
-				end,
+				end),
 				desc = "Open debug REPL",
 			},
 			{
 				"<leader>dh",
-				function()
+				debug_view(function()
 					require("dap.ui.widgets").hover(nil, { border = require("mayon.util").border })
-				end,
+				end),
 				desc = "Inspect value",
 			},
 			{
 				"<leader>de",
-				function()
+				debug_view(function()
 					require("dap-view").add_expr()
-				end,
+				end),
 				desc = "Add watch expression",
 			},
 			{

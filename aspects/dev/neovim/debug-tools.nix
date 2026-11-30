@@ -1,4 +1,11 @@
-{ pkgs }:
+{
+  pkgs,
+  profile ? "full",
+}:
+assert builtins.elem profile [
+  "full"
+  "minimal"
+];
 let
   # Keep the locked binary/ABI; patch only its DAP Python data, with a checked
   # source hunk. Remote disconnect(false) must detach instead of killing.
@@ -31,24 +38,34 @@ let
     echo '}' >> "$out/bundles.lua"
   '';
 in
-{
-  tools = {
-    gdb = "${gdb}/bin/gdb";
-    codelldb = "${codelldb}/bin/codelldb";
-    probe_rs = "${pkgs.probe-rs-tools}/bin/probe-rs";
-    debugpy_python = "${python}/bin/python3";
-    python = "${pkgs.python3}/bin/python3";
-    java_debug_manifest = "${bundles}/bundles.lua";
-    jdtls = "${pkgs.jdt-language-server}/bin/jdtls";
-    java = "${pkgs.jdk}/bin/java";
-  };
-  versions = {
-    gdb = pkgs.gdb.version;
-    codelldb = codelldb.version;
-    probe_rs = pkgs.probe-rs-tools.version;
-    debugpy = pkgs.python3Packages.debugpy.version;
-    java_debug = extensions.vscode-java-debug.version;
-    java_test = extensions.vscode-java-test.version;
-    jdtls = pkgs.jdt-language-server.version;
-  };
-}
+if profile == "minimal" then
+  # The debug stack is the dominant part of the editor closure (GDB+codelldb,
+  # probe-rs, debugpy, jdtls and the JDK). Minimal keeps the same Lua config and
+  # plugin payloads so debug entry points stay discoverable and explain the
+  # missing tools instead of failing, but injects no tool paths and no versions.
+  {
+    tools = { };
+    versions = { };
+  }
+else
+  {
+    tools = {
+      gdb = "${gdb}/bin/gdb";
+      codelldb = "${codelldb}/bin/codelldb";
+      probe_rs = "${pkgs.probe-rs-tools}/bin/probe-rs";
+      debugpy_python = "${python}/bin/python3";
+      python = "${pkgs.python3}/bin/python3";
+      java_debug_manifest = "${bundles}/bundles.lua";
+      jdtls = "${pkgs.jdt-language-server}/bin/jdtls";
+      java = "${pkgs.jdk}/bin/java";
+    };
+    versions = {
+      gdb = pkgs.gdb.version;
+      codelldb = codelldb.version;
+      probe_rs = pkgs.probe-rs-tools.version;
+      debugpy = pkgs.python3Packages.debugpy.version;
+      java_debug = extensions.vscode-java-debug.version;
+      java_test = extensions.vscode-java-test.version;
+      jdtls = pkgs.jdt-language-server.version;
+    };
+  }

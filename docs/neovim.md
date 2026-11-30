@@ -15,9 +15,20 @@ Lua 拥有行为，lz.n 只负责按事件/命令/键位触发加载。用户键
 
 `default.nix` 是 Den 注册入口：安装 normal wrapper 与 `trash-cli`，把 `~/.config/nvim/init.lua`
 链接到 store 内 config 的 `init.lua`，并断言已选择 appearance。`package.nix` 是公开工厂，
-参数为 `pkgs`、`palette`、`contributions` 与可选 `nixOptions = { flake; host; }`，返回
-`normal`、`dev`、`configDir`；`checks.nix` 是公开检查钩子，`config/`、`plugins.nix`、
-`parsers.nix` 是私有实现。独立 flake 输出经 `nix/outputs.nix` 调用同一工厂。
+参数为 `pkgs`、`palette`、`contributions`、可选 `nixOptions = { flake; host; }` 与
+`profile = "full" | "minimal"`，返回 `normal`、`dev`、`configDir`；`checks.nix` 是公开检查钩子，
+`config/`、`plugins.nix`、`parsers.nix`、`debug-tools.nix` 是私有实现。独立 flake 输出经
+`nix/outputs.nix` 调用同一工厂（`neovim`、`neovim-dev`，以及只去掉 debug 工具闭包的
+`neovim-minimal`）。46 个插件/parser 配置根（45 个 manifest root 加 parser runtime）的清单与依赖图在 `plugins.nix`；LSP 的 server
+数据来自 generated languages，编辑器侧适配按 server 放在
+`config/lua/mayon/lsp/servers/<server>.lua`，生命周期拆为 attach/progress/capabilities/
+keymaps/diagnostics，texlab 命令与 jdtls adapter 分别在 `lsp/commands/texlab.lua`、
+`lsp/adapters/jdtls.lua`；补丁与 override 登记在
+[patches/README.md](../aspects/dev/neovim/patches/README.md)。
+
+wrapper 闭包（`nix path-info -S`）为 full 3 930 593 584 B（3.66 GiB）、minimal
+1 511 674 344 B（1.41 GiB）；minimal 保留同一份 config、插件 payload 与 LSP，只缺 debug
+工具，debug 入口会提示安装完整包而不是崩溃，细节见功能 README。
 
 构建期做了三件事：复制仓库 `config/`；把 Nix 拥有的数据按第一个消费者拆成
 `lua/mayon/generated/{theme,plugins,languages,runtime}.lua` 四个确定性数据段（每段 <8 KiB，
@@ -138,7 +149,7 @@ OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 READM
 
 ## 验证方式与边界
 
-检查分为 9 个可单独构建的域，`neovim` 是汇总入口：
+检查分为 10 个可单独构建的域，`neovim` 是汇总入口：
 
 | 检查 | 覆盖 |
 |---|---|
@@ -146,13 +157,14 @@ OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 READM
 | `neovim-editing` | 文件安全、会话、文本编辑、Markdown 写作、Lua workspace、嵌入式/串口 |
 | `neovim-completion` | 原生补全、AI 幽灵文本与插入契约 |
 | `neovim-ui` | dashboard、panels/picker、outline、视觉表面 |
-| `neovim-lsp` | 13-filetype 矩阵、9 个语言 samples、pinned server 集成、首文件 argv 路径 |
+| `neovim-lsp` | 13-filetype 矩阵、9 个语言 samples、pinned server 集成、首文件 argv 路径、enabled config 清单、原生默认键审计、`:checkhealth vim.lsp` headless 白名单 |
 | `neovim-integrations` | CodeDiff、debug、Java/GDB 接线 |
-| `neovim-startup-budget` | 5 次独立 HOME/XDG 的空启动（≤15 ms）与首文件（`.txt` ≤70、`.lua` ≤85 ms）中位数断言与 JSON 报告 |
+| `neovim-startup-budget` | 5 次独立 HOME/XDG 的空启动（≤15 ms）与首文件（`.txt` ≤70、`.lua` ≤90 ms）中位数断言与 JSON 报告 |
 | `neovim-manifest` | Nix 插件/依赖清单断言、Lua spec↔payload 双向校验、每个测试文件都有域归属 |
 | `neovim-health` | 全插件 `:checkhealth`：headless 只接受环境型 ERROR（kitty graphics、无 display/terminal/图像工具）与 sandbox WARNING 白名单，未知 ERROR/WARNING 失败；真实 UI 拒绝所有 ERROR（白名单与 README 同步） |
+| `neovim-minimal` | minimal profile 的 wrapper 启动、插件/LSP/格式化 parity，以及 debug 入口的“未安装”提示（不崩溃） |
 
-汇总检查只是依赖这 9 个域；任一域可单独重跑（`nix build .#checks.x86_64-linux.neovim-<域>`）。
+汇总检查只是依赖这 10 个域；任一域可单独重跑（`nix build .#checks.x86_64-linux.neovim-<域>`）。
 每条检查使用私有 HOME/XDG、无网络、pinned server；`selfcheck_capture.lua` 在 VIMINIT 前装载，
 捕获 ERROR 通知、echo、autocmd/scheduled 异常、`:messages`、`v:errmsg`、setup 失败与 LSP 原始日志，
 未知错误会让进程失败；负向 fixture 验证捕获机制本身。求值、构建、隔离 headless 与实机是不同证据

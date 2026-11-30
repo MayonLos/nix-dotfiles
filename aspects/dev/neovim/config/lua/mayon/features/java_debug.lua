@@ -77,7 +77,9 @@ function M.setup_dap(options)
 end
 
 local function run_test(method)
-	require("mayon.features.debug").ensure()
+	if not require("mayon.features.debug").ensure() then
+		return false
+	end
 	if not M.setup_dap() then
 		vim.notify("Java debug bundles or the DAP feature are unavailable", vim.log.levels.WARN, { title = "Java DAP" })
 		return false

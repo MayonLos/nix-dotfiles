@@ -6,16 +6,28 @@ _: {
       contributions =
         builtins.attrValues
           (import ../aspects/dev/languages/contract.nix { inherit (pkgs) lib; }).defaults;
-      neovim = import ../aspects/dev/neovim/package.nix {
-        inherit
-          pkgs
-          palette
-          contributions
-          ;
-      };
+      mkNeovim =
+        extra:
+        import ../aspects/dev/neovim/package.nix (
+          {
+            inherit
+              pkgs
+              palette
+              contributions
+              ;
+          }
+          // extra
+        );
+      neovim = mkNeovim { };
+      # Same factory without the debug tool closure: debug actions report the
+      # missing profile instead of failing. Useful for remote/minimal hosts.
+      neovim-minimal = mkNeovim { profile = "minimal"; };
     in
     {
-      packages.neovim = neovim.normal;
-      packages.neovim-dev = neovim.dev;
+      packages = {
+        neovim = neovim.normal;
+        neovim-dev = neovim.dev;
+        neovim-minimal = neovim-minimal.normal;
+      };
     };
 }

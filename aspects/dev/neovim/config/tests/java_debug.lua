@@ -142,6 +142,7 @@ package.loaded["mayon.features.debug"] = {
 	ensure = function()
 		ensure_calls = ensure_calls + 1
 		package.loaded.dap = fake_dap
+		return fake_dap
 	end,
 }
 assert(java_debug.test_class() == "class", "test_class should delegate to nvim-jdtls")

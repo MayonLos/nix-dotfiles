@@ -171,15 +171,17 @@ local ok, err = xpcall(function()
 	runtime_data.nix_options = { flake = checkout_root, host = "nixos-btw" }
 	vim.env.NVIM_CONFIG_DIR = active_config_dir
 	assert(
-		config_workspace_roots.root_for_path(active_config_dir .. "/lua/mayon/lsp/servers.lua")
+		config_workspace_roots.root_for_path(active_config_dir .. "/lua/mayon/lsp/servers/init.lua")
 			== normalized_store_config_dir
 	)
-	assert(config_workspace_roots.root_for_path(config_dir .. "/lua/mayon/lsp/servers.lua") == normalized_config_dir)
+	assert(
+		config_workspace_roots.root_for_path(config_dir .. "/lua/mayon/lsp/servers/init.lua") == normalized_config_dir
+	)
 	assert(
 		config_workspace_roots.root_for_path(checkout_root .. "/aspects/dev/neovim/README.md") == nil,
 		"the config roots must not expand to the full repository"
 	)
-	local store_buf, store_client = open_existing_lua(active_config_dir .. "/lua/mayon/lsp/servers.lua")
+	local store_buf, store_client = open_existing_lua(active_config_dir .. "/lua/mayon/lsp/servers/init.lua")
 	assert(
 		vim.fs.normalize(store_client.root_dir) == normalized_store_config_dir,
 		"the package's immutable store config must have a scoped LuaLS workspace"
