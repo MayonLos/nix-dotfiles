@@ -22,6 +22,8 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 | MCP | `mayon-mcp` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
 | 笔记 | `mayon-notes [--vault PATH]` | — | 随 `pkgs.mayonTui.tools` 安装 | 只读 vault；inbox 日记追加 |
 | 本地 AI | `mayon-ai [--check\|--ask]` | — | 随 `pkgs.mayonTui.tools` 安装 | 只读 `~/.config/mayon-ai/config.toml` |
+| 网络诊断 | `mayon-net [--json]` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
+| 备份概览 | `mayon-backup [--json]` | — | 随 `pkgs.mayonTui.tools` 安装 | 只读 `~/.config/mayon-backup/config.toml` |
 | Bilibili | `bilitui-mayon` | `Super+Shift+B` | `pkgs.bilitui` | `~/.local/share/bilitui/`、`~/.config/bilitui/`、`~/Videos/Bilibili/` |
 | 语音输入 | `mayon-voice {toggle,start,stop,status,llm-check,models fetch}` | 专用键，松开触发 | `pkgs.mayonVoice` | `~/.local/share/mayon-voice/models/`、`~/.config/mayon-voice/llm.toml` |
 
@@ -65,6 +67,14 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 ## 本地 AI（mayon-ai）
 
 `mayon-ai` 连接用户自己启动的本机 llama.cpp `llama-server`（OpenAI 兼容）：校验 `/v1/models`、流式多轮对话、Esc 取消、`wl-copy` 复制最后回答，`--check`/`--ask` 提供非交互诊断与提问。只读 `~/.config/mayon-ai/config.toml`，不写历史/缓存，不发 API key，无遥测；服务未启动时给出中文错误与启动建议。见 `packages/mayon-tui/crates/ai/README.md`。
+
+## 网络诊断（mayon-net）
+
+`mayon-net` 只读展示本机链路与地址、默认路由/网关、`/etc/resolv.conf` 的 DNS、Wi-Fi 信号（可选 `iw` 补 SSID）和 `mayon-tools ports --json` 的监听端口摘要；只有按 `p` 才执行一次有界 `ping -c 1 -W 2 <gateway>`。启动与 `--json` 不发送任何包，不需要 root，不写配置/缓存/路由；`--json` 结构稳定，`--ports-json PATH` 可注入离线端口数据。见 `packages/mayon-tui/crates/net/README.md`。
+
+## 备份概览（mayon-backup）
+
+`mayon-backup` 是 restic 的只读概览：读取用户所有、程序只读的 `~/.config/mayon-backup/config.toml`（`repo` 必填，`password_file`/`host`/`newest_max_age_hours` 可选），执行 `restic snapshots --json` 与 `restic stats --json`，展示快照数量、最新/最旧时间、主机/标签、数据量、超龄告警与仓库所在文件系统剩余空间；绝不执行 backup/restore/forget/prune/check，也不写配置/缓存/状态。`--json` 稳定输出，`--config PATH`、`--restic PATH` 可覆盖；本机当前未安装 restic、也未配置仓库，默认显示空状态与配置示例。见 `packages/mayon-tui/crates/backup/README.md`。
 
 ## 已移除（不要找也不要恢复接线）
 
