@@ -988,6 +988,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "mayon-backup"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "crossterm 0.29.0",
+ "futures-util",
+ "mayon-ui",
+ "ratatui",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "mayon-doctor"
 version = "0.1.0"
 
@@ -1004,6 +1018,20 @@ name = "mayon-mcp"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "mayon-net"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "crossterm 0.29.0",
+ "futures-util",
+ "mayon-ui",
+ "ratatui",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
