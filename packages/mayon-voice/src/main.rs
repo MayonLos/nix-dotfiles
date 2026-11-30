@@ -22,7 +22,7 @@ static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(
 extern "C" fn stop_signal(_: libc::c_int) {
     STOP.store(true, std::sync::atomic::Ordering::Relaxed);
 }
-use mayon_voice::{client, runtime, socket_path, Config, Result};
+use mayon_voice::{client, llm, runtime, socket_path, Config, Result};
 
 fn engine_script(name: &str) -> PathBuf {
     env::var_os("MAYON_VOICE_ENGINE_DIR")
@@ -192,6 +192,25 @@ fn polish(text: &str, config: &Config) -> String {
             .into())
     })();
     result.unwrap_or_else(|_| text.into())
+}
+/// Prefer the local LLM when it is enabled and fall back to the legacy DeepSeek
+/// helper only when it is not. Any local failure keeps the raw ASR text and
+/// logs one readable reason, so voice input never blocks on the model.
+fn postprocess(text: &str, config: &Config, local: Option<&llm::LlmConfig>) -> String {
+    if text.trim().is_empty() {
+        return text.into();
+    }
+    if let Some(config_llm) = local.filter(|candidate| candidate.enabled) {
+        match llm::process(config_llm, text, &config.hotwords) {
+            Ok(processed) if !processed.trim().is_empty() => return processed,
+            Ok(_) => eprintln!("mayon-voice: 本地 LLM 返回空文本；使用原始识别文本"),
+            Err(error) => {
+                eprintln!("mayon-voice: 本地 LLM 后处理失败（{error}）；使用原始识别文本")
+            }
+        }
+        return text.into();
+    }
+    polish(text, config)
 }
 fn run_input(program: &str, args: &[&str], input: &str) -> Result<bool> {
     let mut child = Command::new(program)
@@ -384,6 +403,13 @@ fn daemon() -> Result<()> {
         libc::signal(libc::SIGINT, stop_signal as *const () as usize);
     }
     let config = Config::load()?;
+    let llm = match llm::LlmConfig::load() {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("mayon-voice: 本地 LLM 配置不可用（{error}）；已禁用本地后处理");
+            None
+        }
+    };
     let (socket, _socket_cleanup) = listener()?;
     notifications::startup();
     for entry in fs::read_dir(runtime()?)? {
@@ -402,6 +428,7 @@ fn daemon() -> Result<()> {
     let (tasks, rx) = mpsc::channel::<(PathBuf, String)>();
     let (results, completed) = mpsc::channel::<std::result::Result<String, String>>();
     let c = config.clone();
+    let llm_config = llm.clone();
     let worker = thread::spawn(move || {
         let mut engine: Option<Engine> = None;
         for (wav, focus) in rx {
@@ -413,7 +440,7 @@ fn daemon() -> Result<()> {
                     .as_mut()
                     .ok_or("engine")?
                     .transcribe(&wav, &c.hotwords)?;
-                let text = polish(&text, &c);
+                let text = postprocess(&text, &c, llm_config.as_ref());
                 deliver(&text, &c.delivery, &focus)
             })();
             let _ = fs::remove_file(wav);
@@ -567,6 +594,56 @@ fn finish(
     }
     Ok(())
 }
+fn llm_check() -> Result<()> {
+    let path = mayon_voice::config_dir().join("llm.toml");
+    println!("配置文件：{}（只读）", path.display());
+    match llm::LlmConfig::load() {
+        Ok(None) => {
+            println!("未找到 llm.toml；本地 LLM 后处理默认关闭（可选）。");
+            println!("\n示例：\n{}", llm::sample_toml());
+        }
+        Err(error) => {
+            eprintln!("配置错误：{error}");
+            std::process::exit(1);
+        }
+        Ok(Some(config)) => {
+            if !config.enabled {
+                println!("enabled = false；未发起网络请求。");
+                return Ok(());
+            }
+            println!("enabled = true");
+            println!("endpoint：{}", config.endpoint);
+            println!("model：{}", config.model);
+            println!(
+                "mode：{} · direction：{}",
+                config.mode.as_str(),
+                config.direction.as_str()
+            );
+            println!("timeout：{} ms", config.timeout_ms);
+            match llm::check(&config) {
+                Ok(models) => {
+                    if models.is_empty() {
+                        println!("连接成功：/v1/models 返回空模型列表");
+                    } else {
+                        println!("连接成功：/v1/models 返回 {} 个模型", models.len());
+                        println!("模型列表：{}", models.join(", "));
+                    }
+                    if !models.iter().any(|model| model == config.model.trim()) {
+                        eprintln!(
+                            "注意：服务端模型列表中没有 `{}`；llama.cpp 通常按已加载模型忽略该字段。",
+                            config.model
+                        );
+                    }
+                }
+                Err(error) => {
+                    eprintln!("连接失败：{error}");
+                    std::process::exit(1);
+                }
+            }
+        }
+    }
+    Ok(())
+}
 fn main() -> Result<()> {
     match env::args().nth(1).as_deref() {
         Some("daemon") => daemon(),
@@ -613,8 +690,9 @@ fn main() -> Result<()> {
             println!("{}", toml::to_string_pretty(&Config::default())?);
             Ok(())
         }
+        Some("llm-check") => llm_check(),
         _ => {
-            println!("mayon-voice toggle|start|stop|status|config|models fetch\n本地语音输入 · 默认 CPU · 配置 ~/.config/mayon-voice/config.toml");
+            println!("mayon-voice toggle|start|stop|status|config|llm-check|models fetch\n本地语音输入 · 默认 CPU · 配置 ~/.config/mayon-voice/config.toml");
             Ok(())
         }
     }
@@ -719,5 +797,41 @@ mod tests {
         // The worker owns and deletes the file now; dropping Capture must not.
         assert!(path.exists());
         std::fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn postprocess_keeps_raw_text_when_the_local_llm_is_disabled() {
+        let config = Config::default();
+        let local = llm::LlmConfig {
+            enabled: false,
+            ..llm::LlmConfig::default()
+        };
+        assert_eq!(postprocess("原始文本", &config, Some(&local)), "原始文本");
+    }
+    #[test]
+    fn postprocess_ignores_blank_text_without_dialing() {
+        let local = llm::LlmConfig {
+            enabled: true,
+            endpoint: "http://127.0.0.1:1".into(),
+            model: "test-model".into(),
+            ..llm::LlmConfig::default()
+        };
+        assert_eq!(postprocess(" \n", &Config::default(), Some(&local)), " \n");
+    }
+    #[test]
+    fn postprocess_falls_back_when_the_endpoint_is_unreachable() {
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let endpoint = format!("http://{}", listener.local_addr().unwrap());
+        drop(listener);
+        let local = llm::LlmConfig {
+            enabled: true,
+            endpoint,
+            model: "test-model".into(),
+            timeout_ms: 300,
+            ..llm::LlmConfig::default()
+        };
+        assert_eq!(
+            postprocess("原始文本", &Config::default(), Some(&local)),
+            "原始文本"
+        );
     }
 }

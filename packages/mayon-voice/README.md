@@ -1,10 +1,10 @@
 # mayon-voice
 
 本地中文语音输入。Rust 管理 socket activation、PipeWire 录音、状态通知、焦点保护、
-上屏及空闲退出；Python 只承载 sherpa-onnx 官方绑定及可选 DeepSeek HTTP 调用。
+上屏及空闲退出；Python 只承载 sherpa-onnx 官方绑定；可选的本地 LLM 后处理由 Rust 直连用户自己的 llama.cpp（旧 DeepSeek 润色 helper 保留为兼容路径）。
 这避开自建 ONNX/CUDA FFI；默认使用 nixpkgs CPU 构建，不加载 CUDA、不探测 NVIDIA。
 公开包工厂：`default.nix { pkgs }`；公开输出 `pkgs.mayonVoice` 和
-`pkgs.mayonVoice.fcitxAddon`。公开 Rust 库 `mayon_voice` 导出 `Config`、XDG 路径和 `client` / `client_with_timeout`；工具箱通过这套 socket API 查看状态，daemon 不再依赖 TUI 库。
+`pkgs.mayonVoice.fcitxAddon`。公开 Rust 库 `mayon_voice` 导出 `Config`、XDG 路径、`client` / `client_with_timeout` 以及只读的 `llm` 后处理模块；工具箱通过这套 socket API 查看状态，daemon 不再依赖 TUI 库。
 
 ## 使用
 
@@ -18,6 +18,7 @@ mayon-voice toggle
 mayon-voice status       # JSON；不包含转写正文
 mayon-tools voice       # 工具箱的中文状态页；通过现有 socket 通信
 mayon-voice config       # 输出默认 TOML，用户自行保存修改
+mayon-voice llm-check    # 本地 LLM 后处理诊断（可选；不写配置）
 ```
 
 `start`/`stop` 幂等；识别期间不允许开始第二次录音。`toggle` 在 500ms 内重复收到时忽略并刷新防抖窗口，长按持续重复不会反复开启/结束；显式 `start` / `stop` 不经过防抖。识别期间的再次操作只发送一次“正在识别”提示，完成后重置。录音最长默认 120 秒（可设 1–600），
@@ -88,13 +89,56 @@ wtype 成功退出不能证明应用收到了文字，尤其 XWayland；因此�
 也不在其后自动复制/粘贴重复文本。没有能保证“所有程序”的通用上屏协议：Fcitx 正常
 注册的应用可直接提交，其余依赖手动粘贴。真实 QQ/微信还需应用后现场核验。
 
-## 可选润色
+## 可选润色（旧 DeepSeek 路径）
 
 `polish = true` 才向固定 `https://api.deepseek.com/chat/completions` 发送当前句子及热词。
 这会使文本离开设备；录音始终不上传。密钥只通过 `key_file` 运行时文件读取，
 沿用 inventory 的 sops secret owner/mode（不修改既有秘密声明）。不从环境获取 token，
 不在 Nix、store、命令参数、通知或日志包含 key。主进程以 3 秒 deadline 约束 helper，
 超时、认证失败或响应异常均返回原文；默认关闭。没有读取真实凭据做联网验证。
+若 `~/.config/mayon-voice/llm.toml` 已启用本地后处理，当前句子只走本地 LLM，
+不会再调用 DeepSeek（避免同一句话被重复外发）。
+
+## 本地 LLM 后处理（可选，无需密钥）
+
+`~/.config/mayon-voice/llm.toml` 归用户所有，程序只读；文件缺失时功能关闭且不联网。
+修改在下次 daemon 启动读取。示例（`mayon-voice llm-check` 在文件缺失时也会打印）：
+
+```toml
+enabled = true
+endpoint = "http://127.0.0.1:8080"
+model = "Qwen3.5-9B-Q4_K_M.gguf"
+mode = "polish"        # polish | translate
+direction = "auto"     # auto | zh-en | en-zh（仅 translate 使用）
+timeout_ms = 5000      # 100..=120000
+```
+
+- `endpoint` 只支持 `http://`（本机 llama.cpp 默认无 TLS；代码不支持 https、代理或证书配置）。
+  省略路径时自动使用 `/v1/chat/completions`，并从同一地址派生 `GET /v1/models` 供诊断使用。
+  启动服务示例：
+  `llama-server -m ~/.local/share/llama-cpp/models/<model>.gguf --host 127.0.0.1 --port 8080 -c 8192 --reasoning off`。
+- `mode = "polish"` 做轻量整理（标点、口头语、明显同音错字）；`mode = "translate"` 翻译，
+  `direction = "auto"` 依据识别文本是否含 CJK 字符决定 zh-en / en-zh。
+- 热词沿用 `config.toml` 的 `hotwords`，以提示词形式注入（最多 100 个）；模型仍可能不采用。
+- **严格兜底**：超时、连接失败、HTTP 非 200、响应不是 JSON、缺少 content、清洗后为空，
+  都交付原始 ASR 文本，并在 systemd journal 记录一行可读原因（不含正文）。上屏最多等待
+  `timeout_ms`；本地模式失败不会回退到 DeepSeek。
+- 语音输入本身不受影响：后处理在现有 worker 线程内进行，daemon 的 socket/status 仍可响应。
+
+诊断：
+
+```sh
+mayon-voice llm-check
+```
+
+未找到 `llm.toml` 时打印示例并以 0 退出；`enabled = false` 时不发起任何网络请求；
+配置错误或 `GET /v1/models` 失败时打印原因并以 1 退出。成功时列出模型数量与列表；
+如果配置的 `model` 不在列表中只提示，不阻止使用（llama.cpp 通常按已加载模型忽略该字段）。
+
+本地冒烟（2026-11-30）：`mayon-voice llm-check` 对真实 llama-server（Qwen3.5-9B，`127.0.0.1:18080`）
+返回 1 个模型并退出 0；服务不可达时退出 1 并打印连接错误；`enabled = false` 与缺失配置均不联网。
+超时/HTTP 错误/空响应的原文回退由 `cargo test` 的本地 mock HTTP 覆盖。未验证真实麦克风链路下的
+端到端润色/翻译，以及不同模型对提示词的遵循程度。
 
 ## 开发与验证
 

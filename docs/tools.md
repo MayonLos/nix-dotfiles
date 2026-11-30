@@ -23,7 +23,7 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 | 笔记 | `mayon-notes [--vault PATH]` | — | 随 `pkgs.mayonTui.tools` 安装 | 只读 vault；inbox 日记追加 |
 | 本地 AI | `mayon-ai [--check\|--ask]` | — | 随 `pkgs.mayonTui.tools` 安装 | 只读 `~/.config/mayon-ai/config.toml` |
 | Bilibili | `bilitui-mayon` | `Super+Shift+B` | `pkgs.bilitui` | `~/.local/share/bilitui/`、`~/.config/bilitui/`、`~/Videos/Bilibili/` |
-| 语音输入 | `mayon-voice {toggle,start,stop,status,models fetch}` | 专用键，松开触发 | `pkgs.mayonVoice` | `~/.local/share/mayon-voice/models/` |
+| 语音输入 | `mayon-voice {toggle,start,stop,status,llm-check,models fetch}` | 专用键，松开触发 | `pkgs.mayonVoice` | `~/.local/share/mayon-voice/models/`、`~/.config/mayon-voice/llm.toml` |
 
 工具箱页签：
 

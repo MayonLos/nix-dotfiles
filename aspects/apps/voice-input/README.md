@@ -16,7 +16,7 @@ socket 随所选图形 target 启停，`0600`；service 无登录 wants，仅 so
 拥有文件：仅包内 immutable 程序、addon、用户 unit 声明。配置
 `~/.config/mayon-voice/config.toml`、模型 `~/.local/share/mayon-voice/models/`
 归用户，运行时音频/socket 放 `%t/mayon-voice/`。不读取/写入应用历史、词库或认证。
-润色默认关闭；启用后只读既有 sops runtime key，明文不进入 store。
+润色默认关闭：本地 LLM 后处理（`~/.config/mayon-voice/llm.toml`）不需要密钥，只连用户配置的本机 http 服务，失败回落原文；旧 DeepSeek 润色仍只读既有 sops runtime key，明文不进入 store，且本地模式启用时不再外发。
 完整配置、权限、clipboard 回退取舍、秘密边界和开发命令见
 [公开程序说明](../../../packages/mayon-voice/README.md)。
 
