@@ -17,7 +17,8 @@ use ratatui::{
 use serde::Serialize;
 use std::{
     collections::HashMap,
-    env, fs, io,
+    env, fs,
+    io::{self, IsTerminal},
     path::Path,
     time::{Duration, Instant},
 };
@@ -128,11 +129,13 @@ struct ProcContext {
     ticks: f64,
 }
 impl ProcContext {
-    fn load() -> Self {
-        let users = fs::read_to_string("/etc/passwd")
+    /// `proc_root` is a `/proc`-like tree; taking it as a parameter keeps the
+    /// scanner testable against a fixture without touching the live system.
+    fn load_at(proc_root: &Path, passwd_path: &Path) -> Self {
+        let users = fs::read_to_string(passwd_path)
             .map(|passwd| users_from_passwd(&passwd))
             .unwrap_or_default();
-        let uptime = fs::read_to_string("/proc/uptime")
+        let uptime = fs::read_to_string(proc_root.join("uptime"))
             .ok()
             .and_then(|x| x.split_whitespace().next()?.parse::<f64>().ok())
             .unwrap_or(0.0);
@@ -142,6 +145,9 @@ impl ProcContext {
             uptime,
             ticks,
         }
+    }
+    fn load() -> Self {
+        Self::load_at(Path::new("/proc"), Path::new("/etc/passwd"))
     }
     fn user(&self, uid: u32) -> String {
         self.users
@@ -165,8 +171,8 @@ fn users_from_passwd(passwd: &str) -> HashMap<u32, String> {
     }
     users
 }
-fn proc_details(pid: i32, ctx: &ProcContext) -> Option<ProcDetails> {
-    let root = Path::new("/proc").join(pid.to_string());
+fn proc_details(proc_root: &Path, pid: i32, ctx: &ProcContext) -> Option<ProcDetails> {
+    let root = proc_root.join(pid.to_string());
     let stat = fs::read_to_string(root.join("stat")).ok()?;
     let end = stat.rfind(')')?;
     let fields: Vec<_> = stat[end + 2..].split_whitespace().collect();
@@ -213,20 +219,48 @@ fn boot_age(start: u64, ctx: &ProcContext) -> String {
     }
 }
 pub fn scan_proc() -> io::Result<Vec<Listener>> {
+    scan_at(Path::new("/proc"), Path::new("/etc/passwd"))
+}
+/// Scan a `/proc`-like fixture. Fails only when none of the four
+/// `/proc/net/{tcp,tcp6,udp,udp6}` files can be read, so a missing procfs is
+/// reported instead of looking like "no listeners".
+fn scan_at(proc_root: &Path, passwd: &Path) -> io::Result<Vec<Listener>> {
     let mut raw = vec![];
+    let mut read_any = false;
+    let mut first_error: Option<(String, io::Error)> = None;
     for (file, p, ip6) in [
         ("tcp", "TCP", false),
         ("tcp6", "TCP", true),
         ("udp", "UDP", false),
         ("udp6", "UDP", true),
     ] {
-        if let Ok(mut rows) = socket_rows(Path::new("/proc/net").join(file).as_path(), p, ip6) {
-            raw.append(&mut rows)
+        let path = proc_root.join("net").join(file);
+        match socket_rows(&path, p, ip6) {
+            Ok(mut rows) => {
+                read_any = true;
+                raw.append(&mut rows);
+            }
+            Err(error) => {
+                first_error.get_or_insert((path.display().to_string(), error));
+            }
         }
     }
-    let ctx = ProcContext::load();
+    if !read_any {
+        let (path, error) = match first_error {
+            Some((path, error)) => (path, error),
+            None => (
+                proc_root.join("net").display().to_string(),
+                io::Error::other("未知错误"),
+            ),
+        };
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("无法读取 {path}：{error}"),
+        ));
+    }
+    let ctx = ProcContext::load_at(proc_root, passwd);
     let mut inode_pid = HashMap::new();
-    if let Ok(entries) = fs::read_dir("/proc") {
+    if let Ok(entries) = fs::read_dir(proc_root) {
         for ent in entries.flatten() {
             let Some(n) = ent.file_name().to_str().and_then(|x| x.parse::<i32>().ok()) else {
                 continue;
@@ -251,7 +285,7 @@ pub fn scan_proc() -> io::Result<Vec<Listener>> {
     let mut out = vec![];
     for (protocol, address, port, inode) in raw {
         let pid = inode_pid.get(&inode).copied();
-        let details = pid.and_then(|pid| proc_details(pid, &ctx));
+        let details = pid.and_then(|pid| proc_details(proc_root, pid, &ctx));
         let accessible = details.as_ref().is_some_and(|d| d.6 == own);
         let (process, command, user, cwd, parent, start_ticks, uid) = if let Some(d) = details {
             (
@@ -458,7 +492,7 @@ impl App {
     fn send_signal(&mut self, pid: i32, start: u64, hard: bool) {
         let own = unsafe { libc::geteuid() };
         let ctx = ProcContext::load();
-        let Some(d) = proc_details(pid, &ctx) else {
+        let Some(d) = proc_details(Path::new("/proc"), pid, &ctx) else {
             self.message = "进程已退出或不可见".into();
             return;
         };
@@ -471,7 +505,8 @@ impl App {
             self.message = "pidfd_open 失败；为避免 PID 重用，没有发送信号".into();
             return;
         };
-        let same = proc_details(pid, &ctx).is_some_and(|p| same_process(&p, own, start));
+        let same = proc_details(Path::new("/proc"), pid, &ctx)
+            .is_some_and(|p| same_process(&p, own, start));
         if !same {
             unsafe { libc::close(pidfd) };
             self.message = "pidfd 复核发现进程身份变化，已取消信号".into();
@@ -951,16 +986,100 @@ fn sort_column(sort: Sort) -> usize {
         Sort::Process => 3,
     }
 }
+/// Parse the arguments accepted together with `--json`. Unlike the TUI path,
+/// the machine-readable path is strict: an unknown flag must fail instead of
+/// silently opening an interactive view a consumer cannot use.
+fn json_options(args: &[String]) -> Result<bool, String> {
+    let mut docker_map = false;
+    for arg in args {
+        match arg.as_str() {
+            "--json" => {}
+            "--docker-map" => docker_map = true,
+            other => {
+                return Err(format!(
+                    "--json 模式不支持参数 {other}；可用：--json [--docker-map]"
+                ))
+            }
+        }
+    }
+    Ok(docker_map)
+}
+/// A TUI needs both: stdin to read keys and stdout to draw. Explicitly check
+/// instead of letting the ratatui backend fail with an opaque OS error, and at
+/// the same time guarantee that a piped invocation never enters the TUI.
+fn interactive(stdin_tty: bool, stdout_tty: bool) -> bool {
+    stdin_tty && stdout_tty
+}
+/// `--docker-map` reuses the same on-demand socket gate and one-second timeout
+/// as the TUI. `command` is synchronous, so run that one async query on its own
+/// thread rather than blocking the caller's runtime.
+fn docker_bindings() -> DockerBindings {
+    std::thread::spawn(|| {
+        let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        else {
+            return HashMap::new();
+        };
+        runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(1), docker_names(true))
+                .await
+                .unwrap_or_default()
+        })
+    })
+    .join()
+    .unwrap_or_default()
+}
+fn json_at(proc_root: &Path, passwd: &Path, docker_map: bool) -> Result<String, String> {
+    let mut rows = scan_at(proc_root, passwd).map_err(|error| format!("读取监听失败：{error}"))?;
+    if docker_map {
+        let bindings = docker_bindings();
+        for row in &mut rows {
+            let kind = if row.protocol == "UDP" { "udp" } else { "tcp" };
+            row.docker = docker_for_listener(&bindings, kind, row.port, &row.address);
+        }
+    }
+    // Serialize the model directly: the TUI clips and colors for display, the
+    // JSON view must keep every field complete and never emit ANSI escapes.
+    serde_json::to_string_pretty(&rows)
+        .map_err(|error| format!("监听数据无法序列化为 JSON：{error}"))
+}
 pub fn command(args: &[String]) -> bool {
     if args.iter().any(|x| x == "--help" || x == "-h") {
         println!(
-            "mayon-tools ports [--docker-map]\n监听端口；--docker-map 显式请求 Docker 端口映射。"
+            "mayon-tools ports [--docker-map] [--json]\n监听端口；--json 输出机器可读的监听数组（不启动 TUI，不裁剪），--docker-map 显式请求 Docker 端口映射。"
         );
         return true;
     }
     if args.iter().any(|x| x == "--version") {
         println!("mayon-tools ports 0.2.0");
         return true;
+    }
+    if args.iter().any(|x| x == "--json") {
+        let docker_map = match json_options(args) {
+            Ok(docker_map) => docker_map,
+            Err(error) => {
+                eprintln!("mayon-tools ports：{error}");
+                std::process::exit(2);
+            }
+        };
+        match json_at(Path::new("/proc"), Path::new("/etc/passwd"), docker_map) {
+            Ok(text) => println!("{text}"),
+            Err(error) => {
+                eprintln!("mayon-tools ports：{error}");
+                std::process::exit(1);
+            }
+        }
+        return true;
+    }
+    if !interactive(
+        std::io::stdin().is_terminal(),
+        std::io::stdout().is_terminal(),
+    ) {
+        eprintln!(
+            "mayon-tools ports：非交互环境不能打开 TUI；机器可读输出请使用 mayon-tools ports --json"
+        );
+        std::process::exit(1);
     }
     false
 }
@@ -1851,5 +1970,176 @@ broken
         assert_eq!(ctx.user(424242), "424242");
         assert_eq!(boot_age(0, &ctx), "2m");
         assert_eq!(boot_age(12_000, &ctx), "0s");
+    }
+
+    /// A `/proc`-like fixture: socket tables, port-to-inode ownership and the
+    /// per-process metadata files a real scanner reads, all under one temp dir.
+    struct ProcFixture {
+        root: std::path::PathBuf,
+        passwd: std::path::PathBuf,
+    }
+    impl ProcFixture {
+        fn new() -> Self {
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let root =
+                std::env::temp_dir().join(format!("ports-fixture-{}-{id}", std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            fs::create_dir_all(root.join("net")).unwrap();
+            let euid = unsafe { libc::geteuid() };
+            let passwd = root.join("passwd");
+            fs::write(
+                &passwd,
+                format!("fixture-user:x:{euid}:1000::/home/fixture:/bin/sh\n"),
+            )
+            .unwrap();
+            fs::write(root.join("uptime"), "1000.00 900.00\n").unwrap();
+            let header =
+                "sl local_address rem_address st tx_queue tr tm->when retrnsmt uid timeout inode\n";
+            // Listening TCP 8080 (owned by pid 4242), a non-listening TCP entry
+            // that must be ignored, and listening UDP 5353 (pid 4343).
+            fs::write(
+                root.join("net/tcp"),
+                format!(
+                    "{header} 0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 42\n 1: 0100007F:1F91 00000000:0000 01 00000000:00000000 00:00000000 00000000 1000 0 43\n 2: 00000000:2329 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 45\n"
+                ),
+            )
+            .unwrap();
+            fs::write(
+                root.join("net/udp"),
+                format!(
+                    "{header} 0: 0100007F:14E9 00000000:0000 07 00000000:00000000 00:00000000 00000000 1000 0 44\n"
+                ),
+            )
+            .unwrap();
+            fs::write(root.join("net/tcp6"), header).unwrap();
+            fs::write(root.join("net/udp6"), header).unwrap();
+            let long_arg = "x".repeat(300);
+            Self::process(
+                &root,
+                euid,
+                4242,
+                "fixture-tcp",
+                &["fixture-tcp", "--serve", long_arg.as_str()],
+                500,
+                42,
+            );
+            Self::process(&root, euid, 4343, "fixture-udp", &["fixture-udp"], 600, 44);
+            // Owns the non-listening socket only; it must not appear in JSON.
+            Self::process(
+                &root,
+                euid,
+                4444,
+                "fixture-idle",
+                &["fixture-idle"],
+                700,
+                43,
+            );
+            Self { root, passwd }
+        }
+        fn process(
+            root: &Path,
+            uid: u32,
+            pid: i32,
+            comm: &str,
+            argv: &[&str],
+            start: u64,
+            inode: u64,
+        ) {
+            let dir = root.join(pid.to_string());
+            fs::create_dir_all(dir.join("fd")).unwrap();
+            // After the `)` the fields are state, ppid, ..., starttime at index 19.
+            fs::write(
+                dir.join("stat"),
+                format!(
+                    "{pid} ({comm}) S 1 {pid} {pid} 0 -1 4194560 0 0 0 0 0 0 0 0 20 0 1 0 {start} 0\n"
+                ),
+            )
+            .unwrap();
+            fs::write(
+                dir.join("status"),
+                format!("Name:\t{comm}\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\n"),
+            )
+            .unwrap();
+            fs::write(dir.join("comm"), format!("{comm}\n")).unwrap();
+            fs::write(
+                dir.join("cmdline"),
+                argv.iter().fold(Vec::new(), |mut bytes, arg| {
+                    bytes.extend_from_slice(arg.as_bytes());
+                    bytes.push(0);
+                    bytes
+                }),
+            )
+            .unwrap();
+            std::os::unix::fs::symlink(root, dir.join("cwd")).unwrap();
+            std::os::unix::fs::symlink(format!("socket:[{inode}]"), dir.join("fd/3")).unwrap();
+        }
+    }
+    impl Drop for ProcFixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+    #[test]
+    fn json_fixture_keeps_contract_fields_and_never_clips() {
+        let fixture = ProcFixture::new();
+        let text = json_at(&fixture.root, &fixture.passwd, false).unwrap();
+        assert!(!text.contains('\u{1b}'), "JSON must not be colored");
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let items = value.as_array().expect("top-level array");
+        assert_eq!(items.len(), 3, "non-listening sockets must be skipped");
+        // Sorted by port: UDP 5353, TCP 8080, TCP 9001 (no owning process).
+        let udp = &items[0];
+        assert_eq!(udp["protocol"], "UDP");
+        assert_eq!(udp["address"], "127.0.0.1");
+        assert_eq!(udp["port"], 5353);
+        assert_eq!(udp["pid"], 4343);
+        assert_eq!(udp["process"], "fixture-udp");
+        assert_eq!(udp["docker"], "");
+        let tcp = &items[1];
+        assert_eq!(tcp["protocol"], "TCP");
+        assert_eq!(tcp["address"], "127.0.0.1");
+        assert_eq!(tcp["port"], 8080);
+        assert_eq!(tcp["pid"], 4242);
+        assert_eq!(tcp["process"], "fixture-tcp");
+        assert_eq!(tcp["user"], "fixture-user");
+        let command = tcp["command"].as_str().unwrap();
+        assert!(command.starts_with("fixture-tcp --serve "));
+        assert!(
+            command.ends_with(&"x".repeat(300)),
+            "command must not be clipped"
+        );
+        assert_eq!(tcp["cwd"], fixture.root.display().to_string());
+        assert_eq!(tcp["inode"], 42);
+        let ownerless = &items[2];
+        assert_eq!(ownerless["port"], 9001);
+        assert!(ownerless["pid"].is_null());
+        assert_eq!(ownerless["process"], "系统");
+    }
+    #[test]
+    fn json_reports_a_missing_procfs_as_an_error() {
+        let root = std::env::temp_dir().join(format!("ports-missing-proc-{}", std::process::id()));
+        let error = json_at(&root, &root.join("passwd"), false).unwrap_err();
+        assert!(error.contains("读取监听失败"), "{error}");
+        assert!(error.contains("无法读取"), "{error}");
+    }
+    #[test]
+    fn json_mode_rejects_undocumented_flags() {
+        let args = |line: &str| {
+            line.split_whitespace()
+                .map(String::from)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(json_options(&args("--json")), Ok(false));
+        assert_eq!(json_options(&args("--json --docker-map")), Ok(true));
+        assert!(json_options(&args("--json --bogus")).is_err());
+        assert!(json_options(&[]).is_ok());
+    }
+    #[test]
+    fn tui_requires_both_terminal_streams() {
+        assert!(interactive(true, true));
+        assert!(!interactive(false, true));
+        assert!(!interactive(true, false));
+        assert!(!interactive(false, false));
     }
 }

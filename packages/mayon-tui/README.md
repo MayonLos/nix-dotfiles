@@ -6,7 +6,7 @@ factory (`{ pkgs }`); `nix/pkgs.nix` publishes `pkgs.mayonTui`. One locked
 Every binary renders through the shared [mayon-ui](crates/ui/README.md) design
 system (one shell, cards, underlined tabs, selection markers, overlay modals);
 application state and behavior stay in each crate.
-The `out` output contains both commands; the `clash` output also exposes
+The `out` output contains every binary; the `clash` output also exposes
 `mayon-clash-preflight` for the network service (source in `scripts/`). Separate `clash` and `tools` outputs allow features to install the independent
 Clash client or the shared toolbox.
 
@@ -17,7 +17,11 @@ Clash client or the shared toolbox.
 | [tools](crates/tools/README.md) | `mayon-tools` | mayon-tools aspect |
 | [doctor](crates/doctor/README.md) | `mayon-doctor` | `pkgs.mayonTui.tools` (with the toolbox) |
 | [git](crates/git/README.md) | `mayon-git` | `pkgs.mayonTui.tools` (with the toolbox) |
-| docker / ports / serial / keys / voice | toolbox pages and CLI subcommands | existing features include mayon-tools |
+| [nix](crates/nix/README.md) | `mayon-nix` | `pkgs.mayonTui.tools` (with the toolbox) |
+| [mcp](crates/mcp/README.md) | `mayon-mcp` | `pkgs.mayonTui.tools` (with the toolbox) |
+| [notes](crates/notes/README.md) | `mayon-notes` | `pkgs.mayonTui.tools` (with the toolbox) |
+| [ai](crates/ai/README.md) | `mayon-ai` | `pkgs.mayonTui.tools` (with the toolbox) |
+| docker / ports / serial / keys / voice | toolbox pages and CLI subcommands (`--json` for ports/docker) | existing features include mayon-tools |
 
 Features use `pkgs.mayonTui.<output>`; they never import a sibling feature's
 private source. They own installation and configuration; desktops own their

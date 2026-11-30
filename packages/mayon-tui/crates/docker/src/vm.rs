@@ -32,6 +32,30 @@ impl Row {
         format!("{} · {}\n{}\n路径：{}\n占用 {} · 虚拟 {}\n{}\n\nVM 严格只读：不可选、不可清理。\ny 复制完整路径 · Esc 返回", self.kind,self.owner,self.uri,self.path.as_ref().map(|p|p.display().to_string()).unwrap_or_else(||"—".into()),cleanup::bytes(self.actual),cleanup::bytes(self.virtual_size),self.note)
     }
 }
+#[cfg(test)]
+impl Row {
+    /// Test-only constructor: `identity` is an internal hardlink-dedupe token
+    /// that the JSON contract intentionally does not expose.
+    pub(crate) fn fixture(
+        uri: &str,
+        owner: &str,
+        kind: &str,
+        path: Option<PathBuf>,
+        actual: Option<u64>,
+        virtual_size: Option<u64>,
+    ) -> Self {
+        Self {
+            uri: uri.into(),
+            owner: owner.into(),
+            kind: kind.into(),
+            path,
+            actual,
+            virtual_size,
+            note: String::new(),
+            identity: None,
+        }
+    }
+}
 #[derive(Debug, Clone)]
 pub struct Connection {
     pub uri: String,
@@ -42,6 +66,16 @@ pub struct Connection {
 pub struct Inventory {
     pub rows: Vec<Row>,
     pub connections: Vec<Connection>,
+}
+/// De-duplicated VM space totals. Files are counted once via device/inode or
+/// canonical path; virtual capacity only applies to disk-like rows. The TUI
+/// summary and the `df --json` payload both read this single accounting.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Totals {
+    pub actual: u64,
+    pub virtual_size: u64,
+    pub actual_unknown: usize,
+    pub virtual_unknown: usize,
 }
 impl Inventory {
     pub fn pending() -> Self {
@@ -57,7 +91,7 @@ impl Inventory {
                 .collect(),
         }
     }
-    pub fn summary(&self) -> String {
+    pub fn totals(&self) -> Totals {
         let mut files: HashMap<String, (Option<u64>, Option<u64>, bool)> = HashMap::new();
         for row in &self.rows {
             let Some(path) = &row.path else {
@@ -74,35 +108,38 @@ impl Inventory {
                 sizes.1 = sizes.1.max(row.virtual_size);
             }
         }
-        let mut actual = 0u64;
-        let mut capacity = 0u64;
-        let mut unknown = 0;
-        let mut virtual_unknown = 0;
+        let mut totals = Totals::default();
         for (allocated, virtual_size, disk) in files.into_values() {
             if disk && virtual_size.is_none() {
-                virtual_unknown += 1;
+                totals.virtual_unknown += 1;
             }
-            if let Some(n) = allocated {
-                actual = actual.saturating_add(n);
-            } else {
-                unknown += 1;
+            match allocated {
+                Some(n) => totals.actual = totals.actual.saturating_add(n),
+                None => totals.actual_unknown += 1,
             }
-            capacity = capacity.saturating_add(virtual_size.unwrap_or(0));
+            totals.virtual_size = totals
+                .virtual_size
+                .saturating_add(virtual_size.unwrap_or(0));
         }
+        totals
+    }
+    pub fn summary(&self) -> String {
+        let totals = self.totals();
         let incomplete = self.connections.iter().any(|c| !c.complete);
         format!(
             "VM：已知占用 {} · 已知虚拟 {}{}{}",
-            cleanup::bytes(Some(actual)),
-            if virtual_unknown > 0 {
+            cleanup::bytes(Some(totals.actual)),
+            if totals.virtual_unknown > 0 {
                 format!(
-                    "{} + {virtual_unknown}项未知",
-                    cleanup::bytes(Some(capacity))
+                    "{} + {}项未知",
+                    cleanup::bytes(Some(totals.virtual_size)),
+                    totals.virtual_unknown
                 )
             } else {
-                cleanup::bytes(Some(capacity))
+                cleanup::bytes(Some(totals.virtual_size))
             },
-            if unknown > 0 {
-                format!(" · {unknown} 项大小未知")
+            if totals.actual_unknown > 0 {
+                format!(" · {} 项大小未知", totals.actual_unknown)
             } else {
                 String::new()
             },

@@ -48,6 +48,7 @@ def run(
     denied: bool,
     chain_unknown: bool = False,
     snapshot_unknown: bool = False,
+    json_output: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     bindir = root / "bin"
     bindir.mkdir(exist_ok=True)
@@ -75,7 +76,8 @@ def run(
         env["VM_MOCK_SNAPSHOT_UNKNOWN"] = "1"
     Path(env["HOME"]).mkdir(exist_ok=True)
     Path(env["XDG_RUNTIME_DIR"]).mkdir(exist_ok=True)
-    return subprocess.run([str(binary), "docker", "df"], text=True, capture_output=True, env=env, timeout=30)
+    command = [str(binary), "docker", "df"] + (["--json"] if json_output else [])
+    return subprocess.run(command, text=True, capture_output=True, env=env, timeout=30)
 
 
 def main() -> int:
@@ -167,6 +169,43 @@ def main() -> int:
         checks += 1
         if any(call["args"] and call["args"][0] in forbidden for call in denied_calls):
             raise AssertionError(f"degraded connection scenario probed image metadata: {denied_calls}")
+
+        # --json keeps the same VM accounting in the documented contract shape:
+        # libvirt rows with path/actual/virtual and a missing Docker daemon as
+        # data in `docker.available`/`docker.error`.
+        machine = run(binary, root, denied=False, json_output=True)
+        checks += 1
+        if machine.returncode != 0:
+            raise AssertionError(f"df --json failed: {machine.stderr}\n{machine.stdout}")
+        checks += 1
+        if "\x1b" in machine.stdout:
+            raise AssertionError("df --json must not emit ANSI escapes")
+        payload = json.loads(machine.stdout)
+        checks += 1
+        if payload["docker"]["available"] is not False or not payload["docker"]["error"]:
+            raise AssertionError(f"df --json must report the unavailable Docker fixture: {payload['docker']}")
+        vm = payload["vm"]
+        checks += 1
+        if len(vm["connections"]) != 2 or not all(c["complete"] for c in vm["connections"]):
+            raise AssertionError(f"df --json must report both complete libvirt connections: {vm['connections']}")
+
+        def row_for(fragment: str):
+            return next(
+                (row for row in vm["rows"] if row["path"] and fragment in row["path"]),
+                None,
+            )
+
+        raw = row_for("session/raw-data.raw")
+        checks += 1
+        if raw is None or raw["virtual"] != 128 * 1024 * 1024 or not isinstance(raw["actual"], int):
+            raise AssertionError(f"df --json must report raw disk sizes in bytes: {raw}")
+        qcow = row_for("session/session-dev.qcow2")
+        checks += 1
+        if qcow is None or qcow["virtual"] is not None:
+            raise AssertionError(f"df --json must keep qcow2 virtual size unknown: {qcow}")
+        checks += 1
+        if not isinstance(vm["space"]["actual"], int) or vm["space"]["virtual"] < 128 * 1024 * 1024:
+            raise AssertionError(f"df --json VM space totals are wrong: {vm['space']}")
 
     print(f"VM mock df checks passed: {checks}; fixtures were sparse local files; no Docker/libvirt daemon used.")
     return 0

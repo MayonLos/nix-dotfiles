@@ -1,10 +1,11 @@
 mod api;
 pub mod app;
 mod cleanup;
+mod json;
 mod vm;
 mod vm_xml;
 use cleanup::{Entry, Kind};
-use std::{io, io::Write};
+use std::{io, io::IsTerminal, io::Write};
 
 const HELP: &str = "mayon-tools docker 0.2.0
 
@@ -13,7 +14,7 @@ const HELP: &str = "mayon-tools docker 0.2.0
 
 无子命令：TUI，1 容器 · 2 镜像 · 3 卷 · 4 概览 · 5 清理 · ? 帮助
 
-df                              Docker + VM 只读空间总览与明细
+df [--json]                     Docker + VM 只读空间总览与明细
 clean --image ID --container ID --cache ID --volume NAME [--yes]
   可重复指定完整 ID/卷名；不支持全清，卷必须显式指定名字。
   默认仅预览准确清单。执行必须 --yes，预览后输入 DELETE 再确认。
@@ -26,6 +27,7 @@ struct Args {
     command: Option<String>,
     targets: Vec<(Kind, String)>,
     yes: bool,
+    json: bool,
 }
 fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
     let mut parsed = Args::default();
@@ -33,6 +35,7 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--host" => parsed.host = Some(args.next().ok_or("--host requires unix:// endpoint")?),
+            "--json" => parsed.json = true,
             "df" | "clean" if parsed.command.is_none() => parsed.command = Some(arg),
             "--yes" => parsed.yes = true,
             "--image" | "--container" | "--cache" | "--volume" => {
@@ -52,6 +55,9 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
             }
             _ => return Err("unknown argument; use --help".into()),
         }
+    }
+    if parsed.json && parsed.command.as_deref() != Some("df") {
+        return Err("--json 只用于 df；TUI 和 clean 没有 JSON 输出".into());
     }
     if parsed.command.as_deref() != Some("clean") && (parsed.yes || !parsed.targets.is_empty()) {
         return Err("--yes 与资源选择器仅用于 clean".into());
@@ -80,6 +86,26 @@ fn confirm_input(prompt: &str, expected: &str) -> io::Result<bool> {
     io::stdin().read_line(&mut value)?;
     Ok(value.trim_end_matches(['\r', '\n']) == expected)
 }
+/// A CLI error whose `Debug` is its message: `main` returns `Box<dyn Error>`
+/// and the process exits with the `Debug` rendering, so a default string
+/// conversion would wrap the readable message in quotes.
+struct CliError(String);
+impl std::fmt::Display for CliError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::fmt::Debug for CliError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for CliError {}
+/// A TUI needs stdin for keys and stdout for drawing; checking explicitly keeps
+/// a piped invocation from ever reaching the terminal backend.
+fn interactive(stdin_tty: bool, stdout_tty: bool) -> bool {
+    stdin_tty && stdout_tty
+}
 pub async fn command(args: Vec<String>) -> Result<bool, Box<dyn std::error::Error>> {
     // These are intentionally resolved before constructing an Engine or terminal.
     if args.iter().any(|a| a == "--help" || a == "-h") {
@@ -90,7 +116,7 @@ pub async fn command(args: Vec<String>) -> Result<bool, Box<dyn std::error::Erro
         println!("mayon-tools docker 0.2.0");
         return Ok(true);
     }
-    let args = parse_args(args).map_err(io::Error::other)?;
+    let args = parse_args(args).map_err(CliError)?;
     if let Some(command) = args.command {
         let host = args.host.or_else(|| std::env::var("DOCKER_HOST").ok());
         if command == "df" {
@@ -99,6 +125,13 @@ pub async fn command(args: Vec<String>) -> Result<bool, Box<dyn std::error::Erro
                 engine.disk().await
             };
             let (disk, vm) = tokio::join!(docker, vm::collect());
+            if args.json {
+                // `df` reports a stopped daemon as data (`available: false`), not
+                // as a process error, matching the human-readable path.
+                let payload = json::report(disk, &vm);
+                println!("{}", serde_json::to_string_pretty(&payload)?);
+                return Ok(true);
+            }
             match disk {
                 Ok(disk) => {
                     println!(
@@ -160,6 +193,15 @@ pub async fn command(args: Vec<String>) -> Result<bool, Box<dyn std::error::Erro
         }
         return Ok(true);
     }
+    if !interactive(
+        std::io::stdin().is_terminal(),
+        std::io::stdout().is_terminal(),
+    ) {
+        return Err(CliError(
+            "非交互环境不能打开 Docker TUI；机器可读输出请使用 mayon-tools docker df --json".into(),
+        )
+        .into());
+    }
     Ok(false)
 }
 pub fn host(args: &[String]) -> Result<Option<String>, String> {
@@ -190,5 +232,24 @@ mod cli_tests {
             args("clean --yes --volume data").unwrap().targets,
             [(Kind::Volume, "data".into())]
         );
+    }
+    #[test]
+    fn json_is_only_accepted_for_df() {
+        assert!(args("df --json").unwrap().json);
+        assert!(
+            args("df --json --host unix:///tmp/docker.sock")
+                .unwrap()
+                .json
+        );
+        assert!(!args("df").unwrap().json);
+        assert!(args("--json").is_err());
+        assert!(args("clean --image abc --json").is_err());
+    }
+    #[test]
+    fn tui_requires_both_terminal_streams() {
+        assert!(interactive(true, true));
+        assert!(!interactive(false, true));
+        assert!(!interactive(true, false));
+        assert!(!interactive(false, false));
     }
 }

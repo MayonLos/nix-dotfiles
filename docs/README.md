@@ -18,7 +18,7 @@ checks: [docs]
 | 改生成文件，查谁写入、移除后留下什么 | [config-ownership](config-ownership.md) | 表内路径 | — |
 | 新增或修改后台服务 | [service-policy](service-policy.md) | 各功能 `default.nix` | — |
 | 查、改快捷键 | [keymap](keymap.md) | `aspects/desktop/mango-session/mango/keybinds.nix` | `keys-mayon-bindings` |
-| 改自写工具（Clash、工具箱、Bilibili、语音） | [tools](tools.md) | `packages/mayon-tui`、`packages/bilitui`、`packages/mayon-voice` | `mayon-tui`、`bilitui`、`mayon-voice` |
+| 改自写工具（Clash、工具箱、系统总览、MCP、笔记、本地 AI、Bilibili、语音） | [tools](tools.md) | `packages/mayon-tui`、`packages/bilitui`、`packages/mayon-voice` | `mayon-tui`、`bilitui`、`mayon-voice` |
 | 改颜色、字体、尺寸、透明度 | [visual](visual.md) | `aspects/appearance/appearance/onedark.nix` | `palette-contrast` |
 | 改顶栏、Dock、面板、通知、窗口规则 | [desktop](desktop.md) | `aspects/desktop/mango-session` | `desktop-composition` |
 | 改 Neovim | [neovim](neovim.md)、[keymap](keymap.md) | `aspects/dev/neovim` | `neovim` |

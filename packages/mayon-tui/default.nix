@@ -49,7 +49,9 @@ pkgs.rustPlatform.buildRustPackage {
     (cd packages/mayon-tui && cargo clippy --offline --workspace --all-targets -- -D warnings)
   '';
   postInstall = ''
-    for pair in "clash clashtui-mayon" "tools mayon-tools" "tools mayon-doctor" "tools mayon-git"; do
+    # The tools output shares one wrapped PATH; nix is only used by mayon-nix,
+    # the other binaries ignore it.
+    for pair in "clash clashtui-mayon" "tools mayon-tools" "tools mayon-doctor" "tools mayon-git" "tools mayon-nix" "tools mayon-mcp" "tools mayon-notes" "tools mayon-ai"; do
       read -r output binary <<< "$pair"
       destination="''${!output}"
       mkdir -p "$destination/bin"
@@ -72,6 +74,7 @@ pkgs.rustPlatform.buildRustPackage {
             pkgs.lib.makeBinPath [
               pkgs.docker
               pkgs.libvirt
+              pkgs.nix
               pkgs.wl-clipboard
               pkgs.xdg-utils
             ]

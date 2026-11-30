@@ -111,6 +111,44 @@ def main() -> int:
             no_mutations("df")
             labels.append("df is read-only")
 
+            # --json is the machine-readable df contract (crates/mcp/README.md):
+            # same fixture accounting, valid JSON only, no ANSI escapes and no
+            # clipped IDs, still read-only.
+            reset_fixture(server, log_path)
+            result = run("df", "--json")
+            checks.that(result.returncode == 0, f"df --json failed: {result.stderr}")
+            checks.that("\x1b" not in result.stdout, "df --json must not emit ANSI escapes")
+            payload = json.loads(result.stdout)
+            docker = payload["docker"]
+            checks.that(docker["available"] is True and docker["error"] is None, "df --json must report the fixture daemon")
+            checks.that(
+                all(isinstance(docker[key], list) and docker[key] for key in ("containers", "images", "volumes", "build_cache")),
+                "df --json must list all four Docker categories",
+            )
+            image = next(item for item in docker["images"] if item["id"] == "sha256:fixture-dangling-unused")
+            checks.that(isinstance(image["tags"], list) and image["tags"] == ["<none>:<none>"], "image tags must be passed through as an array")
+            checks.that(
+                image["size"] == 96 * 1024 * 1024 and image["reclaim"] == 80 * 1024 * 1024,
+                "image size must be bytes and reclaim must subtract shared layers",
+            )
+            checks.that("sha256:fixture-dangling-unused" in result.stdout, "df --json must not clip IDs")
+            stopped = next(item for item in docker["containers"] if item["id"] == "container-stopped-001")
+            checks.that(stopped["state"] == "exited", "container state must be exposed")
+            running = next(item for item in docker["containers"] if item["id"] == "container-running-001")
+            checks.that(running["blocked"] is not None and stopped["blocked"] is None, "blocking reasons must follow cleanup rules")
+            checks.that(
+                isinstance(docker["space"]["layers_size"], int) and docker["space"]["reclaimable"] > 0,
+                "df --json must report layers_size and a positive reclaimable estimate",
+            )
+            vm = payload["vm"]
+            checks.that(
+                isinstance(vm["connections"], list) and isinstance(vm["rows"], list)
+                and isinstance(vm["space"]["actual"], int) and isinstance(vm["space"]["virtual"], int),
+                "df --json must keep the VM section with numeric totals",
+            )
+            no_mutations("df --json")
+            labels.append("df --json is the documented read-only contract")
+
             # No --yes is a preview only; --yes still requires the DELETE phrase.
             reset_fixture(server, log_path)
             result = run("clean", "--image", "sha256:fixture-dangling-unused")

@@ -1,0 +1,16 @@
+[package]
+name = "mayon-mcp"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "MCP stdio server exposing read-only Mayon system tools"
+
+[dependencies]
+serde_json = { workspace = true }
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "mayon-mcp"
+path = "src/main.rs"
