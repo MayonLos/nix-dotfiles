@@ -259,7 +259,7 @@ vim.fn.mkdir(process_state, "p")
 local process_file = process_project .. "/fresh-process.lua"
 vim.fn.writefile({ "return 'fresh process'" }, process_file)
 local source = debug.getinfo(sessions.setup, "S").source:sub(2)
-local config_root = source:gsub("/lua/mayon/features/sessions.lua$", "")
+local config_root = source:gsub("/lua/mayon/features/sessions/init.lua$", "")
 local child_lua_path = config_root .. "/lua/?.lua;" .. config_root .. "/lua/?/init.lua;" .. package.path
 local process_prefix = {
 	vim.v.progpath,
