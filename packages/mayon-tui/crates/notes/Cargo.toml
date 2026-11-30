@@ -1,0 +1,23 @@
+[package]
+name = "mayon-notes"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Obsidian vault browser and daily-note capture TUI"
+
+[dependencies]
+mayon-ui = { workspace = true }
+ratatui = { workspace = true }
+crossterm = { workspace = true }
+futures-util = { workspace = true }
+tokio = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+unicode-width = { workspace = true }
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "mayon-notes"
+path = "src/main.rs"

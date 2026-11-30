@@ -29,6 +29,9 @@ Rust Docker Engine API 终端客户端，沿用 mayon-tui 的 One Dark、细线�
 # 只读，打印四类总览和完整明细；不创建终端、不提交 mutation
  mayon-tools docker df
 
+# 只读，输出 crates/mcp/README.md 契约的 JSON 对象；不创建终端、不提交 mutation
+mayon-tools docker df --json
+
 # 仅预览明确 ID（必须完整匹配，不接受前缀或通配符）
  mayon-tools docker clean --image sha256:FULL_ID --container FULL_ID --cache FULL_ID
 
@@ -40,6 +43,8 @@ Rust Docker Engine API 终端客户端，沿用 mayon-tui 的 One Dark、细线�
 ```
 
 选择器可重复使用；普通清理不会包含未指定的卷。无选择器的 `clean`、`df --yes` 等非法组合在连接 daemon 前拒绝。取消不提交删除请求；部分失败返回非零退出码。`--help`、`--version` 无需 socket，直接退出。`df` 即使 Docker 不可用，也会继续输出 VM 数据和各连接的不可用原因。`clean` 仍只接受 Docker 选择器，没有 VM 删除选项。
+
+`df --json` 输出与 TUI/文本 `df` 共用同一份 `cleanup::entries` 与 `vm::Inventory::totals` 计算，契约见 `crates/mcp/README.md`：`docker.available/error`、四类 `containers|images|volumes|build_cache` 数组（每项含 `size`/`reclaim`/`blocked`，镜像另有 `tags`，卷另有 `refs`）、`docker.space.layers_size/reclaimable`，以及 `vm.connections/rows/space`。`size`/`reclaim`/`refs` 在 daemon 未报告时为 `null`；`blocked` 是清理规则给出的不可回收原因。`space.reclaimable` 是四类中 `blocked` 为空且大小已知项的可回收量之和（含可单独选中但默认不选的卷，Shared/InUse 缓存与未知大小不计）。Docker 不可用属于报告数据（退出码 0，`available:false`），非法参数才非零退出；`--json` 只接受于 `df`。非 TTY 且无 `--json` 时不会尝试打开 Docker TUI。
 
 ## 实现依据与验证
 

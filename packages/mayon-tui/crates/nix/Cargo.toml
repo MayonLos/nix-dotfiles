@@ -1,0 +1,23 @@
+[package]
+name = "mayon-nix"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Read-only NixOS generation, store and flake overview TUI"
+
+[dependencies]
+mayon-ui = { workspace = true }
+ratatui = { workspace = true }
+crossterm = { workspace = true }
+futures-util = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "mayon-nix"
+path = "src/main.rs"

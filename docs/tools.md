@@ -18,6 +18,10 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 | 工具箱 | `mayon-tools [docker\|ports\|serial\|keys\|voice]` | `Super+Shift+D` | `pkgs.mayonTui.tools` | 见下 |
 | 体检 | `mayon-doctor [--json\|--watch]` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
 | 仓库总览 | `mayon-git [--root DIR]… [--depth N] [--json]` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
+| 系统总览 | `mayon-nix [--json]` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
+| MCP | `mayon-mcp` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
+| 笔记 | `mayon-notes [--vault PATH]` | — | 随 `pkgs.mayonTui.tools` 安装 | 只读 vault；inbox 日记追加 |
+| 本地 AI | `mayon-ai [--check\|--ask]` | — | 随 `pkgs.mayonTui.tools` 安装 | 只读 `~/.config/mayon-ai/config.toml` |
 | Bilibili | `bilitui-mayon` | `Super+Shift+B` | `pkgs.bilitui` | `~/.local/share/bilitui/`、`~/.config/bilitui/`、`~/Videos/Bilibili/` |
 | 语音输入 | `mayon-voice {toggle,start,stop,status,models fetch}` | 专用键，松开触发 | `pkgs.mayonVoice` | `~/.local/share/mayon-voice/models/` |
 
@@ -31,7 +35,7 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 | keys | Mango 快捷键速查，只读 | 读 `~/.config/keys-mayon/bindings.json`（生成） |
 | voice | 语音状态页，经 socket 访问 daemon | 无 |
 
-非交互子命令挂在对应页下，如 `mayon-tools keys list --json`、`mayon-tools serial list`。
+非交互子命令挂在对应页下，如 `mayon-tools keys list --json`、`mayon-tools serial list`、`mayon-tools ports --json`、`mayon-tools docker df --json`。
 详情见 [packages/mayon-tui/README.md](../packages/mayon-tui/README.md) 与各 crate README。
 
 ## 体检（mayon-doctor）
@@ -45,6 +49,22 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 `mayon-git` 是只读一次性仓库总览，随 `pkgs.mayonTui.tools` 安装：从 `--root`（可重复，默认当前目录）向下扫描 `--depth`（默认 3）层，跳过 `target`、`node_modules`、`result*`、`.venv` 等噪声目录，把 `.git` 目录或 worktree/子模块的 `.git` 文件识别为仓库，输出路径（相对 root）、分支、dirty 数、`↑ahead ↓behind` 和最近提交相对时间，汇总为 `N repos, M dirty`。`--json` 输出 `{repos[], summary}`（字段见 crate README），`--color auto|always|never` 默认只在 tty 上色，`--fail-dirty` 在有未提交改动时退出 1。
 
 它没有配置、缓存或持久状态：每个仓库只执行 `git status --porcelain=v2 --branch` 与 `git log -1` 读取，并设置 `GIT_OPTIONAL_LOCKS=0`，不刷新 index、不修改仓库，也不 fetch 或 commit；git 调用失败显示为 warning 而不是中断报告。退出码 `0` 正常、`1` `--fail-dirty` 下有 dirty、`64` 参数或根目录无效。实现与测试在 `packages/mayon-tui/crates/git/`，`cargo test -p mayon-git` 与 `checks.mayon-tui` 覆盖。
+
+## 系统总览（mayon-nix）
+
+`mayon-nix` 只读展示 lived/boot 默认/已启动 generation、系统与 Home Manager generation 表、GC roots 与可达 store 估算、仓库 `flake.lock` inputs；三页 TUI + 稳定 `--json`。它只读符号链接、EFI 变量与 `flake.lock`，唯一启动的进程是 `nix path-info`，不会执行 `nixos-rebuild`、`nix-collect-garbage` 或任何写操作。系统 profile/EFI/flake.lock 路径可注入 fixture，测试不依赖真实主机；实现与测试在 `packages/mayon-tui/crates/nix/`。
+
+## MCP（mayon-mcp）
+
+`mayon-mcp` 是 stdio 的只读 MCP server，把 `mayon-doctor`、`mayon-git`、`mayon-tools ports/keys/docker` 以 `--json` 暴露为 MCP 工具：`arguments` 校验与 `tools/list` 的 schema 同源，60 秒超时、无 shell、失败返回 `isError`，绝不转发纯文本或启动 TUI。客户端配置（DSH MCP bundle 与通用 JSON）见 `packages/mayon-tui/crates/mcp/README.md`；它本身无配置文件、无状态、无界面。
+
+## 笔记（mayon-notes）
+
+`mayon-notes` 浏览 `~/Documents/notes/learning`（`--vault PATH` 覆盖）：按 mtime 排序、拼音/首字母搜索、markdown 纯文本预览、`[[..]]` 反向链接、`$EDITOR` 打开当前笔记；唯一写操作是向配置的 inbox 追加当天日记，inbox 不存在时拒绝而不是新建。`~/.config/mayon-notes/config.toml` 只读，程序不创建/改写。实现与测试在 `packages/mayon-tui/crates/notes/`。
+
+## 本地 AI（mayon-ai）
+
+`mayon-ai` 连接用户自己启动的本机 llama.cpp `llama-server`（OpenAI 兼容）：校验 `/v1/models`、流式多轮对话、Esc 取消、`wl-copy` 复制最后回答，`--check`/`--ask` 提供非交互诊断与提问。只读 `~/.config/mayon-ai/config.toml`，不写历史/缓存，不发 API key，无遥测；服务未启动时给出中文错误与启动建议。见 `packages/mayon-tui/crates/ai/README.md`。
 
 ## 已移除（不要找也不要恢复接线）
 

@@ -137,6 +137,63 @@ fn merge_protects_cross_connection_base_refs_and_hardlinks_and_deduplicates_summ
     assert!(summary.contains(&cleanup::bytes(Some(expected_actual))));
     let expected_virtual = cleanup::bytes(Some(0));
     assert!(summary.contains(&expected_virtual));
+    // The hardlinked base is one file: totals must not count it twice.
+    let totals = inventory.totals();
+    assert_eq!(totals.actual, expected_actual);
+    assert_eq!(totals.actual_unknown, 0);
+    assert_eq!(totals.virtual_size, 0);
+    assert_eq!(totals.virtual_unknown, 1);
+}
+
+#[test]
+fn totals_count_unknown_sizes_without_double_counting_hardlinks() {
+    let fixture = Fixture::new();
+    let base = fixture.file("base.qcow2", 32 * 1024 * 1024);
+    let alias = fixture.0.join("alias.qcow2");
+    fs::hard_link(&base, &alias).unwrap();
+    let base = canonical(&base);
+    let alias = canonical(&alias);
+    let expected = fs::metadata(&base).unwrap().blocks().saturating_mul(512);
+    let mut inventory = Inventory::default();
+    inventory.rows.push(metadata_row(
+        URIS[0],
+        "guest",
+        "依赖",
+        Some(base),
+        None,
+        "fixture",
+    ));
+    inventory.rows.push(metadata_row(
+        URIS[1],
+        "guest",
+        "扫描文件",
+        Some(alias),
+        None,
+        "hardlink alias",
+    ));
+    // A missing disk has neither allocated nor virtual bytes known; a missing
+    // ISO only misses allocated bytes (ISO rows never carry virtual capacity).
+    inventory.rows.push(metadata_row(
+        URIS[0],
+        "guest",
+        "磁盘",
+        Some(fixture.0.join("missing.qcow2")),
+        None,
+        "fixture",
+    ));
+    inventory.rows.push(metadata_row(
+        URIS[0],
+        "guest",
+        "ISO",
+        Some(fixture.0.join("missing.iso")),
+        None,
+        "fixture",
+    ));
+    let totals = inventory.totals();
+    assert_eq!(totals.actual, expected);
+    assert_eq!(totals.actual_unknown, 2);
+    assert_eq!(totals.virtual_size, 0);
+    assert_eq!(totals.virtual_unknown, 2);
 }
 
 #[test]

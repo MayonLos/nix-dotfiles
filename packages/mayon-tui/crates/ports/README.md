@@ -8,9 +8,25 @@ From `packages/mayon-tui`:
 
 ```sh
 cargo run -p mayon-tools -- ports
+cargo run -p mayon-tools -- ports --json
 cargo test -p portstui-mayon
 cargo clippy -p portstui-mayon --all-targets -- -D warnings
 ```
+
+## JSON
+
+`mayon-tools ports --json` prints the listener array of `crates/mcp/README.md`
+without opening a terminal, so it can be piped or called from an MCP server.
+Required per-item fields are `protocol` (`TCP`/`UDP`), `address`, `port`, `pid`
+(number or `null`) and `process`; the other `Listener` fields (`command`,
+`user`, `age`, `cwd`, `inode`, `start_ticks`, `uid`, `parent`, `docker`) are
+included. One scan is performed per call, values are never colorized or
+clipped, and the array is sorted by port, then protocol, then address.
+`--docker-map` adds the same read-only Docker mapping string as the TUI. A
+malformed JSON-mode flag exits 2 and a failed scan exits 1 with a readable
+message on stderr; output stays empty in those cases. Without `--json` a
+non-TTY stdin/stdout also refuses to enter the TUI instead of failing inside
+the terminal backend.
 
 The tool can read Docker port mappings with a read-only Engine `GET /containers/json?all=1` request. Mapping uses protocol, published port and published IP; wildcard binds match an address only within the same IP family, so unrelated TCP/UDP or host-IP listeners are not mislabeled. Duplicate matching names are listed together. A custom `DOCKER_HOST=unix:///...` is honored. The standard `$XDG_RUNTIME_DIR/docker.sock` is queried only when `$XDG_RUNTIME_DIR/docker-private.sock` already exists, even when `DOCKER_HOST` explicitly names that standard socket. Without `DOCKER_HOST`, it uses the same running-daemon gate. A non-Unix `DOCKER_HOST` is respected by declining to query a different socket. `--docker-map` explicitly forces the standard local socket query and can activate the on-demand Docker service. Requests have a one second timeout.
 
