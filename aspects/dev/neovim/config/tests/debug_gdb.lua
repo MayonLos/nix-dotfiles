@@ -2,8 +2,8 @@
 -- wrapper/data directory shipped to Neovim. The mock only replaces GDB's
 -- command execution boundary; the real request decorators and patched module
 -- control flow run in GDB's embedded Python.
-local tools = require("mayon.generated").tools
-local versions = require("mayon.generated").versions
+local tools = require("mayon.generated.runtime").tools
+local versions = require("mayon.generated.runtime").versions
 local wrapper = assert(tools.gdb, "generated GDB wrapper is missing")
 local wrapper_text = table.concat(vim.fn.readfile(wrapper), "\n")
 local original_binary, data_dir = wrapper_text:match("exec%s+([^%s]+/bin/gdb)%s+%-%-data%-directory=([^%s]+)")

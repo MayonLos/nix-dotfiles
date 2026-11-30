@@ -10,7 +10,7 @@ local active_dashboard
 local selected_row
 local selected_buf
 local function highlights()
-	local p = require("mayon.generated").palette
+	local p = require("mayon.generated.theme").palette
 	for name, spec in pairs({
 		MayonDashboardNormal = { fg = p.brightFg, bg = p.bg },
 		MayonDashboardBright = { fg = p.brightFg, bg = p.bg },

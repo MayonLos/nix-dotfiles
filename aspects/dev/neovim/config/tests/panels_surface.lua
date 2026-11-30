@@ -3,7 +3,7 @@ local floats = require("mayon.ui.floats")
 floats.setup()
 require("mayon.features.completion_ui").setup()
 require("lz.n").trigger_load("neogit")
-local palette = require("mayon.generated").palette
+local palette = require("mayon.generated.theme").palette
 local neogit_border = vim.api.nvim_get_hl(0, { name = "NeogitFloatBorder", link = false })
 local float_border = vim.api.nvim_get_hl(0, { name = "FloatBorder", link = false })
 assert(
@@ -240,7 +240,7 @@ for _, expected in ipairs({ long_marker, [[quote " slash \ pipe |]], "fourth sav
 		"long notification details were not saved intact to :messages: " .. expected
 	)
 end
-local c = require("mayon.generated").palette
+local c = require("mayon.generated.theme").palette
 assert(
 	vim.api.nvim_get_hl(0, { name = "CursorLine", link = false }).bg ~= tonumber(c.bg:sub(2), 16),
 	"current source line should have a subtle background"

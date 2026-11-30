@@ -4,12 +4,12 @@ function M.reduced_motion()
 	if vim.env.NVIM_REDUCED_MOTION == "1" then
 		return true
 	end
-	local ok, generated = pcall(require, "mayon.generated")
-	return ok and generated.palette and generated.palette.reducedMotion == true or false
+	local ok, theme = pcall(require, "mayon.generated.theme")
+	return ok and theme.palette and theme.palette.reducedMotion == true or false
 end
 
 function M.config()
-	local palette = require("mayon.generated").palette
+	local palette = require("mayon.generated.theme").palette
 	local muted_blue = require("mayon.ui.theme").blend(palette.blue, palette.bg, 0.18)
 	return {
 		enabled = not M.reduced_motion(),

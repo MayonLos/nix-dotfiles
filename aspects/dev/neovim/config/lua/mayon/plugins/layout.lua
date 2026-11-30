@@ -5,7 +5,6 @@
 -- active tmux pane as a Neovim pane for the companion tmux bindings.
 vim.g.smart_splits_multiplexer_integration = vim.env.TMUX and "tmux" or false
 
-local ai_panels = require("mayon.ui.ai_panels")
 local util = require("mayon.util")
 
 -- Single owner of the AI side panel width; the resize fit shares it.
@@ -17,6 +16,9 @@ end
 -- terminal resize (e.g. Mango tiling kitty to half width) would squeeze the
 -- document window to a single column. Re-apply the proportional width.
 local function fit_ai_panels()
+	-- The AI panel predicate is only needed once an Edgy layout exists; keeping
+	-- it out of the module top level avoids loading the panel UI at startup.
+	local ai_panels = require("mayon.ui.ai_panels")
 	for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
 		local buf = vim.api.nvim_win_get_buf(win)
 		if vim.api.nvim_win_get_config(win).relative == "" and ai_panels.is_panel(buf) then
@@ -147,8 +149,10 @@ local smart_split_keys = {
 
 return {
 	{
+		-- The outline is manual-only. Loading Aerial with the first document
+		-- paid for a plugin nothing opened; the toggle keys load it on demand.
 		"aerial.nvim",
-		event = { "BufReadPost", "BufNewFile" },
+		keys = { { "<leader>o", desc = "Toggle Symbol Outline", silent = true } },
 		after = function()
 			local outline = require("mayon.ui.outline")
 			require("aerial").setup({
@@ -170,6 +174,9 @@ return {
 				-- The workbench owns opening; the outline is manual-only.
 				open_automatic = false,
 			})
+			-- The first outline command can arrive before Aerial's own attach
+			-- hook ran, so complete its deferred configuration synchronously.
+			require("aerial").sync_load()
 			outline.setup()
 		end,
 	},

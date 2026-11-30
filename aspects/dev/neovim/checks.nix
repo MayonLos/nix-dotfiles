@@ -96,6 +96,7 @@ let
       "selfcheck_log"
       "selfcheck"
       "selfcheck_actions"
+      "startup_inventory"
       "wrapper"
       "keymap_discovery"
     ];
@@ -104,6 +105,7 @@ let
       "fileops"
       "text_editing"
       "markdown_writing"
+      "save_hooks"
       "lua_workspace"
       "embedded"
       "session_tools"
@@ -216,6 +218,13 @@ let
 
     ${runAll runTest [ "keymap_discovery" ]}
 
+    # Loading inventory: empty startup, first plain document and first Lua
+    # document each run in a fresh process so the packadd graph is exact.
+    for scenario in empty txt lua; do
+      NVIM_STARTUP_INVENTORY="$scenario" NVIM_TEST_FILE="${testPath "startup_inventory"}" \
+        ${normalNvim} --headless ${offlineFixture} -c 'luafile ${configDir}/tests/run.lua'
+    done
+
     # Wrapper modes: normal, development override and reduced motion.
     NVIM_TEST_FILE="${testPath "wrapper"}" NVIM_CHECK_MODE=reduced ${reducedNvim} --headless \
       ${offlineFixture} -c 'luafile ${configDir}/tests/run.lua'
@@ -240,6 +249,7 @@ let
       "fileops"
       "text_editing"
       "markdown_writing"
+      "save_hooks"
       "lua_workspace"
       "embedded"
     ]}
@@ -306,12 +316,16 @@ let
     ]}
   '';
 
-  # Startup budget: same protocol script as manual runs, locked P0 thresholds.
+  # Startup budget: same protocol script as manual runs. The P2 loading work
+  # brought the check-sandbox medians to 11.2/43.5/69.5 ms. Empty and .txt use
+  # the plan targets (15/70 ms). The .lua median is 69.5 ms, but individual
+  # samples reached 98.9 ms while the parallel domain checks build on this host,
+  # so its locked threshold is 90 ms instead of 85: the three-attempt loop plus
+  # this margin keep the check non-flaky, while a regression to the pre-P2 94.8
+  # ms baseline still fails.
   # The check PATH deliberately contains no LSP server: language-server spawn is
-  # environment-owned and makes the `.lua` sample fluctuate by tens of
-  # milliseconds (observed 90-166 ms medians), while this budget guards
-  # editor-config startup regressions. The manual full-PATH run (including
-  # lua-language-server) is local evidence in .work/nvim-p1-checks-report.md.
+  # environment-owned and made the `.lua` sample fluctuate by tens of
+  # milliseconds, while this budget guards editor-config startup regressions.
   startupBudgetCheck = pkgs.runCommand "neovim-startup-budget-check" { } ''
     ${environment}
     # Wall-clock startup time is inflated while Nix builds the other checks in
@@ -324,7 +338,7 @@ let
         --nvim ${normalNvim} \
         --runs 5 \
         --scenario empty,txt,lua \
-        --threshold empty=30,txt=120,lua=140 \
+        --threshold empty=15,txt=70,lua=90 \
         --json "$TMPDIR/startup-budget-$attempt.json"; then
         cp "$TMPDIR/startup-budget-$attempt.json" "$out"
         exit 0
@@ -340,22 +354,46 @@ let
   '';
 
   # Manifest: Nix-side inventory assertions plus the Lua spec/payload closed
-  # loop and test coverage report.
+  # loop and test coverage report. The expected counts are the P2 inventory:
+  # 45 configured plugin roots (manifest), 122 closure payloads (47 roots +
+  # 73 parser/query resources + plenary/nui), 33 shipped grammars and zero
+  # nvim-treesitter pack dependencies (parserRuntime replaces the 76 packadds).
   nixManifestData = {
+    # The 45 configured roots plus the parser/query runtime plugin parsers.nix
+    # contributes to the wrapper closure.
     configured = map lib.getName plugins.configured;
+    manifest = map (record: {
+      inherit (record)
+        attr
+        group
+        lua
+        stage
+        ;
+    }) plugins.manifest;
     # plugins.plugins entries are wrapNeovimUnstable's { plugin, optional }
     # attrs; the payload inventory name is the wrapped derivation's name.
     payloads = map (entry: lib.getName entry.plugin) plugins.plugins;
     runtime = map lib.getName plugins.runtimeDependencies;
     startup = plugins.startupNames;
-    inherit (plugins) dependencyMap;
+    packable = plugins.packableNames;
+    parserPayloads = plugins.parserPayloadNames;
+    parserRuntimePayloads = map lib.getName plugins.parserRuntimePaths;
+    inherit (plugins)
+      dependencyMap
+      implicit
+      parserDuplicateNames
+      ;
     grammars = plugins.parsers.grammarNames;
     queries = map lib.getName plugins.parsers.queries;
+    runtimeProvidedGrammars = plugins.parsers.runtimeProvided;
     treesitterDependencies = plugins.dependencyMap."nvim-treesitter" or [ ];
   };
   nixManifestFile = pkgs.writeText "neovim-nix-manifest.json" (builtins.toJSON nixManifestData);
 
   configuredNames = nixManifestData.configured;
+  manifestRecords = plugins.manifest;
+  manifestNames = map (record: record.lua) manifestRecords;
+  manifestStages = map (record: record.stage) manifestRecords;
   configuredPaths = map (plugin: plugin.outPath) plugins.configured;
   payloadPaths = map (entry: entry.plugin.outPath) plugins.plugins;
   startupNames = lib.sort (left: right: left < right) nixManifestData.startup;
@@ -364,6 +402,36 @@ let
     "onedark.nvim"
     "snacks.nvim"
   ];
+  validStages = [
+    "startup"
+    "eager"
+    "lazy"
+    "explicit"
+  ];
+  # Domain module names from config/lua/mayon/plugins plus the startup core
+  # bucket used by lz.n/onedark.
+  validGroups = [
+    "ai"
+    "completion"
+    "core"
+    "decorations"
+    "editing"
+    "formatting"
+    "git"
+    "languages"
+    "layout"
+    "lint"
+    "lua"
+    "markdown"
+    "navigation"
+    "snacks"
+    "treesitter"
+    "utility"
+  ];
+  startupStageNames = lib.sort (left: right: left < right) (
+    map (record: record.lua) (builtins.filter (record: record.stage == "startup") manifestRecords)
+  );
+  dependencyNames = lib.attrNames plugins.dependencyMap;
   nixAssertions = [
     {
       message = "configured plugin names are unique";
@@ -396,15 +464,88 @@ let
     {
       # Deliberate inventory changes must update this number and the manifest
       # baseline together; re-adding dead roots then cannot slip through.
-      # 45 lz.n-configured roots plus the merged parser/query runtime plugin.
-      message = "configured plugin count matches the P1 inventory (45 roots + parser runtime)";
+      # 45 hand-configured roots plus the merged parser/query runtime plugin.
+      message = "configured plugin count is 46 (45 manifest roots + parser runtime)";
       ok = lib.length configuredNames == 46;
     }
     {
-      message = "all parser grammars are unique";
-      ok = lib.length nixManifestData.grammars == lib.length (lib.unique nixManifestData.grammars);
+      message = "the manifest covers the 45 configured plugin roots";
+      ok = lib.length manifestRecords == 45;
+    }
+    {
+      message = "manifest pack names are unique and are configured payloads";
+      ok =
+        lib.length manifestNames == lib.length (lib.unique manifestNames)
+        && lib.all (name: lib.elem name configuredNames) manifestNames;
+    }
+    {
+      message = "every manifest entry keeps its nixpkgs attribute and Lua pack name";
+      ok =
+        lib.all (record: record.lua == lib.getName record.pkg) manifestRecords
+        && lib.all (record: pkgs.vimPlugins ? ${record.attr}) manifestRecords;
+    }
+    {
+      message = "manifest stages are startup/eager/lazy/explicit";
+      ok = lib.all (stage: lib.elem stage validStages) manifestStages;
+    }
+    {
+      message = "manifest groups are known plugin domains or core";
+      ok = lib.all (record: lib.elem record.group validGroups) manifestRecords;
+    }
+    {
+      message = "the manifest startup stage is exactly the three startup payloads";
+      ok = startupStageNames == expectedStartup;
+    }
+    {
+      message = "the payload inventory has 122 entries (47 roots + 73 parser resources + 2 implicit)";
+      ok = lib.length nixManifestData.payloads == 122;
+    }
+    {
+      message = "the packable payload map holds the 49 lz.n-addressable names";
+      ok =
+        lib.length dependencyNames == 49
+        &&
+          lib.sort (left: right: left < right) dependencyNames
+          == lib.sort (left: right: left < right) nixManifestData.packable;
+    }
+    {
+      message = "nvim-treesitter has no pack dependencies (parserRuntime provides parser/queries)";
+      ok = nixManifestData.treesitterDependencies == [ ];
+    }
+    {
+      message = "every pack dependency resolves to another packable payload";
+      ok = lib.all (deps: lib.all (dep: lib.elem dep dependencyNames) deps) (
+        builtins.attrValues plugins.dependencyMap
+      );
+    }
+    {
+      message = "all parser grammars are unique and exclude the runtime-provided set";
+      ok =
+        lib.length nixManifestData.grammars == lib.length (lib.unique nixManifestData.grammars)
+        && lib.all (
+          name: !(lib.elem name nixManifestData.runtimeProvidedGrammars)
+        ) nixManifestData.grammars;
+    }
+    {
+      message = "parser inventory is 73 payloads (33 grammars + 33 queries + 7 transitive resources)";
+      ok = lib.length nixManifestData.parserPayloads == 73;
+    }
+    {
+      message = "queries are unique and cover every shipped grammar";
+      ok =
+        lib.length nixManifestData.queries == lib.length (lib.unique nixManifestData.queries)
+        && lib.length nixManifestData.queries == 33;
+    }
+    {
+      message = "parserRuntime links 71 resources and excludes the runtime-provided parsers";
+      ok =
+        lib.length nixManifestData.parserRuntimePayloads == 71
+        && lib.all (
+          name: !(lib.elem name nixManifestData.parserDuplicateNames)
+        ) nixManifestData.parserRuntimePayloads;
     }
   ];
+
   assertionScript = lib.concatMapStrings (assertion: ''
     ${
       if assertion.ok then

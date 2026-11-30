@@ -1,9 +1,13 @@
 -- Decorations are lazy in production; load their cold-start specs and verify
 -- the locked plugin options rather than relying on a manually opened session.
+
+-- The tabline and full statusline are installed by the deferred UIEnter work.
+vim.api.nvim_exec_autocmds("UIEnter", {})
+vim.wait(200)
 require("lz.n").trigger_load({ "nvim-highlight-colors", "tiny-inline-diagnostic.nvim", "tiny-glimmer.nvim" })
 local color_options = require("mayon.ui.extras").color_options()
 assert(color_options.render == "virtual" and color_options.virtual_symbol == "■")
-local early_palette = require("mayon.generated").palette
+local early_palette = require("mayon.generated.theme").palette
 local early_normal_nc = vim.api.nvim_get_hl(0, { name = "NormalNC", link = false })
 assert(
 	early_normal_nc.bg == tonumber(early_palette.bg:sub(2), 16)
@@ -154,10 +158,10 @@ for _, heading in ipairs({ "Recent Projects", "Recent Files", "Actions" }) do
 end
 assert(
 	vim.api.nvim_get_hl(0, { name = "MayonDashboardNormal", link = false }).bg
-		== tonumber(require("mayon.generated").palette.bg:sub(2), 16),
+		== tonumber(require("mayon.generated.theme").palette.bg:sub(2), 16),
 	"dashboard background should match the editor"
 )
-local palette = require("mayon.generated").palette
+local palette = require("mayon.generated.theme").palette
 local original_blue = palette.blue
 palette.blue = "#123456"
 vim.api.nvim_exec_autocmds("ColorScheme", { pattern = "dashboard-palette-refresh-test" })

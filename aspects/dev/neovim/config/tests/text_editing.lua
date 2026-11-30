@@ -19,12 +19,13 @@ vim.fn.writefile({
 	"local enabled = true",
 }, path)
 vim.cmd.edit(path)
-assert(package.loaded["mini.ai"], "mini.ai must load with the editing group")
+assert(not package.loaded["mini.ai"], "mini.ai must stay lazy until the first textobject")
 vim.treesitter.start(0, "lua")
 
 -- Tree-sitter conditional (ii) and function (af) keep their previous meaning.
 vim.api.nvim_win_set_cursor(0, { 3, 2 })
 feed("dii")
+assert(package.loaded["mini.ai"], "the first textobject must load mini.ai")
 assert(lines()[2] == "\tif a then" and vim.trim(lines()[3]) == "" and lines()[4] == "\tend", vim.inspect(lines()))
 feed("u")
 -- Argument and quote objects. Like the old Tree-sitter query, the first

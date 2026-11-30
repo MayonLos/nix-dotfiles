@@ -2,10 +2,10 @@ local M = {}
 
 local function bundle_paths(options)
 	local opts = options or {}
-	local generated = require("mayon.generated")
-	local paths = opts.bundles or (generated.tools and generated.tools.java_debug_bundles)
-	if not paths and generated.tools.java_debug_manifest then
-		paths = dofile(generated.tools.java_debug_manifest)
+	local tools = require("mayon.generated.runtime").tools
+	local paths = opts.bundles or (tools and tools.java_debug_bundles)
+	if not paths and tools.java_debug_manifest then
+		paths = dofile(tools.java_debug_manifest)
 	end
 	paths = paths or {}
 	if type(paths) ~= "table" then

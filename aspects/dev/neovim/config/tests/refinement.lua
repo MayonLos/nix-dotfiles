@@ -10,7 +10,7 @@ assert(vim.lsp.is_enabled("copilot"), "Copilot must be enabled when explicitly s
 ai_completion.set("off")
 assert(not vim.lsp.is_enabled("copilot"), "off must stop the inactive Copilot client")
 
-local palette = require("mayon.generated").palette
+local palette = require("mayon.generated.theme").palette
 local theme = require("mayon.ui.theme")
 theme.refresh()
 

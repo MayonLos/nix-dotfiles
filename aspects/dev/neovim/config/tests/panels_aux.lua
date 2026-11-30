@@ -24,8 +24,8 @@ assert(
 	"which-key mappings should use unified-color icons and text labels"
 )
 assert(whichkey.win.title == true, "which-key should derive the title from the active prefix")
-assert(not require("mayon.generated").palette.edge, "panel colors must derive edge from the palette border")
-local palette = require("mayon.generated").palette
+assert(not require("mayon.generated.theme").palette.edge, "panel colors must derive edge from the palette border")
+local palette = require("mayon.generated.theme").palette
 for _, name in ipairs({
 	"WhichKey",
 	"WhichKeyDesc",

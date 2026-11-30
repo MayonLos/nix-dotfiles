@@ -11,7 +11,7 @@ function M.geometry(columns)
 end
 
 local function apply_highlights()
-	local c = require("mayon.generated").palette
+	local c = require("mayon.generated.theme").palette
 	vim.api.nvim_set_hl(0, "WhichKey", { fg = c.blue, bg = c.bg, bold = true })
 	vim.api.nvim_set_hl(0, "WhichKeyDesc", { fg = c.fg, bg = c.bg })
 	vim.api.nvim_set_hl(0, "WhichKeyGroup", { fg = c.muted, bg = c.bg })

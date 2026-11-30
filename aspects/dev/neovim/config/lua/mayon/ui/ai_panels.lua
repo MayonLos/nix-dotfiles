@@ -23,7 +23,7 @@ local groups = {
 }
 
 local function hl()
-	local palette = require("mayon.generated").palette
+	local palette = require("mayon.generated.theme").palette
 	local edge = require("mayon.ui.theme").float_edge()
 	for name, spec in pairs(groups) do
 		local resolved = vim.deepcopy(spec)

@@ -2,6 +2,10 @@
 -- runs) must start with the outline closed; only the manual toggle opens it.
 vim.o.columns, vim.o.lines = 160, 48
 vim.api.nvim_exec_autocmds("VimResized", {})
+
+-- The tabline and full statusline are installed by the deferred UIEnter work.
+vim.api.nvim_exec_autocmds("UIEnter", {})
+vim.wait(200)
 if vim.bo.filetype ~= "c" then
 	local path = vim.fn.tempname() .. ".c"
 	vim.fn.writefile({ "int main(void) { return 0; }" }, path)
@@ -46,7 +50,7 @@ assert(
 -- Icon overrides belong in devicons' persistent setup options.
 local icons = require("mayon.ui.icons")
 local _, group = icons.get("sample.h")
-local blue = tonumber(require("mayon.generated").palette.blue:sub(2), 16)
+local blue = tonumber(require("mayon.generated.theme").palette.blue:sub(2), 16)
 assert(vim.api.nvim_get_hl(0, { name = group, link = false }).fg == blue, "header-file icon must use the blue accent")
 vim.cmd.colorscheme("onedark")
 vim.wait(50)

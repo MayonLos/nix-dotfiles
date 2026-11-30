@@ -447,6 +447,19 @@ local function with_offline_boundaries(callback, description)
 	for _, name in ipairs({ "Neogit", "CodeDiff", "CodeCompanionChat", "Trouble", "AerialToggle" }) do
 		replace(vim.cmd, name, "vim.cmd." .. name)
 	end
+	-- yazi.nvim opens a floating terminal window before the job is stubbed, and
+	-- the float can become the current window during a later action. Replace the
+	-- module so the boundary records the action instead of focusing yazi.
+	local yazi_replaced = false
+	if description:lower():find("yazi", 1, true) then
+		yazi_replaced = true
+		package.loaded.yazi = {
+			setup = function() end,
+			yazi = function()
+				record_effect("yazi.nvim")
+			end,
+		}
+	end
 	local workspace = require("mayon.ui.workspace")
 	-- Workspace dispatch is the effect boundary for the keymap's Git, AI,
 	-- terminal and project tool-window actions. The keymap callback itself runs.
@@ -653,11 +666,16 @@ local function with_offline_boundaries(callback, description)
 		local entry = plugin_boundaries[index]
 		entry.target[entry.name] = entry.fn
 	end
+	if yazi_replaced then
+		package.loaded.yazi = nil
+	end
 	return ok, result
 end
 
 local base_buffer = vim.api.nvim_get_current_buf()
 local base_window = vim.api.nvim_get_current_win()
+-- Window and buffer chosen by prepare_action for the current invocation.
+local action_window, action_buffer = base_window, base_buffer
 local disposable_index = 0
 local function prepare_action(description)
 	if not vim.api.nvim_buf_is_valid(base_buffer) then
@@ -668,6 +686,9 @@ local function prepare_action(description)
 	local window = vim.api.nvim_get_current_win()
 	if not vim.api.nvim_win_is_valid(window) then
 		window = vim.api.nvim_tabpage_list_wins(0)[1]
+	end
+	if vim.api.nvim_win_get_config(window).relative ~= "" and vim.api.nvim_win_is_valid(base_window) then
+		window = base_window
 	end
 	vim.api.nvim_set_current_win(window)
 	vim.api.nvim_win_set_buf(window, base_buffer)
@@ -680,6 +701,7 @@ local function prepare_action(description)
 	})
 	vim.bo[base_buffer].modified = false
 	local lower = description:lower()
+	action_window, action_buffer = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
 	if lower == "save buffer" or lower == "format buffer" then
 		vim.api.nvim_buf_set_lines(base_buffer, 0, -1, false, { "offline format fixture   ", "second line   " })
 		vim.bo[base_buffer].modified = true
@@ -713,10 +735,15 @@ local function prepare_action(description)
 end
 
 local function reset_layout()
+	-- A close action may legitimately close the fixture's base window, and a
+	-- tool float may be the current window. Never close the last window.
 	for _, window in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-		if window ~= base_window then
-			vim.api.nvim_win_close(window, true)
+		if window ~= base_window and #vim.api.nvim_tabpage_list_wins(0) > 1 then
+			pcall(vim.api.nvim_win_close, window, true)
 		end
+	end
+	if not vim.api.nvim_win_is_valid(base_window) then
+		base_window = vim.api.nvim_get_current_win()
 	end
 	if vim.api.nvim_win_is_valid(base_window) then
 		vim.api.nvim_set_current_win(base_window)
@@ -762,7 +789,21 @@ for _, row in ipairs(report.mappings) do
 				prepare_action(row.desc or "")
 				action_name = row.lhs
 				local before_effects = #effects
+				local function focus_action()
+					if vim.api.nvim_win_is_valid(action_window) then
+						vim.api.nvim_set_current_win(action_window)
+					end
+					if vim.api.nvim_buf_is_valid(action_buffer) then
+						vim.api.nvim_win_set_buf(vim.api.nvim_get_current_win(), action_buffer)
+					end
+				end
 				local invoke = function()
+					-- Lazy key handlers replay their mapping asynchronously. Drain
+					-- pending typeahead and re-focus the prepared document window so a
+					-- previous action's tool float cannot run these keys (E382).
+					vim.api.nvim_feedkeys("", "x", false)
+					vim.api.nvim_feedkeys("", "x", false)
+					focus_action()
 					if row.desc == "Open Link from Selection" then
 						vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(row.lhs, true, false, true), "mx", false)
 						vim.wait(30)

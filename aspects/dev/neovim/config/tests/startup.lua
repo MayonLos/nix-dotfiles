@@ -2,7 +2,44 @@
 assert(vim.v.errmsg == "", vim.v.errmsg)
 assert(vim.g.mayon_config_loaded)
 assert(vim.g.colors_name == "onedark")
-local palette = require("mayon.generated").palette
+
+-- loader.pack rejects names outside the Nix dependency map: the packaged
+-- editor warns once and continues, while strict (development/test) mode raises
+-- so a stale spec or feature call site cannot ship.
+do
+	local loader = require("mayon.config.loader")
+	local original_strict = loader.strict
+	local warnings = {}
+	local notify = vim.notify
+	vim.notify = function(message, level)
+		warnings[#warnings + 1] = { message = tostring(message), level = level }
+	end
+	loader.strict = false
+	loader.pack("mayon-not-a-plugin")
+	vim.notify = notify
+	assert(#warnings == 1, "unknown pack name should warn once: " .. vim.inspect(warnings))
+	assert(warnings[1].level == vim.log.levels.WARN and warnings[1].message:find("mayon-not-a-plugin", 1, true))
+	assert(not package.loaded["mayon-not-a-plugin"], "unknown pack must not be loaded")
+	loader.strict = true
+	local ok, err = pcall(loader.pack, "mayon-not-a-plugin")
+	loader.strict = original_strict
+	assert(
+		not ok and tostring(err):find("mayon-not-a-plugin", 1, true),
+		"strict loader.pack must reject unknown pack names"
+	)
+end
+
+assert(not package.loaded.heirline, "empty startup must defer the full editing statusline")
+local initial_rail = vim.api.nvim_eval_statusline(vim.o.statusline, { maxwidth = 120 }).str
+assert(
+	initial_rail:find("N", 1, true) and initial_rail:find("Quit", 1, true),
+	"dashboard rail should keep a short mode and exit hint"
+)
+assert(
+	not initial_rail:find("plugins", 1, true) and not initial_rail:find("ms", 1, true),
+	"dashboard rail should omit runtime counters"
+)
+local palette = require("mayon.generated.theme").palette
 assert(vim.api.nvim_get_hl(0, { name = "Normal", link = false }).bg == tonumber(palette.bg:sub(2), 16))
 assert(vim.api.nvim_get_hl(0, { name = "Normal", link = false }).fg == tonumber(palette.brightFg:sub(2), 16))
 assert(vim.api.nvim_get_hl(0, { name = "NormalFloat", link = false }).bg == tonumber(palette.bg:sub(2), 16))
@@ -29,11 +66,12 @@ assert(
 		showtabline = vim.o.showtabline,
 		ft = vim.bo.filetype,
 		name = vim.api.nvim_buf_get_name(0),
-		buffers = require("mayon.ui.tabline").buffers(),
-		active = require("mayon.ui.tabline").active_buffer(),
 	})
 )
-assert(vim.o.winbar == "" and vim.o.tabline ~= "", "dashboard should hide the workbench row without a document winbar")
+assert(
+	vim.o.winbar == "" and not package.loaded["mayon.ui.tabline"],
+	"empty startup must defer the document header until UIEnter"
+)
 assert(vim.opt.listchars:get().tab == "  ", "tab indentation must stay invisible")
 -- Exercise the terminal lifecycle without a host TTY or changing its colors.
 do
@@ -102,16 +140,6 @@ do
 	vim.api.nvim_ui_send, vim.api.nvim_list_uis, vim.env.TMUX = old_send, old_uis, old_tmux
 	terminal.setup()
 end
-assert(not package.loaded.heirline, "empty startup must defer the full editing statusline")
-local initial_rail = vim.api.nvim_eval_statusline(vim.o.statusline, { maxwidth = 120 }).str
-assert(
-	initial_rail:find("N", 1, true) and initial_rail:find("Quit", 1, true),
-	"dashboard rail should keep a short mode and exit hint"
-)
-assert(
-	not initial_rail:find("plugins", 1, true) and not initial_rail:find("ms", 1, true),
-	"dashboard rail should omit runtime counters"
-)
 for _, provider in ipairs({ "python3", "ruby", "node", "perl" }) do
 	assert(vim.g["loaded_" .. provider .. "_provider"] == 0)
 end
@@ -155,6 +183,17 @@ for _, module in ipairs({
 	assert(not package.loaded[module], module .. " was eagerly loaded")
 end
 assert(vim.fn.exists(":FzfLua") == 0 and not package.loaded.ufo)
+
+-- A real UI attaches right after the first frame: the deferred tabline, the
+-- full statusline and the User MayonVeryLazy plugins install then.
+vim.api.nvim_exec_autocmds("UIEnter", {})
+vim.wait(300)
+assert(vim.o.tabline ~= "", "UIEnter must install the document header")
+assert(package.loaded["mayon.ui.tabline"], "UIEnter must load the document header module")
+assert(package.loaded.heirline and package.loaded["mayon.ui.statusline"], "UIEnter must install the full statusline")
+require("mayon.ui.tabline").refresh()
+assert(vim.o.showtabline == 0, "the dashboard must keep the document header hidden")
+assert(vim.o.winbar == "", "the dashboard must not gain a document winbar")
 -- A special UI FileType must not initialize language services.
 vim.bo.buftype = "nofile"
 vim.bo.filetype = "snacks_dashboard"

@@ -1,4 +1,8 @@
 -- Exercise native workspace lifecycle and expensive-feature guards together.
+
+-- The tabline and full statusline are installed by the deferred UIEnter work.
+vim.api.nvim_exec_autocmds("UIEnter", {})
+vim.wait(200)
 for _, lang in ipairs({
 	"lua",
 	"nix",

@@ -1,19 +1,29 @@
 { pkgs }:
 
 let
-  grammarNames = [
+  inherit (pkgs) lib;
+  # Neovim 0.12.6 bundles parsers (lib/nvim/parser) and queries for c, lua,
+  # markdown, markdown_inline and query. Packing those grammars again duplicates
+  # the runtimepath entry without adding coverage (plan §2.3; `:checkhealth
+  # nvim-treesitter` reported both copies). The remaining grammars are the
+  # editor's actual language surface; vim/vimdoc stay because the plan keeps
+  # its P3 regression window for them.
+  runtimeProvided = [
     "c"
+    "lua"
+    "markdown"
+    "markdown_inline"
+    "query"
+  ];
+  grammarNames = [
     "cpp"
     "cuda"
     "python"
     "nix"
-    "lua"
     "luadoc"
     "vim"
     "vimdoc"
     "html"
-    "markdown"
-    "markdown_inline"
     "bash"
     "make"
     "cmake"
@@ -32,7 +42,6 @@ let
     "gitcommit"
     "diff"
     "regex"
-    "query"
     "css"
     "javascript"
     "scss"
@@ -52,11 +61,15 @@ let
   queryNames = builtins.filter (name: builtins.hasAttr name treesitter.queries) grammarNames;
   queries = map (name: treesitter.queries.${name}) queryNames;
 in
+assert lib.assertMsg (lib.all (
+  name: !(builtins.elem name runtimeProvided)
+) grammarNames) "parsers.nix packs a grammar that Neovim's runtime already provides";
 {
   inherit
     grammarNames
     grammars
     plugin
     queries
+    runtimeProvided
     ;
 }

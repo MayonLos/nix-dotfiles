@@ -169,7 +169,7 @@ function M.copilot_setup()
 	end
 	copilot_ready = true
 	vim.lsp.config("copilot", {
-		cmd = { require("mayon.generated").tools.copilot, "--stdio" },
+		cmd = { require("mayon.generated.runtime").tools.copilot, "--stdio" },
 		settings = { telemetry = { telemetryLevel = "off" } },
 		root_dir = function(buf, on_dir)
 			-- Copilot has no filetype restriction in lspconfig. Avoid starting

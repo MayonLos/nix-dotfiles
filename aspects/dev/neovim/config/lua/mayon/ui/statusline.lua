@@ -84,7 +84,7 @@ function M.setup()
 	local text = require("mayon.ui.text")
 
 	local function setup_colors()
-		local palette = require("mayon.generated").palette
+		local palette = require("mayon.generated.theme").palette
 		return {
 			bg = palette.bg,
 			selection = palette.selection,

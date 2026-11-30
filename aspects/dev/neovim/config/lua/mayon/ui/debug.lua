@@ -1,7 +1,7 @@
 local M = {}
 
 local function highlights()
-	local c = require("mayon.generated").palette
+	local c = require("mayon.generated.theme").palette
 	local set = function(name, value)
 		vim.api.nvim_set_hl(0, name, value)
 	end

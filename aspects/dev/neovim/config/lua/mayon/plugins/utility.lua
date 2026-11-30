@@ -140,7 +140,7 @@ return {
 			},
 		},
 		after = function()
-			local palette = require("mayon.generated").palette
+			local palette = require("mayon.generated.theme").palette
 			require("todo-comments").setup({
 				colors = {
 					error = { palette.red },

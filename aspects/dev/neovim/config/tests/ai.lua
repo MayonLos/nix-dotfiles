@@ -8,7 +8,7 @@ load({
 })
 vim.wait(100)
 assert(not vim.g.mayon_load_error, vim.g.mayon_load_error)
-local codecompanion_version = require("mayon.generated").versions.codecompanion
+local codecompanion_version = require("mayon.generated.runtime").versions.codecompanion
 assert(vim.version.parse(codecompanion_version).major == 20, "review CodeCompanion major upgrades")
 assert(not package.loaded.copilot and not package.loaded["blink.cmp"])
 local cc = require("codecompanion.config").config

@@ -8,6 +8,15 @@ assert(
 	"gitsigns setup did not install its mappings"
 )
 
+-- Gitsigns only loads inside a working tree; this fixture gives the mapping
+-- a repository buffer so its callback reaches the real plugin API.
+local guard_repo = vim.fn.tempname()
+vim.fn.mkdir(guard_repo, "p")
+assert(vim.system({ "git", "-C", guard_repo, "init", "-q", "--initial-branch=main" }):wait().code == 0)
+local guard_file = guard_repo .. "/fixture.txt"
+vim.fn.writefile({ "fixture" }, guard_file)
+vim.cmd.edit(vim.fn.fnameescape(guard_file))
+
 local gitsigns = require("gitsigns")
 local git_config = require("gitsigns.config").config
 assert(
@@ -26,6 +35,25 @@ end
 blame_toggle.callback()
 gitsigns.toggle_current_line_blame = toggle_blame
 assert(blame_toggles == 1, "<leader>gb did not call the blame toggle")
+
+-- Outside a working tree the same mapping only explains why it did nothing.
+local hints, blame_calls = {}, 0
+local notify, stubbed_blame = vim.notify, gitsigns.toggle_current_line_blame
+vim.notify = function(message)
+	hints[#hints + 1] = tostring(message)
+end
+gitsigns.toggle_current_line_blame = function()
+	blame_calls = blame_calls + 1
+end
+vim.cmd.enew()
+blame_toggle.callback()
+vim.notify = notify
+gitsigns.toggle_current_line_blame = stubbed_blame
+assert(blame_calls == 0, "a buffer outside a repository must not call gitsigns")
+assert(
+	hints[1] and hints[1]:find("Git", 1, true),
+	vim.inspect({ hints = hints, buffer = vim.api.nvim_buf_get_name(0) })
+)
 
 for _, spec in ipairs({
 	{ "<leader>gd", "Review Workspace Diff" },
@@ -46,7 +74,7 @@ local codediff = require("codediff.config").options
 assert(codediff.diff.layout == "side-by-side")
 assert(codediff.explorer.position == "left" and codediff.explorer.width == 30)
 assert(codediff.explorer.view_mode == "tree")
-local palette = require("mayon.generated").palette
+local palette = require("mayon.generated.theme").palette
 local blend = require("mayon.ui.theme").blend
 local expected_highlights = {
 	CodeDiffLineInsert = { fg = palette.brightFg, bg = blend(palette.green, palette.bg, 0.12) },

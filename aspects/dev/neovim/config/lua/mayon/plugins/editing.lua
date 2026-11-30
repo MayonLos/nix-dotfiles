@@ -1,18 +1,15 @@
-local M = {}
-
-local function map(mode, lhs, rhs, desc)
-	vim.keymap.set(mode, lhs, rhs, { desc = desc })
-end
-
+-- Editing plugins. Each one loads from its own trigger: the previous flash
+-- `before` hook packed five unrelated plugins for the first document, which
+-- dominated the first-file startup cost (see .work/nvim-refactor-plan.md P2).
 local function setup_surround()
 	require("nvim-surround").setup({})
 end
 
 local function setup_flash()
 	require("flash").setup({})
-	map({ "n", "o" }, "s", function()
+	vim.keymap.set({ "n", "o" }, "s", function()
 		require("flash").jump()
-	end, "Jump with Flash")
+	end, { desc = "Jump with Flash" })
 end
 
 local function setup_context()
@@ -27,9 +24,12 @@ local function setup_context()
 		end,
 		zindex = 20,
 	})
-	map("n", "[c", function()
-		require("treesitter-context").go_to_context(vim.v.count1)
-	end, "Jump to Parent Syntax")
+end
+
+local function textobject_move(method, query)
+	return function()
+		require("nvim-treesitter-textobjects.move")[method](query, "textobjects")
+	end
 end
 
 local function setup_textobjects()
@@ -37,27 +37,6 @@ local function setup_textobjects()
 		select = { lookahead = true },
 		move = { set_jumps = true },
 	})
-	-- Selection belongs to mini.ai (see setup_ai); this plugin keeps the
-	-- query files plus the motions and swaps below.
-	local move = require("nvim-treesitter-textobjects.move")
-	for _, spec in ipairs({
-		{ "]m", move.goto_next_start, "@function.outer", "Jump to Next Function Start" },
-		{ "[m", move.goto_previous_start, "@function.outer", "Jump to Prev Function Start" },
-		{ "]M", move.goto_next_end, "@function.outer", "Jump to Next Function End" },
-		{ "[M", move.goto_previous_end, "@function.outer", "Jump to Prev Function End" },
-		{ "]]", move.goto_next_start, "@class.outer", "Jump to Next Class Start" },
-		{ "[[", move.goto_previous_start, "@class.outer", "Jump to Prev Class Start" },
-	}) do
-		map({ "n", "x", "o" }, spec[1], function()
-			spec[2](spec[3], "textobjects")
-		end, spec[4])
-	end
-	map("n", "<leader>c]", function()
-		require("nvim-treesitter-textobjects.swap").swap_next("@parameter.inner")
-	end, "Swap Parameter with Next")
-	map("n", "<leader>c[", function()
-		require("nvim-treesitter-textobjects.swap").swap_previous("@parameter.inner")
-	end, "Swap Parameter with Prev")
 end
 
 -- mini.ai owns every a/i textobject. Tree-sitter queries keep the previous
@@ -85,8 +64,12 @@ local function setup_ai()
 	})
 end
 
+local function multicursor()
+	return require("multicursor-nvim")
+end
+
 local function setup_multicursor()
-	local mc = require("multicursor-nvim")
+	local mc = multicursor()
 	mc.setup()
 	-- These bindings only exist while multiple cursors are active.
 	mc.addKeymapLayer(function(layer)
@@ -101,52 +84,59 @@ local function setup_multicursor()
 			end
 		end, { desc = "Clear Multicursor" })
 	end)
-	local actions = {
-		n = {
-			function()
-				mc.matchAddCursor(1)
-			end,
-			"Add Cursor at Next Match",
-		},
-		N = {
-			function()
-				mc.matchAddCursor(-1)
-			end,
-			"Add Cursor at Prev Match",
-		},
-		s = {
-			function()
-				mc.matchSkipCursor(1)
-			end,
-			"Skip Next Match",
-		},
-		S = {
-			function()
-				mc.matchSkipCursor(-1)
-			end,
-			"Skip Prev Match",
-		},
-		j = {
-			function()
-				mc.lineAddCursor(1)
-			end,
-			"Add Cursor to Next Line",
-		},
-		k = {
-			function()
-				mc.lineAddCursor(-1)
-			end,
-			"Add Cursor to Prev Line",
-		},
-		a = { mc.matchAllAddCursors, "Add Cursors to All Matches" },
-		t = { mc.toggleCursor, "Toggle Multicursor" },
-		q = { mc.clearCursors, "Clear Multicursor" },
-		g = { mc.addCursorOperator, "Add Cursor with Operator" },
-	}
-	for key, action in pairs(actions) do
-		map({ "n", "x" }, "<leader>m" .. key, action[1], action[2])
-	end
 end
+
+-- Filetypes whose documents use surround and text objects. Tool, picker, panel
+-- and dashboard filetypes are deliberately absent, so opening them loads no
+-- editing plugin. `text` keeps surround available for plain documents.
+local editing_filetypes = {
+	"bash",
+	"bibtex",
+	"c",
+	"cmake",
+	"cpp",
+	"css",
+	"cuda",
+	"diff",
+	"gitcommit",
+	"go",
+	"gomod",
+	"gosum",
+	"html",
+	"java",
+	"javascript",
+	"javascriptreact",
+	"json",
+	"jsonc",
+	"kdl",
+	"latex",
+	"lua",
+	"luadoc",
+	"make",
+	"markdown",
+	"matlab",
+	"nix",
+	"python",
+	"query",
+	"regex",
+	"rust",
+	"scss",
+	"sh",
+	"sql",
+	"svelte",
+	"tex",
+	"text",
+	"toml",
+	"tsx",
+	"typescript",
+	"typescriptreact",
+	"typst",
+	"vim",
+	"vimdoc",
+	"vue",
+	"xml",
+	"yaml",
+}
 
 local function setup_dial()
 	local augend = require("dial.augend")
@@ -176,14 +166,17 @@ local function dial(direction, mode)
 	end
 end
 
-local function setup()
-	setup_surround()
-	setup_flash()
-	setup_context()
-	setup_textobjects()
-	setup_ai()
-	setup_multicursor()
-end
+-- Surround commands only make sense in ordinary documents. A single FileType
+-- guard loads the plugin for the first matching buffer, keeping the autocmd
+-- inventory flat (lz.n's ft handler registers each filetype as its own trigger).
+vim.api.nvim_create_autocmd("FileType", {
+	group = vim.api.nvim_create_augroup("MayonSurround", { clear = true }),
+	callback = function(event)
+		if vim.tbl_contains(editing_filetypes, vim.bo[event.buf].filetype) then
+			require("lz.n").trigger_load("nvim-surround")
+		end
+	end,
+})
 
 return {
 	{
@@ -207,20 +200,171 @@ return {
 			require("nvim-autopairs").setup({ map_cr = false })
 		end,
 	},
+	-- Loaded by the MayonSurround FileType guard below instead of an lz.n ft
+	-- or event trigger, so the trigger inventory stays one autocmd.
+	{ "nvim-surround", lazy = true, after = setup_surround },
+	{
+		"nvim-treesitter-textobjects",
+		keys = {
+			{
+				"]m",
+				textobject_move("goto_next_start", "@function.outer"),
+				desc = "Jump to Next Function Start",
+				mode = { "n", "x", "o" },
+			},
+			{
+				"[m",
+				textobject_move("goto_previous_start", "@function.outer"),
+				desc = "Jump to Prev Function Start",
+				mode = { "n", "x", "o" },
+			},
+			{
+				"]M",
+				textobject_move("goto_next_end", "@function.outer"),
+				desc = "Jump to Next Function End",
+				mode = { "n", "x", "o" },
+			},
+			{
+				"[M",
+				textobject_move("goto_previous_end", "@function.outer"),
+				desc = "Jump to Prev Function End",
+				mode = { "n", "x", "o" },
+			},
+			{
+				"]]",
+				textobject_move("goto_next_start", "@class.outer"),
+				desc = "Jump to Next Class Start",
+				mode = { "n", "x", "o" },
+			},
+			{
+				"[[",
+				textobject_move("goto_previous_start", "@class.outer"),
+				desc = "Jump to Prev Class Start",
+				mode = { "n", "x", "o" },
+			},
+			{
+				"<leader>c]",
+				function()
+					require("nvim-treesitter-textobjects.swap").swap_next("@parameter.inner")
+				end,
+				desc = "Swap Parameter with Next",
+			},
+			{
+				"<leader>c[",
+				function()
+					require("nvim-treesitter-textobjects.swap").swap_previous("@parameter.inner")
+				end,
+				desc = "Swap Parameter with Prev",
+			},
+		},
+		after = setup_textobjects,
+	},
+	{
+		-- a/i are the textobject prefixes in Visual and Operator-pending mode,
+		-- so the first textobject use loads mini.ai and replays the key. The
+		-- textobjects plugin supplies the f/c/l/i query files mini.ai reads.
+		"mini.ai",
+		keys = {
+			{ "a", mode = { "x", "o" } },
+			{ "i", mode = { "x", "o" } },
+		},
+		after = function()
+			require("mayon.config.loader").pack("nvim-treesitter-textobjects")
+			setup_ai()
+		end,
+	},
+	{
+		"nvim-treesitter-context",
+		keys = {
+			{
+				"[c",
+				function()
+					require("treesitter-context").go_to_context(vim.v.count1)
+				end,
+				desc = "Jump to Parent Syntax",
+			},
+		},
+		after = setup_context,
+	},
+	{
+		"multicursor.nvim",
+		keys = {
+			{
+				"<leader>mN",
+				function()
+					multicursor().matchAddCursor(-1)
+				end,
+				desc = "Add Cursor at Prev Match",
+			},
+			{
+				"<leader>mn",
+				function()
+					multicursor().matchAddCursor(1)
+				end,
+				desc = "Add Cursor at Next Match",
+			},
+			{
+				"<leader>ms",
+				function()
+					multicursor().matchSkipCursor(1)
+				end,
+				desc = "Skip Next Match",
+			},
+			{
+				"<leader>mS",
+				function()
+					multicursor().matchSkipCursor(-1)
+				end,
+				desc = "Skip Prev Match",
+			},
+			{
+				"<leader>mj",
+				function()
+					multicursor().lineAddCursor(1)
+				end,
+				desc = "Add Cursor to Next Line",
+			},
+			{
+				"<leader>mk",
+				function()
+					multicursor().lineAddCursor(-1)
+				end,
+				desc = "Add Cursor to Prev Line",
+			},
+			{
+				"<leader>ma",
+				function()
+					multicursor().matchAllAddCursors()
+				end,
+				desc = "Add Cursors to All Matches",
+			},
+			{
+				"<leader>mt",
+				function()
+					multicursor().toggleCursor()
+				end,
+				desc = "Toggle Multicursor",
+			},
+			{
+				"<leader>mq",
+				function()
+					multicursor().clearCursors()
+				end,
+				desc = "Clear Multicursor",
+			},
+			{
+				"<leader>mg",
+				function()
+					multicursor().addCursorOperator()
+				end,
+				desc = "Add Cursor with Operator",
+			},
+		},
+		after = setup_multicursor,
+	},
 	{
 		"flash.nvim",
 		event = { "BufReadPre", "BufNewFile" },
-		before = function()
-			for _, n in ipairs({
-				"nvim-surround",
-				"nvim-treesitter-context",
-				"nvim-treesitter-textobjects",
-				"mini.ai",
-				"multicursor.nvim",
-			}) do
-				require("mayon.config.loader").pack(n)
-			end
-		end,
-		after = setup,
+		after = setup_flash,
 	},
 }

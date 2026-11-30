@@ -1,6 +1,10 @@
 -- Exercise the workbench's document identity, real Aerial symbols and AI
 -- request state through their public runtime APIs.
 vim.o.columns, vim.o.lines = 180, 52
+
+-- The tabline and full statusline are installed by the deferred UIEnter work.
+vim.api.nvim_exec_autocmds("UIEnter", {})
+vim.wait(200)
 local root = vim.fn.tempname() .. "/工作台"
 vim.fn.mkdir(root, "p")
 vim.fn.writefile({ "fixture = true" }, root .. "/flake.nix")

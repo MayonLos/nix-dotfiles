@@ -19,9 +19,11 @@ Lua 拥有行为，lz.n 只负责按事件/命令/键位触发加载。用户键
 `normal`、`dev`、`configDir`；`checks.nix` 是公开检查钩子，`config/`、`plugins.nix`、
 `parsers.nix` 是私有实现。独立 flake 输出经 `nix/outputs.nix` 调用同一工厂。
 
-构建期做了三件事：复制仓库 `config/`，把 palette、语言贡献、调试工具路径、parser runtime、
-插件依赖图与启动集合写成 `lua/mayon/generated.lua`，再用锁定的 onedark 与 palette 编译
-`generated_highlights.lua`（LuaJIT bytecode，`test -s` 断言非空）。开发配置没有缓存时即时生成主题，
+构建期做了三件事：复制仓库 `config/`；把 Nix 拥有的数据按第一个消费者拆成
+`lua/mayon/generated/{theme,plugins,languages,runtime}.lua` 四个确定性数据段（每段 <8 KiB，
+生成器断言），不再有 `generated.lua` 兼容层，调用点直接 `require` 对应段；再用锁定的 onedark 与
+palette 编译 `generated_highlights.lua`（LuaJIT bytecode，`test -s` 断言非空）。空启动只 require
+theme/plugins/runtime，languages 段在首次建立 LSP 数据时加载。开发配置没有缓存时即时生成主题，
 行为与 store 版本一致。
 
 wrapper 的 `VIMINIT` 把 `configDir`、generated 数据目录与 `parser_runtime` 加入 runtimepath 后
@@ -44,24 +46,37 @@ server 全部来自锁定 nixpkgs；运行期不下载、不安装、不自更�
 启动只加载 3 个 start payload：lz.n、onedark.nvim、snacks.nvim。`bootstrap.lua` 同步执行
 options → `vim._core.ui2.enable()` → theme → loader 注册 lz.n spec → Snacks 重命名保护 →
 会话懒初始化与保存/恢复命令 → `:Urls`/`:UrlsBuffer` → scratch → ime → math preview（首次相关
-filetype）→ keymaps → autocmds → tabline → extras → 最小状态栏；UIEnter 后 scheduled 换成完整
-statusline、自动恢复会话，并由 loader 触发 `User MayonVeryLazy`（edgy、smart-splits、which-key、
-tiny-inline-diagnostic、tiny-glimmer）。`mayon_startup_ms` 记录 bootstrap 段耗时，`:EditorStartup`
-把它连同已加载 payload 数、lz.n spec root 数、LSP client、AI provider 与 Git 分支一起显示。
+filetype）→ keymaps → autocmds → extras → 最小状态栏；UIEnter 的 scheduled 工作再安装完整
+tabline/statusline、自动恢复会话，并由 loader 触发 `User MayonVeryLazy`（edgy、smart-splits、
+which-key、tiny-inline-diagnostic、tiny-glimmer）。空启动（无 UI、无文件）不加载 tabline、
+statusline/heirline、任何 plugin root 或 `vim.lsp`。`mayon_startup_ms` 记录 bootstrap 段耗时，
+`:EditorStartup` 把它连同已加载 payload 数（启动层 3 个 / 依赖图 49 个名字）、lz.n spec root 数、
+LSP client、AI provider 与 Git 分支一起显示成六项。
 
-`config/lua/mayon/plugins/*.lua` 只放 lz.n spec 数据（event/ft/keys/cmd），行为在
-`config/lua/mayon/features/*`、`lsp/`、`ui/`。首个普通文件会加载 17 个插件根（aerial、conform、
-flash、gitsigns、heirline、lazydev、lint、mini、multicursor、highlight-colors、surround、
-treesitter、textobjects、devicons、rainbow-delimiters、todo-comments、treesitter-context），
-另有内建 matchit/netrw；其余由对应事件、命令或键位触发。少数入口用显式 `loader.pack()`：
-DAP view/virtual text、heirline、devicons、flash 的 5 插件簇、CodeCompanion history、mini.diff、
-mini.sessions、one-small-step、nvim-jdtls；原生 `:DiffTool`、`:Undotree`、matchit 直接使用
-Neovim runtime。
+`loader.pack(name)` 只接受 `mayon.generated.plugins.dependencyMap` 中的名字：开发配置/测试遇到
+未知名字直接抛错，打包编辑器只警告一次并跳过。`config/lua/mayon/plugins/*.lua` 只放 lz.n spec
+数据（event/ft/keys/cmd），行为在 `config/lua/mayon/features/*`、`lsp/`、`ui/`。
 
-空启动预算为 5 次独立 HOME/XDG 的 `NVIM STARTED` 中位数 ≤30 ms；`neovim-startup-budget`
-同时以 P0 防退化阈值锁存首个 `.txt`（≤120 ms）与 `.lua`（≤140 ms），并把完整报告写入 `$out`。
-首个文件的最终目标尚未收紧。插件仍由 Nix 管理：不使用 lazy.nvim、vim.pack、
-mason 或 `:TSInstall`，不允许运行期 git 拉取或下载。
+首个普通文件只加载 8 个插件根（`.txt`；`.lua` 为 9 个，多出 lazydev），其余全部按需：
+flash 随首个文件；surround 由 FileType 白名单、textobjects 由 `]m`/`[m`/`]]`/`[[`/`<leader>c]`、
+treesitter-context 由 `[c`、multicursor 由 `<leader>m*`、mini.ai 由 Visual/Operator-pending 的
+`a`/`i` 前缀触发；aerial 由 `<leader>o`（`<leader>co`/Alt-7 走同一 toggle 入口）加载；
+gitsigns 先 `vim.fs.root(buf,{".git"})` 判断，仓库外只在按 `<leader>g*`/`]h` 时提示，不加载；
+conform/nvim-lint 移到首次保存的 `BufWritePre`（加载后第一个 `BufWritePost` 即 lint，保存仍先
+格式化，见 `tests/save_hooks.lua`）；mini.sessions 随首个文件初始化，heirline/statusline 只随
+首个文档或 UIEnter 加载。少数入口用显式 `loader.pack()`：DAP view/virtual text、heirline、
+devicons、CodeCompanion history、mini.diff、mini.sessions、one-small-step、nvim-jdtls；原生
+`:DiffTool`、`:Undotree`、matchit 直接使用 Neovim runtime。
+
+启动预算用 `tests/measure_startup.sh` 的固定协议（5 次独立 HOME/XDG 的 `NVIM STARTED` 中位数，
+check 沙箱 PATH 不含 LSP server）：P2 实测中位空启动 10.7–11.2 ms、首个 `.txt` 42.1–43.5 ms、
+首个 `.lua` 69.5–75.3 ms（并行构建时单样本可到 98.6 ms）。`neovim-startup-budget` 因此锁存
+空启动 ≤15 ms、首个 `.txt` ≤70 ms、首个 `.lua` ≤90 ms（计划目标 85，90 用于吸收并行构建噪声；
+回退到 P2 前的 94.8 ms 仍会失败），并把完整 JSON 写入 `$out`。`neovim-core` 的 `tests/startup_inventory.lua`
+再从空启动/首 `.txt`/首 `.lua` 三个全新进程断言：空启动 0 个插件根、`package.loaded` ≤88、
+autocmd ≤450、`:EditorStartup` 六字段；首个 `.txt` 插件根 ≤8、首个 `.lua` ≤10，且 defer 列表
+（aerial/gitsigns/mini.ai/multicursor/textobjects/context/conform/lint）仍为惰性。插件仍由 Nix
+管理：不使用 lazy.nvim、vim.pack、mason 或 `:TSInstall`，不允许运行期 git 拉取或下载。
 
 ## AI 三层与补全
 
@@ -127,13 +142,13 @@ OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 READM
 
 | 检查 | 覆盖 |
 |---|---|
-| `neovim-core` | 负向 selfcheck、7 条全新进程启动路径、运行期 selfcheck/actions 清单、`keymap_discovery`、normal/dev/reduced wrapper |
+| `neovim-core` | 负向 selfcheck、7 条全新进程启动路径、运行期 selfcheck/actions 清单、空启动/首文件加载清单、`keymap_discovery`、normal/dev/reduced wrapper |
 | `neovim-editing` | 文件安全、会话、文本编辑、Markdown 写作、Lua workspace、嵌入式/串口 |
 | `neovim-completion` | 原生补全、AI 幽灵文本与插入契约 |
 | `neovim-ui` | dashboard、panels/picker、outline、视觉表面 |
 | `neovim-lsp` | 13-filetype 矩阵、9 个语言 samples、pinned server 集成、首文件 argv 路径 |
 | `neovim-integrations` | CodeDiff、debug、Java/GDB 接线 |
-| `neovim-startup-budget` | 5 次独立 HOME/XDG 的空启动和首文件中位数断言与 JSON 报告 |
+| `neovim-startup-budget` | 5 次独立 HOME/XDG 的空启动（≤15 ms）与首文件（`.txt` ≤70、`.lua` ≤85 ms）中位数断言与 JSON 报告 |
 | `neovim-manifest` | Nix 插件/依赖清单断言、Lua spec↔payload 双向校验、每个测试文件都有域归属 |
 | `neovim-health` | 全插件 `:checkhealth`：headless 只接受环境型 ERROR（kitty graphics、无 display/terminal/图像工具）与 sandbox WARNING 白名单，未知 ERROR/WARNING 失败；真实 UI 拒绝所有 ERROR（白名单与 README 同步） |
 

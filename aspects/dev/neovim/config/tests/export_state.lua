@@ -8,7 +8,8 @@
 --
 -- The report is JSON. Lists that have no meaningful order are sorted so two
 -- exports can be diffed; nothing here mutates editor state.
-local generated = require("mayon.generated")
+local plugins_data = require("mayon.generated.plugins")
+local runtime_data = require("mayon.generated.runtime")
 
 local settle_ms = tonumber(vim.env.NVIM_EXPORT_SETTLE_MS or "") or 1000
 vim.wait(settle_ms)
@@ -146,18 +147,18 @@ local report = {
 		mayon_startup_ms = vim.g.mayon_startup_ms,
 		config_loaded = vim.g.mayon_config_loaded or false,
 		colors_name = vim.g.colors_name or "",
-		startup_plugins = sorted_values(generated.startup_plugins or {}),
+		startup_plugins = sorted_values(plugins_data.startup_plugins or {}),
 	},
 	generated = {
-		versions = generated.versions or {},
-		tools = sorted_keys(generated.tools or {}),
-		parser_runtime = generated.parser_runtime or {},
-		nix_options = generated.nix_options ~= nil,
+		versions = runtime_data.versions or {},
+		tools = sorted_keys(runtime_data.tools or {}),
+		parser_runtime = runtime_data.parser_runtime or {},
+		nix_options = runtime_data.nix_options ~= nil,
 	},
 	plugins = {
-		dependency_map = generated.plugin_dependencies or {},
+		dependency_map = plugins_data.dependencyMap or {},
 		wrapper_packdir = packpath[1] or "",
-		dependency_count = #sorted_keys(generated.plugin_dependencies or {}),
+		dependency_count = #sorted_keys(plugins_data.dependencyMap or {}),
 		start_payloads = sorted_values(startup_payloads),
 		optional_payloads = sorted_values(optional_payloads),
 		start_payload_count = #startup_payloads,

@@ -7,11 +7,14 @@ assert(vim.lsp.is_enabled("lua_ls"), "LuaLS must be enabled by the production co
 local lazydev_config = require("lazydev.config")
 local lazydev_buffer = require("lazydev.buf")
 local workspace_api = require("lazydev.workspace")
+-- conform is lazy (first save); this test resolves its module path from the
+-- wrapped pack, so load the payload the same way the formatter key would.
+require("lz.n").trigger_load("conform.nvim")
 local config_workspace_roots = require("mayon.features.lua_workspace")
 local active_config_dir = assert(vim.env.NVIM_CONFIG_DIR, "the wrapped config directory is required")
-local generated = require("mayon.generated")
+local runtime_data = require("mayon.generated.runtime")
 local previous_config_dir = vim.env.NVIM_CONFIG_DIR
-local previous_nix_options = generated.nix_options
+local previous_nix_options = runtime_data.nix_options
 local project_root = vim.fn.tempname()
 assert(vim.fn.mkdir(project_root, "p") == 1, "could not create isolated LuaLS fixture root")
 
@@ -165,7 +168,7 @@ local ok, err = xpcall(function()
 	write(checkout_root .. "/flake.nix", { "{}" })
 	local normalized_config_dir = vim.uv.fs_realpath(config_dir) or vim.fs.normalize(config_dir)
 	local normalized_store_config_dir = vim.uv.fs_realpath(active_config_dir) or vim.fs.normalize(active_config_dir)
-	generated.nix_options = { flake = checkout_root, host = "nixos-btw" }
+	runtime_data.nix_options = { flake = checkout_root, host = "nixos-btw" }
 	vim.env.NVIM_CONFIG_DIR = active_config_dir
 	assert(
 		config_workspace_roots.root_for_path(active_config_dir .. "/lua/mayon/lsp/servers.lua")
@@ -181,10 +184,14 @@ local ok, err = xpcall(function()
 		vim.fs.normalize(store_client.root_dir) == normalized_store_config_dir,
 		"the package's immutable store config must have a scoped LuaLS workspace"
 	)
-	local generated_files = { ["generated.lua"] = true, ["generated_highlights.lua"] = true }
+	-- Generated data and the compiled highlight cache are build products, not
+	-- hand-written sources; keep the LuaLS scan to the configuration itself.
+	local function generated_source(path)
+		return vim.fs.basename(path) == "generated_highlights.lua" or path:find("/lua/mayon/generated/", 1, true) ~= nil
+	end
 	local config_files = {}
 	for _, path in ipairs(vim.fn.glob(config_dir .. "/lua/**/*.lua", false, true)) do
-		if not generated_files[vim.fs.basename(path)] then
+		if not generated_source(path) then
 			config_files[#config_files + 1] = path
 		end
 	end
@@ -303,7 +310,7 @@ local ok, err = xpcall(function()
 	write(source_root .. "/flake.nix", { "{}" })
 	mkdir(source_root .. "/aspects/dev/neovim")
 	write(source_root .. "/aspects/dev/neovim/README.md", { "# Neovim fixture" })
-	generated.nix_options = { flake = source_root }
+	runtime_data.nix_options = { flake = source_root }
 	local source_buf = open_lua(source_config .. "/lua/runtime.lua", {
 		"return vim.api.nvim_get_current_buf(), Snacks.picker.files",
 	})
@@ -452,7 +459,7 @@ end, debug.traceback)
 -- Stop only clients and buffers created by this test and remove only its
 -- unique temporary fixture tree, even when an assertion fails.
 vim.env.NVIM_CONFIG_DIR = previous_config_dir
-generated.nix_options = previous_nix_options
+runtime_data.nix_options = previous_nix_options
 pcall(vim.api.nvim_del_augroup_by_name, "MayonLuaWorkspaceProgressCheck")
 vim.g.lazydev_enabled = previous_lazydev_enabled
 for id, client in pairs(clients) do

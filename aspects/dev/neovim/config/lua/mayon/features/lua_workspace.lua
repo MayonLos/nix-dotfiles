@@ -24,7 +24,7 @@ function M.roots()
 	end
 
 	add(vim.env.NVIM_CONFIG_DIR or vim.fn.stdpath("config"))
-	local options = require("mayon.generated").nix_options or {}
+	local options = require("mayon.generated.runtime").nix_options or {}
 	if options.flake and options.flake ~= "" then
 		add(options.flake .. "/aspects/dev/neovim/config")
 	end

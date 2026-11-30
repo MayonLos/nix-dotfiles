@@ -1,5 +1,5 @@
 local M = { state = "" }
-local tools = require("mayon.generated").tools
+local tools = require("mayon.generated.runtime").tools
 local lua_jobs = {}
 local state_listeners = {}
 

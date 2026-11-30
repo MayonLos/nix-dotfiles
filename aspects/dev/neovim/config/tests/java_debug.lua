@@ -2,8 +2,8 @@ local source = debug.getinfo(1, "S").source:sub(2)
 local root = vim.fs.dirname(vim.fs.dirname(source))
 vim.opt.rtp:prepend(root)
 
-local original_generated = package.loaded["mayon.generated"]
-package.loaded["mayon.generated"] = package.loaded["mayon.generated"] or { tools = {} }
+local original_runtime = package.loaded["mayon.generated.runtime"]
+package.loaded["mayon.generated.runtime"] = package.loaded["mayon.generated.runtime"] or { tools = {} }
 local java_debug = require("mayon.features.java_debug")
 local bundle_root = vim.fn.tempname()
 vim.fn.mkdir(bundle_root, "p")
@@ -91,7 +91,7 @@ package.loaded["jdtls.dap"] = {
 		fake_dap.providers.configs.jdtls = nil
 	end,
 }
-package.loaded["mayon.generated"] = { tools = { java_debug_bundles = { debug_bundle, test_bundle } } }
+package.loaded["mayon.generated.runtime"] = { tools = { java_debug_bundles = { debug_bundle, test_bundle } } }
 vim.lsp.get_clients = function()
 	error("Java DAP setup must not infer a buffer from the current window")
 end
@@ -153,7 +153,7 @@ package.loaded["mayon.config.loader"] = original_loader
 package.loaded.jdtls = original_jdtls
 package.loaded["jdtls.dap"] = original_jdtls_dap
 package.loaded.dap = original_dap
-package.loaded["mayon.generated"] = original_generated
+package.loaded["mayon.generated.runtime"] = original_runtime
 package.loaded["mayon.features.debug"] = original_debug
 vim.lsp.get_clients = original_get_clients
 vim.fn.delete(bundle_root, "rf")

@@ -79,7 +79,9 @@ if kind == "python" then
 		"Ruff organize-imports action did not sort imports"
 	)
 end
-assert(package.loaded["lint"] and package.loaded["conform"])
+-- conform and nvim-lint load from the first save; this sample formats the
+-- buffer explicitly, so load the formatter the same way <leader>cf does.
+require("lz.n").trigger_load("conform.nvim")
 local conform = require("conform")
 local format_error
 conform.format({ async = false, lsp_format = "never", timeout_ms = 10000 }, function(err)

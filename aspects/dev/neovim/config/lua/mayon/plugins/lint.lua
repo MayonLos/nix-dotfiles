@@ -7,7 +7,7 @@ end
 
 local function setup()
 	local lint = require("lint")
-	lint.linters_by_ft = vim.deepcopy(require("mayon.generated").languages.linters)
+	lint.linters_by_ft = vim.deepcopy(require("mayon.generated.languages").linters)
 	-- LuaLS understands each workspace's .luarc.json globals and libraries;
 	-- running luacheck on the same buffer duplicates and can contradict them.
 	-- Keep the linter available for explicit calls and config-specific checks.
@@ -38,4 +38,7 @@ local function setup()
 	})
 end
 
-return { { "nvim-lint", event = { "BufReadPre", "BufNewFile" }, after = setup } }
+-- try_lint runs from FileType/BufWritePost. Loading on BufWritePre registers the
+-- BufWritePost handler before the first save finishes, so the first save is
+-- still linted (tests/save_hooks.lua); later files lint again on FileType.
+return { { "nvim-lint", event = "BufWritePre", after = setup } }

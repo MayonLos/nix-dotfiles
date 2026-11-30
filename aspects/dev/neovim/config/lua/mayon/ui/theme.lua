@@ -20,7 +20,7 @@ end
 M.blend = blend
 
 function M.float_edge()
-	local c = require("mayon.generated").palette
+	local c = require("mayon.generated.theme").palette
 	return blend(c.border, c.bg, 0.9)
 end
 
@@ -71,7 +71,7 @@ function M.mode_token(mode)
 end
 
 function M.mode_color(mode)
-	local c = require("mayon.generated").palette
+	local c = require("mayon.generated.theme").palette
 	local value = c[M.mode_token(mode)] or c.blue
 	return tonumber(value:sub(2), 16)
 end
@@ -79,7 +79,7 @@ end
 -- Set the cursor (and current-line number) to the active mode color exactly
 -- once per mode change, rather than re-deriving highlights on every redraw.
 local function apply_mode()
-	local c = require("mayon.generated").palette
+	local c = require("mayon.generated.theme").palette
 	local color = M.mode_color(vim.fn.mode(1))
 	vim.api.nvim_set_hl(0, "Cursor", { fg = c.bg, bg = color, bold = true })
 	vim.api.nvim_set_hl(0, "CursorLineNr", {
@@ -90,7 +90,7 @@ local function apply_mode()
 end
 
 local function overrides()
-	local c = require("mayon.generated").palette
+	local c = require("mayon.generated.theme").palette
 	local edge = M.float_edge()
 	local selection = blend(c.blue, c.bg, 0.10)
 	local inactive_bg = c.bg
@@ -480,7 +480,7 @@ local function configure()
 		return
 	end
 	configured = true
-	local c = require("mayon.generated").palette
+	local c = require("mayon.generated.theme").palette
 	require("onedark").setup({
 		style = "darker",
 		transparent = false,
@@ -541,7 +541,7 @@ function M.apply()
 		require("onedark").colorscheme()
 	end
 	vim.g.colors_name = "onedark"
-	for index, color in ipairs(require("mayon.generated").ansi) do
+	for index, color in ipairs(require("mayon.generated.theme").ansi) do
 		vim.g["terminal_color_" .. (index - 1)] = color
 	end
 end

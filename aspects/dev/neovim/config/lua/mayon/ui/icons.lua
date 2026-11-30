@@ -9,14 +9,15 @@ function M.ensure()
 	require("mayon.config.loader").pack("nvim-web-devicons")
 	local matlab = {
 		icon = "󰘨",
-		color = require("mayon.generated").palette.orange,
+		color = require("mayon.generated.theme").palette.orange,
 		cterm_color = "173",
 		name = "Matlab",
 	}
 	-- Keep devicons' own semantic colors; only named entries that need a
 	-- palette accent are overridden. MATLAB has no upstream entry at all, and
 	-- C/C++ headers use the editor blue instead of the upstream purple.
-	local header = { icon = "", color = require("mayon.generated").palette.blue, cterm_color = "75", name = "H" }
+	local header =
+		{ icon = "", color = require("mayon.generated.theme").palette.blue, cterm_color = "75", name = "H" }
 	local overrides = {
 		m = matlab,
 		mlx = vim.tbl_extend("force", matlab, { name = "MatlabLiveScript" }),

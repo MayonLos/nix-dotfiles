@@ -14,9 +14,9 @@ end
 
 -- Nix payloads come in two shapes: startup/ payloads are preloaded before
 -- VIMINIT, opt/ payloads appear in 'runtimepath' after their first packadd.
-local function loaded_payloads(generated)
-	local dependencies = generated.plugin_dependencies or {}
-	local loaded = #(generated.startup_plugins or {})
+local function loaded_payloads(plugins)
+	local dependencies = plugins.dependencyMap or {}
+	local loaded = #(plugins.startup_plugins or {})
 	for _, dir in ipairs(vim.split(vim.o.runtimepath, ",", { plain = true })) do
 		local name = dir:match("/pack/[^/]+/opt/([^/]+)$")
 		if name and dependencies[name] ~= nil then
@@ -67,12 +67,12 @@ local function git_branch()
 end
 
 local function report_startup()
-	local generated = require("mayon.generated")
-	local total = vim.tbl_count(generated.plugin_dependencies or {})
+	local plugins = require("mayon.generated.plugins")
+	local total = vim.tbl_count(plugins.dependencyMap or {})
 	vim.notify(
 		table.concat({
 			("startup: %.2f ms"):format(vim.g.mayon_startup_ms or 0),
-			("payloads: %d/%d loaded"):format(loaded_payloads(generated), total),
+			("payloads: %d/%d loaded"):format(loaded_payloads(plugins), total),
 			("config roots: %d lazy specs"):format(config_roots()),
 			"LSP clients: " .. lsp_status(),
 			"AI provider: " .. ai_provider(),
@@ -135,7 +135,6 @@ function M.setup()
 	})
 	require("mayon.config.keymaps").setup()
 	require("mayon.config.autocmds").setup()
-	require("mayon.ui.tabline").setup()
 	require("mayon.ui.extras").setup()
 	vim.api.nvim_create_autocmd("FileType", {
 		once = true,
@@ -161,6 +160,9 @@ function M.setup()
 		once = true,
 		callback = function()
 			vim.schedule(function()
+				-- The tabline needs a tab page and a real UI; installing it with
+				-- the first frame keeps it out of the headless startup path.
+				require("mayon.ui.tabline").setup()
 				statusline()
 				local s = sessions()
 				s.auto_restore()

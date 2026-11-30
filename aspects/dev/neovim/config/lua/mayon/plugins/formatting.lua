@@ -14,7 +14,7 @@ local function setup()
 				stdin = true,
 			},
 		},
-		formatters_by_ft = vim.tbl_extend("force", vim.deepcopy(require("mayon.generated").languages.formatters), {
+		formatters_by_ft = vim.tbl_extend("force", vim.deepcopy(require("mayon.generated.languages").formatters), {
 			["_"] = { "squeeze_blanks", "trim_whitespace", "trim_newlines" },
 		}),
 		format_on_save = function(bufnr)
@@ -45,10 +45,15 @@ local function setup()
 	end, { desc = "Enable Format on Save" })
 end
 
+-- conform registers format_on_save on BufWritePre when it loads. The first save
+-- loads it from that event, and lz.n re-runs the event for autocmds registered
+-- during the load, so the first save is still formatted (tests/save_hooks.lua).
+-- Loading it with the first buffer would spend startup time on a plugin most
+-- sessions only need at save time.
 return {
 	{
 		"conform.nvim",
-		event = { "BufReadPre", "BufNewFile" },
+		event = "BufWritePre",
 		cmd = { "FormatDisable", "FormatEnable" },
 		after = setup,
 	},

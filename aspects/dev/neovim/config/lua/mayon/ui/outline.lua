@@ -71,6 +71,9 @@ local function document_win()
 end
 
 function M.toggle()
+	-- Aerial is lazy: every outline entry (Space o, Space co, Alt-7) funnels
+	-- through here, so the first toggle loads the plugin and its setup hook.
+	require("lz.n").trigger_load("aerial.nvim")
 	-- Closing takes precedence regardless of buffer kind, so a stale outline
 	-- beside a tool buffer can still be dismissed.
 	if M.is_open() then

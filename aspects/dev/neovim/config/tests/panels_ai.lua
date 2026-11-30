@@ -27,7 +27,7 @@ for name, value in pairs(float_before) do
 end
 local ai_surface = vim.api.nvim_get_hl(0, { name = "MayonAIPanel", link = false })
 assert(
-	ai_surface.bg == tonumber(require("mayon.generated").palette.bg:sub(2), 16),
+	ai_surface.bg == tonumber(require("mayon.generated.theme").palette.bg:sub(2), 16),
 	"AI split panels should use the editor canvas color"
 )
 assert(
@@ -63,7 +63,7 @@ assert(
 )
 assert(chat_config.border[1] == "╭", "CodeCompanion float should use the shared rounded border")
 assert(vim.w[chat_win].mayon_ai_panel == true, "chat window must be marked as an AI panel")
-local surface = tonumber(require("mayon.generated").palette.bg:sub(2), 16)
+local surface = tonumber(require("mayon.generated.theme").palette.bg:sub(2), 16)
 assert(vim.api.nvim_get_hl(0, { name = "FloatBorder", link = false }).bg == surface)
 assert(vim.api.nvim_get_hl(0, { name = "FloatTitle", link = false }).bg == surface)
 assert(

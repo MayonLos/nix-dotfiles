@@ -14,7 +14,7 @@ function M.wide()
 end
 
 function M.palette()
-	return require("mayon.generated").palette
+	return require("mayon.generated.theme").palette
 end
 
 -- Tool and panel buffers never count as documents, even when listed.

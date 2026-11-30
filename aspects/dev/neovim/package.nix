@@ -14,35 +14,31 @@ let
   };
   languages = (import ../languages/contract.nix { inherit (pkgs) lib; }).collect contributions;
   debugTools = import ./debug-tools.nix { inherit pkgs; };
-  dataRuntime = pkgs.writeTextDir "lua/mayon/generated.lua" (
-    "return "
-    + pkgs.lib.generators.toLua { } {
-      inherit palette;
-      nix_options = nixOptions;
-      # Preserve path context: nixd's offline workers need the pinned source
-      # in their runtime closure. toString alone loses this dependency.
-      nixpkgs_path = "${pkgs.path}";
-      parser_runtime = pluginSet.parserRuntime;
-      ansi = import ../../appearance/appearance/ansi.nix palette;
-      tools = debugTools.tools // {
-        copilot = "${pkgs.copilot-language-server}/bin/copilot-language-server";
-        sqlite3 = "${pkgs.lib.getLib pkgs.sqlite}/lib/libsqlite3.so";
-      };
-      versions = debugTools.versions // {
-        codecompanion = pkgs.unstable.codecompanion-nvim.version;
-        copilot = pkgs.copilot-language-server.version;
-        codediff = pkgs.vimPlugins.codediff-nvim.version;
-      };
-      plugin_dependencies = pluginSet.dependencyMap;
-      startup_plugins = pluginSet.startupNames;
-      languages = { inherit (languages) servers formatters linters; };
-    }
-  );
+  pluginSet = import ./plugins.nix { inherit pkgs; };
+  generated = import ./generated.nix {
+    inherit
+      pkgs
+      palette
+      nixOptions
+      pluginSet
+      ;
+    languageData = languages;
+    tools = debugTools.tools // {
+      copilot = "${pkgs.copilot-language-server}/bin/copilot-language-server";
+      sqlite3 = "${pkgs.lib.getLib pkgs.sqlite}/lib/libsqlite3.so";
+    };
+    versions = debugTools.versions // {
+      codecompanion = pkgs.unstable.codecompanion-nvim.version;
+      copilot = pkgs.copilot-language-server.version;
+      codediff = pkgs.vimPlugins.codediff-nvim.version;
+    };
+  };
+  dataRuntime = generated.data;
   configPath = pkgs.runCommand "nvim-config" { } ''
     mkdir -p "$out"
     cp -R ${sourceConfig}/. "$out/"
     chmod -R u+w "$out"
-    cp ${dataRuntime}/lua/mayon/generated.lua "$out/lua/mayon/generated.lua"
+    cp -R ${dataRuntime}/lua "$out/"
     # Resolve the pinned One Dark adapter once at build time, then ship LuaJIT
     # bytecode with this exact palette and editor. Dev configs fall back to the
     # live adapter; no user cache or runtime download is needed.
@@ -70,7 +66,6 @@ let
     test -s "$out/lua/mayon/generated_highlights.lua"
 
   '';
-  pluginSet = import ./plugins.nix { inherit pkgs; };
   editorTools = with pkgs; [
     file
     curl
@@ -101,7 +96,7 @@ let
       luaRcContent = ''
         local config_dir = vim.env.NVIM_CONFIG_DIR or "${configPath}"
         vim.opt.runtimepath:prepend("${dataRuntime}")
-        vim.opt.runtimepath:append(require("mayon.generated").parser_runtime)
+        vim.opt.runtimepath:append(${pkgs.lib.generators.toLua { } pluginSet.parserRuntime})
         vim.opt.runtimepath:prepend(config_dir)
         vim.opt.runtimepath:append(config_dir .. "/after")
         dofile(config_dir .. "/init.lua")

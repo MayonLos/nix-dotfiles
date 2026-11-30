@@ -1,6 +1,6 @@
 local M = {}
-local nix_options = require("mayon.generated").nix_options or {}
-local nixpkgs_expr = "import " .. require("mayon.generated").nixpkgs_path .. " { }"
+local nix_options = require("mayon.generated.runtime").nix_options or {}
+local nixpkgs_expr = "import " .. require("mayon.generated.runtime").nixpkgs_path .. " { }"
 
 local function nixd_options_for_repository(config, options)
 	options = options or nix_options
@@ -59,7 +59,7 @@ local function lua_ls_root_dir(bufnr, on_dir)
 		on_dir(config_root)
 		return
 	end
-	local root_markers = require("mayon.generated").languages.servers.lua_ls.root_markers
+	local root_markers = require("mayon.generated.languages").servers.lua_ls.root_markers
 	local root = vim.fs.root(directory, root_markers) or directory
 	on_dir(root)
 end
@@ -254,7 +254,7 @@ local adapters = {
 	},
 }
 
-local servers = vim.deepcopy(require("mayon.generated").languages.servers)
+local servers = vim.deepcopy(require("mayon.generated.languages").servers)
 for name, settings in pairs(servers) do
 	servers[name] = vim.tbl_deep_extend("force", settings, adapters[name] or {})
 end
@@ -275,7 +275,7 @@ if servers.jdtls then
 		local workspace = vim.fn.stdpath("cache") .. "/jdtls/" .. vim.fn.sha256(config.root_dir or vim.fn.getcwd())
 		vim.fn.mkdir(workspace, "p")
 		return vim.lsp.rpc.start(
-			{ require("mayon.generated").tools.jdtls, "-data", workspace },
+			{ require("mayon.generated.runtime").tools.jdtls, "-data", workspace },
 			dispatchers,
 			{ cwd = config.root_dir }
 		)

@@ -1,7 +1,7 @@
 -- Adapter paths and the entire debugger stay inert until an explicit action.
 assert(not package.loaded.dap and not package.loaded["dap-view"] and not package.loaded.osv)
 assert(not package.loaded["mayon.features.debug"], "debug feature loaded during startup")
-local tools = require("mayon.generated").tools
+local tools = require("mayon.generated.runtime").tools
 for _, name in ipairs({ "gdb", "codelldb", "probe_rs", "debugpy_python", "jdtls", "java" }) do
 	assert(
 		tools[name]:match("^/nix/store/") and vim.fn.executable(tools[name]) == 1,

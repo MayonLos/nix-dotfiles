@@ -73,6 +73,8 @@ if case[3] then
 end
 capture.phase = kind .. ": format/diagnostics"
 local format_error
+-- Deferred formatter setup: load the plugin before requesting an explicit format.
+require("lz.n").trigger_load("conform.nvim")
 require("conform").format({ async = false, lsp_format = "fallback", timeout_ms = 10000 }, function(err)
 	format_error = err
 end)

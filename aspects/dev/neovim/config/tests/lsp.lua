@@ -140,8 +140,8 @@ assert(vim.lsp.config.basedpyright.root_markers[2] == "pyproject.toml")
 assert(vim.lsp.config.ruff.cmd[1] == "ruff" and vim.lsp.config.ruff.cmd[2] == "server")
 assert(vim.lsp.config.ruff.init_options.settings.lineLength == 100)
 assert(vim.tbl_contains(vim.lsp.config.ruff.init_options.settings.lint.ignore, "F821"))
-assert(not vim.tbl_contains(require("mayon.generated").languages.linters.python or {}, "ruff"))
-assert(vim.tbl_contains(require("mayon.generated").languages.formatters.python, "ruff_format"))
+assert(not vim.tbl_contains(require("mayon.generated.languages").linters.python or {}, "ruff"))
+assert(vim.tbl_contains(require("mayon.generated.languages").formatters.python, "ruff_format"))
 assert(vim.lsp.config.taplo.cmd[1] == "taplo" and vim.lsp.config.taplo.cmd[2] == "lsp")
 assert(vim.lsp.config.taplo.filetypes[1] == "toml")
 
@@ -159,7 +159,7 @@ assert(
 )
 
 local nixd_before_init = vim.lsp.config.nixd.before_init
-local generated_nix_options = require("mayon.generated").nix_options or {}
+local generated_nix_options = require("mayon.generated.runtime").nix_options or {}
 local nixd_options_for_repository = require("mayon.lsp.servers")._nixd_options_for_repository
 local nixd_test_root = vim.fn.tempname()
 vim.fn.mkdir(nixd_test_root, "p")

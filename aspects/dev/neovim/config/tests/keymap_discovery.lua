@@ -150,7 +150,7 @@ for _, preset in ipairs({ "operators", "motions", "text_objects", "windows", "na
 	assert(config.plugins.presets[preset], "missing native key hint preset: " .. preset)
 end
 
-local palette = require("mayon.generated").palette
+local palette = require("mayon.generated.theme").palette
 local icon_hl = vim.api.nvim_get_hl(0, { name = "WhichKeyIcon", link = false })
 assert(icon_hl.fg == tonumber(palette.blue:sub(2), 16), "all group icons should share the One Dark blue")
 for _, name in ipairs({

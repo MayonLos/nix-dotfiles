@@ -36,13 +36,13 @@ local function middle_truncate_filename(name, width)
 end
 
 local function reduced_motion()
-	local ok, generated = pcall(require, "mayon.generated")
-	return ok and generated.palette and generated.palette.reducedMotion == true
+	local ok, theme = pcall(require, "mayon.generated.theme")
+	return ok and theme.palette and theme.palette.reducedMotion == true
 end
 
 local function sqlite3_path()
-	local ok, generated = pcall(require, "mayon.generated")
-	return ok and generated.tools and generated.tools.sqlite3 or nil
+	local ok, runtime = pcall(require, "mayon.generated.runtime")
+	return ok and runtime.tools and runtime.tools.sqlite3 or nil
 end
 
 local function setup(overrides)

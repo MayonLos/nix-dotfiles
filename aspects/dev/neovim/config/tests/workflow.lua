@@ -1,4 +1,8 @@
 -- UI contracts against real Heirline/Aerial/Snacks, using only temporary files.
+
+-- The tabline and full statusline are installed by the deferred UIEnter work.
+vim.api.nvim_exec_autocmds("UIEnter", {})
+vim.wait(200)
 local tab = require("mayon.ui.tabline")
 local initial = vim.api.nvim_get_current_buf()
 assert(not vim.tbl_contains(tab.buffers(), initial), "empty placeholder occupies a tab")
@@ -150,7 +154,7 @@ assert(not vim.treesitter.highlighter.active[vim.api.nvim_get_current_buf()], "l
 vim.cmd.colorscheme("onedark")
 assert(
 	vim.api.nvim_get_hl(0, { name = "Normal", link = false }).bg
-		== tonumber(require("mayon.generated").palette.bg:sub(2), 16)
+		== tonumber(require("mayon.generated.theme").palette.bg:sub(2), 16)
 )
 -- Surface colours must survive a theme reload after plugins have registered
 -- their highlight groups. Text overlays must not punch holes in selected rows.
@@ -163,17 +167,17 @@ for _, name in ipairs({
 	"FloatTitle",
 }) do
 	assert(
-		hl(name).bg == tonumber(require("mayon.generated").palette.bg:sub(2), 16),
+		hl(name).bg == tonumber(require("mayon.generated.theme").palette.bg:sub(2), 16),
 		name .. " has a disconnected background"
 	)
 end
-local popup_bg = tonumber(require("mayon.generated").palette.bg:sub(2), 16)
+local popup_bg = tonumber(require("mayon.generated.theme").palette.bg:sub(2), 16)
 for _, name in ipairs({ "Pmenu", "PmenuBorder", "SnacksPickerList", "SnacksPickerNormal", "WhichKeyNormal" }) do
 	assert(hl(name).bg == popup_bg, name .. " should share the editor popup surface")
 end
-assert(hl("PmenuSel").bg == tonumber(require("mayon.generated").palette.selection:sub(2), 16))
+assert(hl("PmenuSel").bg == tonumber(require("mayon.generated.theme").palette.selection:sub(2), 16))
 for _, name in ipairs({ "RenderMarkdownH5", "RenderMarkdownH6" }) do
-	assert(hl(name).fg == tonumber(require("mayon.generated").palette.fg:sub(2), 16))
+	assert(hl(name).fg == tonumber(require("mayon.generated.theme").palette.fg:sub(2), 16))
 end
 -- A literal percent and multibyte names must render as text, never statusline
 -- directives, at narrow widths as well as in the full workspace rail.
