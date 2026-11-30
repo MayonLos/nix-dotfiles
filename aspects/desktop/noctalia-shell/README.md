@@ -41,8 +41,11 @@ works for the session.
   serve the Mango session. The palette maps `on_surface`/`on_surface_variant` to
   the `brightFg`/`fg` text roles, workspace tags use `on_surface` (Noctalia
   dims unoccupied tags) with the focused tag using the `blue` token, and the
-  clock shows `%m月%d日 %H:%M`.
-- The shell `primary` is a 40/60 mix of `blue` and `fg`: Noctalia derives large
+  clock shows `%m月%d日 %H:%M`. The active-window title keeps Noctalia's
+  upstream 80/260 px length cap; those settings are pixel widths, not character
+  counts.
+- The shell `primary` is a 60/40 mix of `blue` and `fg` (the 0.4 ratio weights
+  `fg`): Noctalia derives large
   fills (launcher selection, control-center tiles, sliders) from it, and the raw
   One Dark blue as a full tile is the high-saturation block the visual contract
   avoids. Focus rings and current-item markers use `secondary`, mapped to the
@@ -57,6 +60,13 @@ works for the session.
   `mmsg dispatch toggle_scratchpad`. The `mmsg` path is substituted at build
   time instead of relying on the service PATH, and the widget stays hidden in
   sessions without that IPC.
+
+## Checks
+
+`checks.unified-noctalia-session` reads the generated config, palette and
+templates; `checks.noctalia-config-schema` runs the pinned
+`noctalia config validate` over the generated TOML so unknown, renamed or
+mistyped settings fail the build.
 
 ## Removal
 

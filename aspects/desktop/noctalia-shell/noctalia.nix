@@ -358,9 +358,11 @@ in
       active_window = {
         display = "text_only";
         title_scroll = "none";
-        min_length = 0;
-        max_length = 160;
         show_empty_label = false;
+        # `min_length` / `max_length` are pixel widths in Noctalia v5, not
+        # character counts (upstream defaults 80/260). The old 0/160 pair was
+        # character-shaped and capped the title at roughly a dozen glyphs, so
+        # the upstream pixel cap is inherited instead.
       };
       clock = {
         # Date + time; Chinese month/day literals keep the format independent

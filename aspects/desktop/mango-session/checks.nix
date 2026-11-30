@@ -192,6 +192,20 @@ in
             workspaces["focused_color"] == "#61afef",
             "focused workspace lost the One Dark blue marker",
         )
+        # Noctalia v5 active_window min_length/max_length are pixel widths
+        # (upstream 80/260), not character counts. The old 0/160 pair was
+        # character-shaped and truncated titles to roughly a dozen glyphs.
+        active_window = config["widget"]["active_window"]
+        cap = active_window.get("max_length", 260)
+        want(
+            isinstance(cap, int) and cap >= 260,
+            f"active_window max_length {cap!r} is narrower than the upstream 260 px pixel cap",
+        )
+        floor = active_window.get("min_length", 80)
+        want(
+            isinstance(floor, int) and 0 <= floor <= cap,
+            f"active_window min_length {floor!r} is not a valid pixel floor",
+        )
         want(
             config["notification"].get("show_progress_bar", True) is False,
             "notification progress bar replaces the neutral border with an accent line",
@@ -295,5 +309,40 @@ in
         print("unified Noctalia session contract ok")
         PY
         touch $out
+      '';
+
+  # `noctalia config validate` parses the generated TOML with the shell's own
+  # schema at build time, so renamed, unknown or mistyped settings fail here
+  # instead of being silently ignored at runtime. The offline validator cannot
+  # load local plugins, so the unmatched hideclients widget-type warning is the
+  # only accepted diagnostic; an empty warning set stays valid if a future
+  # Noctalia release starts resolving local plugin manifests.
+  noctalia-config-schema =
+    let
+      noctalia = pkgs.local.noctaliaDesktop.noctalia;
+    in
+    pkgs.runCommand "noctalia-config-schema-check"
+      {
+        nativeBuildInputs = [ noctalia ];
+        CONFIG = home.xdg.configFile."noctalia/config.toml".source;
+      }
+      ''
+        export HOME="$TMPDIR/home" XDG_RUNTIME_DIR="$TMPDIR/runtime"
+        mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
+        report="$TMPDIR/report"
+        if ! ${pkgs.lib.getExe noctalia} config validate "$CONFIG" > "$report" 2>&1; then
+          cat "$report"
+          exit 1
+        fi
+        cat "$report"
+        grep -E '^(WARN|ERR|ERROR)' "$report" \
+          | grep -vF 'widget.hideclients: unrecognized widget type' > "$TMPDIR/unexpected" || true
+        if [ -s "$TMPDIR/unexpected" ]; then
+          echo "unexpected Noctalia config diagnostics:"
+          cat "$TMPDIR/unexpected"
+          exit 1
+        fi
+        grep -qF 'Config is valid' "$report"
+        touch "$out"
       '';
 }
