@@ -29,7 +29,7 @@ function M.apply(ctx)
 	set("MayonFoldText", { fg = c.fg, bg = c.surface })
 	set("MayonFoldCount", { fg = c.muted, bg = c.surface })
 
-return {}
+	return {}
 end
 
 return M

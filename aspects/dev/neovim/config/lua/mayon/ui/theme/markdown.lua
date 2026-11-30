@@ -22,7 +22,7 @@ function M.apply(ctx)
 	set("RenderMarkdownBullet", { fg = c.cyan })
 	set("RenderMarkdownQuote", { fg = c.cyan })
 	set("RenderMarkdownDash", { fg = c.border })
-return {}
+	return {}
 end
 
 return M

@@ -9,7 +9,7 @@ function M.apply(ctx)
 	set("LspInlineCompletion", { fg = c.muted, italic = true })
 	set("MayonDiffHint", { fg = c.blue, bg = c.bg, bold = true })
 	set("MinuetVirtualText", { link = "LspInlineCompletion" })
-return {}
+	return {}
 end
 
 return M

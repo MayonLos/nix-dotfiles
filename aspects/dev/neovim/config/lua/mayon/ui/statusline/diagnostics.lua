@@ -22,28 +22,28 @@ end
 
 -- Compact severity markers: warnings first, then errors, no message text.
 M.Diagnostic = {
+	condition = function()
+		return diag_cache.errors > 0 or diag_cache.warnings > 0
+	end,
+	{
 		condition = function()
-			return diag_cache.errors > 0 or diag_cache.warnings > 0
+			return diag_cache.warnings > 0
 		end,
-		{
-			condition = function()
-				return diag_cache.warnings > 0
-			end,
-			provider = function()
-				return "▲" .. diag_cache.warnings .. " "
-			end,
-			hl = { fg = "diag_warn" },
-		},
-		{
-			condition = function()
-				return diag_cache.errors > 0
-			end,
-			provider = function()
-				return "●" .. diag_cache.errors .. " "
-			end,
-			hl = { fg = "red" },
-		},
-		update = { "DiagnosticChanged", "BufEnter" },
-	}
+		provider = function()
+			return "▲" .. diag_cache.warnings .. " "
+		end,
+		hl = { fg = "diag_warn" },
+	},
+	{
+		condition = function()
+			return diag_cache.errors > 0
+		end,
+		provider = function()
+			return "●" .. diag_cache.errors .. " "
+		end,
+		hl = { fg = "red" },
+	},
+	update = { "DiagnosticChanged", "BufEnter" },
+}
 
 return M

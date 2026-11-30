@@ -4,11 +4,11 @@
 -- triggerCharacters (`.`, `:`, …). Typing an ordinary identifier never opens
 -- the menu, so this module drives "popup while typing identifiers" with a
 -- TextChangedI debounce (~100ms) that calls vim.lsp.completion.get(). The menu,
--- resolve and docs stay owned by core; this module supplies items, kind
--- icons/detail, the repository C++ snippet source and the request guards.
+-- resolve and docs stay owned by core; this module owns the debounce, the stale
+-- request guards and the client attach. Item conversion and the repository C++
+-- snippet source are exported by the completion module itself.
 local M = {}
 
-local snippets
 local snippet_prefixes
 local auto_timers = {}
 local auto_trigger_delay = 100
@@ -201,113 +201,15 @@ function M.reset(buf)
 	invalidate(buf)
 end
 
--- Repository C++ snippets ------------------------------------------------------
-
-local function load_snippets()
-	if snippets then
-		return snippets
-	end
-	local paths = vim.api.nvim_get_runtime_file("snippets/cpp.json", true)
-	local path = paths[1] or (vim.fn.stdpath("config") .. "/snippets/cpp.json")
-	local file = assert(io.open(path, "r"), "missing repository C++ snippets: " .. path)
-	local ok, decoded = pcall(vim.json.decode, file:read("*a"))
-	file:close()
-	assert(ok, "invalid C++ snippets JSON: " .. tostring(decoded))
-	snippets, snippet_prefixes = {}, {}
-	for _, entry in pairs(decoded) do
-		local body = entry.body
-		if type(body) == "table" then
-			body = table.concat(body, "\n")
-		end
-		assert(type(entry.prefix) == "string" and type(body) == "string", "invalid C++ snippet entry")
-		snippets[entry.prefix] = body
-		table.insert(snippet_prefixes, entry.prefix)
-	end
-	table.sort(snippet_prefixes)
-	return snippets
-end
-
-function M.snippet_complete(findstart, base)
-	if findstart == 1 then
-		local line = vim.api.nvim_get_current_line()
-		local start_col = math.max(0, vim.fn.col(".") - 1)
-		while start_col > 0 and line:sub(start_col, start_col):match("[%w_]") do
-			start_col = start_col - 1
-		end
-		return start_col
-	end
-	local items = {}
-	for _, prefix in ipairs(snippet_prefixes or vim.tbl_keys(load_snippets())) do
-		if prefix:find(base, 1, true) == 1 then
-			table.insert(items, {
-				word = prefix,
-				abbr = prefix,
-				menu = "[C++ snippet]",
-				info = snippets[prefix],
-				user_data = vim.json.encode({ mayon_snippet = prefix }),
-			})
-		end
-	end
-	return items
-end
-
-local function expand_completed_snippet()
-	local item = vim.v.completed_item
-	if not item or type(item.user_data) ~= "string" or item.user_data == "" then
-		return
-	end
-	local ok, data = pcall(vim.json.decode, item.user_data)
-	local body = ok and data.mayon_snippet and load_snippets()[data.mayon_snippet]
-	if not body then
-		return
-	end
-	local cursor = vim.api.nvim_win_get_cursor(0)
-	local start_col = math.max(0, cursor[2] - #item.word)
-	vim.api.nvim_buf_set_text(0, cursor[1] - 1, start_col, cursor[1] - 1, cursor[2], {})
-	vim.api.nvim_win_set_cursor(0, { cursor[1], start_col })
-	vim.snippet.expand(body)
-end
-
--- Item conversion (kind icons + detail truncation) ----------------------------
-
-local kind_names = vim.lsp.protocol.CompletionItemKind
-local kind_icons = require("mayon.kinds")
-
-local function truncate_display_width(text, max_width)
-	if vim.fn.strdisplaywidth(text) <= max_width then
-		return text
-	end
-	local prefix = ""
-	for count = 1, vim.fn.strchars(text) do
-		local candidate = vim.fn.strcharpart(text, 0, count)
-		if vim.fn.strdisplaywidth(candidate .. "…") > max_width then
-			break
-		end
-		prefix = candidate
-	end
-	return prefix .. "…"
-end
-
-function M.convert(item)
-	local kind = kind_names[item.kind] or "Text"
-	local detail = item.detail and vim.trim(item.detail:gsub("\n.*", "")) or ""
-	detail = truncate_display_width(detail, 48)
-	return {
-		abbr = item.label,
-		kind = kind_icons[kind] or "",
-		kind_hlgroup = "MayonCompletion" .. kind,
-		menu = detail ~= "" and detail or kind,
-	}
-end
-
 function M.attach(client, bufnr)
 	if client:supports_method("textDocument/completion", bufnr) then
 		guard_completed_cancellation(client)
-		vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true, convert = M.convert })
+		local convert = require("mayon.features.completion").convert
+		vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true, convert = convert })
 	end
 end
 
-function M.setup()
+function M.setup(opts)
 	suppressed = {}
 	epochs = {}
 	while next(auto_timers) do
@@ -335,7 +237,7 @@ function M.setup()
 		end
 	end
 
-	vim.api.nvim_create_autocmd("CompleteDone", { group = group, callback = expand_completed_snippet })
+	vim.api.nvim_create_autocmd("CompleteDone", { group = group, callback = opts.expand_snippet })
 	vim.api.nvim_create_autocmd("TextChangedI", {
 		group = group,
 		callback = function(ev)

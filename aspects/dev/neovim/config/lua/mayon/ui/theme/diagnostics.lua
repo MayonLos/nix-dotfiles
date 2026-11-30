@@ -59,7 +59,7 @@ function M.apply(ctx)
 	for _, suffix in ipairs({ "", "CursorLine", "NoBg" }) do
 		set("TinyInlineDiagnosticVirtualTextArrow" .. suffix, { fg = diagnostic_inline, bg = "NONE", italic = true })
 	end
-return {}
+	return {}
 end
 
 return M

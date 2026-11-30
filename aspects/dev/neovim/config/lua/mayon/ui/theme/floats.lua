@@ -77,7 +77,7 @@ function M.apply(ctx)
 	}) do
 		set(name, spec)
 	end
-return {
+	return {
 		SoftFloatBorder = "FloatBorder",
 		WhichKeyNormal = "MayonPopup",
 		WhichKeyBorder = "MayonPopupBorder",

@@ -133,7 +133,7 @@ function M.save(force, exiting)
 	local suspended = suspend_tool_buffers()
 	local ok, err
 	if has_mini then
-		ok, err = pcall(mini.write, current_name(), { force = true, verbose = false })
+		ok, err = pcall(mini.write, naming.current_name(), { force = true, verbose = false })
 	else
 		ok, err = pcall(vim.cmd, "mksession! " .. vim.fn.fnameescape(path))
 	end

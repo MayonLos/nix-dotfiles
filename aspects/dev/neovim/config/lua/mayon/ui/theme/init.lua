@@ -24,7 +24,6 @@ function M.float_edge()
 	return blend(c.border, c.bg, 0.9)
 end
 
-
 -- One palette-backed definition for every editing mode. The same table drives
 -- the cursor color, the statusline mode mark and the highlight group named here;
 -- no second copy of the mode palette exists elsewhere.

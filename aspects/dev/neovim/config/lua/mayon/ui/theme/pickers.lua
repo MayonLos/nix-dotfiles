@@ -34,7 +34,7 @@ function M.apply(ctx)
 	}) do
 		set(name, spec)
 	end
-return {
+	return {
 		SnacksPickerNormal = "MayonPopup",
 		SnacksPicker = "MayonPopup",
 		SnacksPickerList = "MayonPopup",

@@ -35,7 +35,7 @@ function M.apply(ctx)
 	for group, token in pairs(ctx.mode_groups) do
 		set(group, { fg = c[token], bg = c.selection, bold = true })
 	end
-return {}
+	return {}
 end
 
 return M
