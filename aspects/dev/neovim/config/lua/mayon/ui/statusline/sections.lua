@@ -1,113 +1,16 @@
--- A quiet workspace rail: editing mode, location, attention, then cursor position.
+-- Heirline component tree for the workspace rail: mode, location, attention,
+-- cursor position and the special tool/AI/dashboard surfaces. Built on demand by
+-- statusline/init.lua after the heirline payload is packed.
 local M = {}
-local ready = false
+local conditions = require("heirline.conditions")
+local utils = require("heirline.utils")
+local text = require("mayon.ui.text")
+local diagnostics = require("mayon.ui.statusline.diagnostics")
+local ai = require("mayon.ui.statusline.ai")
 
--- Cached status snapshots, invalidated by events instead of recomputed on every
--- redraw. Provider/busy reads stay live (they are cheap); the Copilot request
--- walk and the per-buffer diagnostic count are recomputed only on LSP and
--- DiagnosticChanged events.
-local codecompanion_requests = {}
-local copilot_pending_cache = nil
-local diag_cache = { errors = 0, warnings = 0 }
-
-local function invalidate_copilot_pending()
-	copilot_pending_cache = nil
-end
-
-local function copilot_pending()
-	if copilot_pending_cache ~= nil then
-		return copilot_pending_cache
-	end
-	local pending = 0
-	for _, client in ipairs(vim.lsp.get_clients({ name = "copilot" })) do
-		for _, request in pairs(client.requests or {}) do
-			if request.type == "pending" and request.method == "textDocument/inlineCompletion" then
-				pending = pending + 1
-			end
-		end
-	end
-	copilot_pending_cache = pending
-	return pending
-end
-
-local function ai_status()
-	local completion = package.loaded["mayon.features.ai_completion"]
-	local provider = completion and completion.provider or "copilot"
-	local pending = completion and completion.pending or 0
-	local requests = 0
-	for _ in pairs(codecompanion_requests) do
-		requests = requests + 1
-	end
-	local companion_loaded = package.loaded.codecompanion ~= nil
-	local companion_command = vim.fn.exists(":CodeCompanion") == 2
-	local copilot_pending_n = provider == "copilot" and copilot_pending() or 0
-	local completion_pending = provider == "deepseek" and pending or provider == "copilot" and copilot_pending_n or 0
-	return {
-		provider = provider,
-		completion_enabled = provider ~= "off",
-		completion_generating = provider ~= "off"
-			and ((completion and completion.busy == true) or completion_pending > 0),
-		completion_pending = completion_pending,
-		codecompanion_enabled = companion_loaded or companion_command,
-		codecompanion_generating = requests > 0,
-		codecompanion_requests = requests,
-	}
-end
-
--- Public status data is deliberately read-only so state transitions can be
--- checked without starting either AI provider.
-function M.ai_status()
-	return ai_status()
-end
-
-local function refresh_diagnostics()
-	local errors, warnings = 0, 0
-	for _, diagnostic in ipairs(vim.diagnostic.get(0)) do
-		if diagnostic.severity == vim.diagnostic.severity.ERROR then
-			errors = errors + 1
-		elseif diagnostic.severity == vim.diagnostic.severity.WARN then
-			warnings = warnings + 1
-		end
-	end
-	diag_cache = { errors = errors, warnings = warnings }
-end
-
-function M.setup()
-	if ready then
-		return
-	end
-	ready = true
-	require("mayon.config.loader").pack("heirline.nvim")
-	local heirline = require("heirline")
-	local conditions = require("heirline.conditions")
-	local utils = require("heirline.utils")
-	local text = require("mayon.ui.text")
-
-	local function setup_colors()
-		local palette = require("mayon.generated.theme").palette
-		return {
-			bg = palette.bg,
-			selection = palette.selection,
-			purple = palette.blue,
-			position_bg = palette.bg,
-			fg = palette.fg,
-			bright = palette.brightFg,
-			gray = palette.muted,
-			blue = palette.blue,
-			cyan = palette.cyan,
-			green = palette.green,
-			accent = palette.muted,
-			orange = palette.orange,
-			red = palette.red,
-			diag_warn = palette.yellow,
-		}
-	end
-
+function M.build(redraw_status)
 	local Space = { provider = " " }
 	local Align = { provider = "%=" }
-	local function redraw_status()
-		vim.cmd("redrawstatus")
-	end
 
 	-- Mode colors come from the theme's single palette-backed definition. Block
 	-- and select modes have no printable first byte, so name their letters here.
@@ -219,30 +122,7 @@ function M.setup()
 	}
 	FileNameBlock = utils.insert(FileNameBlock, FileIcon, FileName, { provider = "%<" })
 
-	local Diagnostics = {
-		condition = function()
-			return diag_cache.errors > 0 or diag_cache.warnings > 0
-		end,
-		{
-			condition = function()
-				return diag_cache.warnings > 0
-			end,
-			provider = function()
-				return "▲" .. diag_cache.warnings .. " "
-			end,
-			hl = { fg = "diag_warn" },
-		},
-		{
-			condition = function()
-				return diag_cache.errors > 0
-			end,
-			provider = function()
-				return "●" .. diag_cache.errors .. " "
-			end,
-			hl = { fg = "red" },
-		},
-		update = { "DiagnosticChanged", "BufEnter" },
-	}
+	local Diagnostics = diagnostics.Diagnostic
 
 	local Recording = {
 		condition = function()
@@ -303,7 +183,7 @@ function M.setup()
 
 	local AI = {
 		init = function(self)
-			self.ai = ai_status()
+			self.ai = ai.status()
 		end,
 		provider = function(self)
 			local state = self.ai
@@ -468,76 +348,7 @@ function M.setup()
 		DefaultStatusline,
 	}
 
-	heirline.setup({ statusline = StatusLines })
-	heirline.load_colors(setup_colors())
-
-	-- Event-driven cache invalidation: the Copilot pending count and the
-	-- diagnostic counts recompute only when a relevant LSP/diagnostic event
-	-- fires, never on every statusline redraw. Refresh the cache synchronously so
-	-- an immediate redraw already sees the event, then schedule the repaint.
-	local function refresh_state()
-		invalidate_copilot_pending()
-		refresh_diagnostics()
-	end
-	local state_group = vim.api.nvim_create_augroup("HeirlineState", { clear = true })
-	vim.api.nvim_create_autocmd(
-		{ "RecordingEnter", "RecordingLeave", "LspAttach", "LspDetach", "DiagnosticChanged", "BufEnter" },
-		{
-			group = state_group,
-			callback = function()
-				refresh_state()
-				vim.schedule(redraw_status)
-			end,
-		}
-	)
-	vim.api.nvim_create_autocmd("LspRequest", {
-		group = state_group,
-		callback = function(ev)
-			local data = ev.data or {}
-			local request = data.request or {}
-			local client = vim.lsp.get_client_by_id(data.client_id)
-			if client and client.name == "copilot" and request.method == "textDocument/inlineCompletion" then
-				invalidate_copilot_pending()
-				vim.schedule(redraw_status)
-			end
-		end,
-	})
-
-	local cc_group = vim.api.nvim_create_augroup("HeirlineCodeCompanion", { clear = true })
-	vim.api.nvim_create_autocmd("User", {
-		group = cc_group,
-		pattern = { "CodeCompanionRequestStarted", "CodeCompanionRequestFinished" },
-		callback = function(args)
-			local data = args.data or {}
-			local id = data.id
-			if args.match == "CodeCompanionRequestStarted" and id ~= nil and not codecompanion_requests[id] then
-				local adapter = data.adapter
-				codecompanion_requests[id] = adapter and (adapter.formatted_name or adapter.name) or "CodeCompanion"
-			elseif args.match == "CodeCompanionRequestFinished" and id ~= nil then
-				codecompanion_requests[id] = nil
-			end
-			vim.cmd("redrawstatus")
-		end,
-	})
-	vim.api.nvim_create_autocmd("User", {
-		group = cc_group,
-		pattern = { "CodeCompanionChatOpened", "CodeCompanionChatModel", "CodeCompanionChatDone" },
-		callback = vim.schedule_wrap(redraw_status),
-	})
-
-	vim.api.nvim_create_autocmd("ColorScheme", {
-		group = vim.api.nvim_create_augroup("Heirline", { clear = true }),
-		-- Refresh after all theme adapters so cached Heirline colours see overrides.
-		callback = vim.schedule_wrap(function()
-			utils.on_colorscheme(setup_colors)
-			vim.cmd.redrawstatus()
-			vim.cmd.redrawtabline()
-		end),
-	})
-
-	-- Seed the diagnostic cache once so the first render is correct before any
-	-- DiagnosticChanged event fires.
-	refresh_diagnostics()
+	return StatusLines
 end
 
 return M
