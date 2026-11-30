@@ -282,7 +282,7 @@ function decorate_chat(buf)
 			.. ",WinBar:MayonAIPanel,WinBarNC:MayonAIPanel,FloatBorder:FloatBorder,FloatTitle:FloatTitle"
 		vim.wo[win].fillchars = "eob: "
 		vim.w[win].mayon_ai_panel = true
-		vim.wo[win].winbar = "%!v:lua.require'mayon.ui.ai_panels'.winbar()"
+		vim.wo[win].winbar = "%!v:lua.require'mayon.ui.panels.ai'.winbar()"
 	end
 end
 

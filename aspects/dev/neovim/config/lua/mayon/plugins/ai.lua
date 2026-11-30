@@ -38,7 +38,7 @@ end
 local function companion()
 	require("mayon.config.loader").pack("codecompanion-history.nvim")
 	require("mayon.config.loader").pack("mini.diff")
-	require("mayon.ui.ai_panels").setup()
+	require("mayon.ui.panels.ai").setup()
 	require("codecompanion").setup({
 		adapters = {
 			acp = {
