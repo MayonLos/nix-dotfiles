@@ -3,14 +3,18 @@
 -- for the numbered severity prefix installed here.
 local M = {}
 
+-- Installed once as the diagnostic float prefix. The function identity is part
+-- of the contract: vim.diagnostic.config must not be rewritten on every theme
+-- refresh, so this must not be recreated per apply() call.
+local function diagnostic_prefix(diagnostic, index)
+	local severity = ({ "Error", "Warn", "Info", "Hint" })[diagnostic.severity]
+	return index .. ". ", "Diagnostic" .. severity
+end
+
 function M.apply(ctx)
 	local c = ctx.palette
 	local set = ctx.set
 	local blend = ctx.blend
-	local function diagnostic_prefix(diagnostic, index)
-		local severity = ({ "Error", "Warn", "Info", "Hint" })[diagnostic.severity]
-		return index .. ". ", "Diagnostic" .. severity
-	end
 	if package.loaded["vim.diagnostic"] then
 		local float = vim.diagnostic.config().float
 		if type(float) == "table" and float.prefix ~= diagnostic_prefix then
