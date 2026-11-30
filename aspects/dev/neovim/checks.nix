@@ -160,10 +160,13 @@ let
     "health"
     "selfcheck_health"
   ];
-  # The minimal-profile check has a bespoke runner and its own test file.
+  # Infra checks with bespoke runners: the minimal-profile contract, keymap
+  # snapshot/docs and theme palette contract each own a single test file.
   minimalTests = [ "minimal" ];
+  keymapTests = [ "keymap_export" ];
+  themeTests = [ "theme_contract" ];
   allReferencedTests = lib.unique (
-    lib.flatten (lib.attrValues domainTests) ++ healthTests ++ minimalTests
+    lib.flatten (lib.attrValues domainTests) ++ healthTests ++ minimalTests ++ keymapTests ++ themeTests
   );
   coverageFile = pkgs.writeText "neovim-test-coverage.txt" (
     lib.concatMapStrings (test: "${test}.lua\n") allReferencedTests
@@ -655,6 +658,45 @@ let
         echo "neovim-minimal: wrapper mode and debug-unavailable contract passed" > "$out"
       '';
 
+  # Keymap snapshot: the committed fixture is the regression gate; docs/keymap.md
+  # leader tokens must resolve to real mappings or documented lazy owners.
+  keymapCheck =
+    pkgs.runCommand "neovim-keymap-check"
+      {
+        nativeBuildInputs = [ pkgs.jq ];
+      }
+      ''
+        ${environment}
+        NVIM_KEYMAP_FIXTURE="${configDir}/tests/fixtures/keymaps.json" \
+        NVIM_KEYMAP_DOCS="${../../../docs/keymap.md}" \
+        NVIM_KEYMAP_EXPORT="$TMPDIR/keymaps.json" \
+        NVIM_TEST_FILE="${testPath "keymap_export"}" ${normalNvim} --headless \
+          ${offlineFixture} -c 'luafile ${configDir}/tests/run.lua'
+        test -s "$TMPDIR/keymaps.json"
+        {
+          echo "neovim-keymap: startup snapshot, docs coverage and deferred-owner audit passed"
+          cat "$TMPDIR/keymaps.json"
+        } > "$out"
+      '';
+
+  # Theme: palette-only editor surfaces, rounded frames, removed groups stay
+  # removed; no literal colors in the Lua theme adapter.
+  themeCheck =
+    pkgs.runCommand "neovim-theme-check"
+      {
+        nativeBuildInputs = [ pkgs.jq ];
+      }
+      ''
+        ${environment}
+        if grep -RInE '#[0-9a-fA-F]{6}' ${./config}/lua/mayon/ui/theme.lua; then
+          echo "theme.lua must not contain literal colors; use generated.theme.palette" >&2
+          exit 1
+        fi
+        NVIM_TEST_FILE="${testPath "theme_contract"}" ${normalNvim} --headless \
+          ${offlineFixture} -c 'luafile ${configDir}/tests/run.lua'
+        echo "neovim-theme: palette contract, rounded frames and no literal colors passed" > "$out"
+      '';
+
   domainChecks = {
     core = coreCheck;
     editing = editingCheck;
@@ -668,6 +710,8 @@ let
     manifest = manifestCheck;
     health = healthCheck;
     minimal = minimalCheck;
+    keymap = keymapCheck;
+    theme = themeCheck;
   };
   allChecks = domainChecks // infrastructureChecks;
 in

@@ -152,7 +152,9 @@ tmux/编辑器不会被强制重载。
 `aspects/dev/neovim/config/lua/mayon/config/keymaps.lua` 和各插件 spec 为准，发现不一致时修正本文。
 
 Leader 为 Space（下表 `␣`），localleader 为逗号。which-key 分组为英文与统一 Nerd Font 图标，
-`␣?` 打开全局键位面板。未列出的 Vim 原生移动、窗口、编辑和折叠键继续可用；`s` 为明确自定义入口。
+`␣?` 打开全局键位面板。`neovim-keymap` 会把这个表的 leader 键与启动期映射快照对照：
+表里出现而不存在的键会让检查失败，新增/修改映射需同步更新
+`aspects/dev/neovim/config/tests/fixtures/keymaps.json` 与本文。未列出的 Vim 原生移动、窗口、编辑和折叠键继续可用；`s` 为明确自定义入口。
 
 | 键位 | 行为 |
 |---|---|

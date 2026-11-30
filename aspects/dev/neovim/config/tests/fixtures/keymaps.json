@@ -1,0 +1,1647 @@
+[
+  {
+    "desc": "Save Buffer",
+    "lhs": "<C-S>",
+    "mode": "i"
+  },
+  {
+    "desc": ":help i_CTRL-U-default",
+    "lhs": "<C-U>",
+    "mode": "i"
+  },
+  {
+    "desc": ":help i_CTRL-W-default",
+    "lhs": "<C-W>",
+    "mode": "i"
+  },
+  {
+    "desc": "vim.snippet.jump if active, otherwise <S-Tab>",
+    "lhs": "<S-Tab>",
+    "mode": "i"
+  },
+  {
+    "desc": "vim.snippet.jump if active, otherwise <Tab>",
+    "lhs": "<Tab>",
+    "mode": "i"
+  },
+  {
+    "desc": "Find Files and Text",
+    "lhs": "  ",
+    "mode": "n"
+  },
+  {
+    "desc": "Switch Buffers",
+    "lhs": " ,",
+    "mode": "n"
+  },
+  {
+    "desc": "Open Scratch Buffer",
+    "lhs": " .",
+    "mode": "n"
+  },
+  {
+    "desc": "Search Text",
+    "lhs": " /",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Buffer 1",
+    "lhs": " 1",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Buffer 2",
+    "lhs": " 2",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Buffer 3",
+    "lhs": " 3",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Buffer 4",
+    "lhs": " 4",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Buffer 5",
+    "lhs": " 5",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Buffer 6",
+    "lhs": " 6",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Buffer 7",
+    "lhs": " 7",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Buffer 8",
+    "lhs": " 8",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Buffer 9",
+    "lhs": " 9",
+    "mode": "n"
+  },
+  {
+    "desc": "Pick Code Context",
+    "lhs": " ;",
+    "mode": "n"
+  },
+  {
+    "desc": "Show Keymaps",
+    "lhs": " ?",
+    "mode": "n"
+  },
+  {
+    "desc": "Open DeepSeek Chat",
+    "lhs": " ad",
+    "mode": "n"
+  },
+  {
+    "desc": "Explain Diagnostics",
+    "lhs": " ae",
+    "mode": "n"
+  },
+  {
+    "desc": "Browse Chat History",
+    "lhs": " ah",
+    "mode": "n"
+  },
+  {
+    "desc": "Review Inline Edit",
+    "lhs": " ai",
+    "mode": "n"
+  },
+  {
+    "desc": "Draft Commit Message",
+    "lhs": " am",
+    "mode": "n"
+  },
+  {
+    "desc": "Browse Prompt Library",
+    "lhs": " ap",
+    "mode": "n"
+  },
+  {
+    "desc": "Cycle AI Completion",
+    "lhs": " au",
+    "mode": "n"
+  },
+  {
+    "desc": "Close Buffer",
+    "lhs": " bd",
+    "mode": "n"
+  },
+  {
+    "desc": "Close Other Buffers",
+    "lhs": " bo",
+    "mode": "n"
+  },
+  {
+    "desc": "Find Outgoing Calls",
+    "lhs": " cO",
+    "mode": "n"
+  },
+  {
+    "desc": "Swap Parameter with Prev",
+    "lhs": " c[",
+    "mode": "n"
+  },
+  {
+    "desc": "Swap Parameter with Next",
+    "lhs": " c]",
+    "mode": "n"
+  },
+  {
+    "desc": "Apply Code Action",
+    "lhs": " ca",
+    "mode": "n"
+  },
+  {
+    "desc": "Format Buffer",
+    "lhs": " cf",
+    "mode": "n"
+  },
+  {
+    "desc": "Find Incoming Calls",
+    "lhs": " ci",
+    "mode": "n"
+  },
+  {
+    "desc": "Run Linter",
+    "lhs": " cl",
+    "mode": "n"
+  },
+  {
+    "desc": "Show Code Outline",
+    "lhs": " co",
+    "mode": "n"
+  },
+  {
+    "desc": "Rename Symbol",
+    "lhs": " cr",
+    "mode": "n"
+  },
+  {
+    "desc": "Set conditional breakpoint",
+    "lhs": " dB",
+    "mode": "n"
+  },
+  {
+    "desc": "Run to cursor",
+    "lhs": " dC",
+    "mode": "n"
+  },
+  {
+    "desc": "Debug Java test class",
+    "lhs": " dJ",
+    "mode": "n"
+  },
+  {
+    "desc": "Set logpoint",
+    "lhs": " dL",
+    "mode": "n"
+  },
+  {
+    "desc": "Restart debugging",
+    "lhs": " dR",
+    "mode": "n"
+  },
+  {
+    "desc": "Clear breakpoints",
+    "lhs": " dX",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle breakpoint",
+    "lhs": " db",
+    "mode": "n"
+  },
+  {
+    "desc": "Continue debugging",
+    "lhs": " dc",
+    "mode": "n"
+  },
+  {
+    "desc": "Add watch expression",
+    "lhs": " de",
+    "mode": "n"
+  },
+  {
+    "desc": "Inspect value",
+    "lhs": " dh",
+    "mode": "n"
+  },
+  {
+    "desc": "Step into",
+    "lhs": " di",
+    "mode": "n"
+  },
+  {
+    "desc": "Debug nearest Java test",
+    "lhs": " dj",
+    "mode": "n"
+  },
+  {
+    "desc": "Run last configuration",
+    "lhs": " dl",
+    "mode": "n"
+  },
+  {
+    "desc": "Step over",
+    "lhs": " dn",
+    "mode": "n"
+  },
+  {
+    "desc": "Step out",
+    "lhs": " do",
+    "mode": "n"
+  },
+  {
+    "desc": "Pause debugging",
+    "lhs": " dp",
+    "mode": "n"
+  },
+  {
+    "desc": "Disconnect debugger",
+    "lhs": " dq",
+    "mode": "n"
+  },
+  {
+    "desc": "Open debug REPL",
+    "lhs": " dr",
+    "mode": "n"
+  },
+  {
+    "desc": "Select configuration",
+    "lhs": " ds",
+    "mode": "n"
+  },
+  {
+    "desc": "Terminate debugging",
+    "lhs": " dt",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle debug panel",
+    "lhs": " du",
+    "mode": "n"
+  },
+  {
+    "desc": "Open File Tree",
+    "lhs": " e",
+    "mode": "n"
+  },
+  {
+    "desc": "Move to Trash",
+    "lhs": " fD",
+    "mode": "n"
+  },
+  {
+    "desc": "Rename File Safely",
+    "lhs": " fR",
+    "mode": "n"
+  },
+  {
+    "desc": "Open Neovim Config",
+    "lhs": " fc",
+    "mode": "n"
+  },
+  {
+    "desc": "Browse Directory",
+    "lhs": " fe",
+    "mode": "n"
+  },
+  {
+    "desc": "Find Files",
+    "lhs": " ff",
+    "mode": "n"
+  },
+  {
+    "desc": "Create File",
+    "lhs": " fn",
+    "mode": "n"
+  },
+  {
+    "desc": "Find Projects",
+    "lhs": " fp",
+    "mode": "n"
+  },
+  {
+    "desc": "Find Recent Files",
+    "lhs": " fr",
+    "mode": "n"
+  },
+  {
+    "desc": "Open Yazi File Manager",
+    "lhs": " fy",
+    "mode": "n"
+  },
+  {
+    "desc": "Open File on Remote",
+    "lhs": " gB",
+    "mode": "n"
+  },
+  {
+    "desc": "Review File Conflicts",
+    "lhs": " gC",
+    "mode": "n"
+  },
+  {
+    "desc": "Compare with Revision",
+    "lhs": " gD",
+    "mode": "n"
+  },
+  {
+    "desc": "Reset Buffer",
+    "lhs": " gR",
+    "mode": "n"
+  },
+  {
+    "desc": "Stage Buffer",
+    "lhs": " gS",
+    "mode": "n"
+  },
+  {
+    "desc": "Compare Directories",
+    "lhs": " gT",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Line Blame",
+    "lhs": " gb",
+    "mode": "n"
+  },
+  {
+    "desc": "Review Workspace Diff",
+    "lhs": " gd",
+    "mode": "n"
+  },
+  {
+    "desc": "Show File History",
+    "lhs": " gf",
+    "mode": "n"
+  },
+  {
+    "desc": "Open Lazygit",
+    "lhs": " gg",
+    "mode": "n"
+  },
+  {
+    "desc": "Preview Hunk",
+    "lhs": " gp",
+    "mode": "n"
+  },
+  {
+    "desc": "List All Hunks",
+    "lhs": " gq",
+    "mode": "n"
+  },
+  {
+    "desc": "Reset Hunk",
+    "lhs": " gr",
+    "mode": "n"
+  },
+  {
+    "desc": "Stage or Unstage Hunk",
+    "lhs": " gs",
+    "mode": "n"
+  },
+  {
+    "desc": "Add Cursor at Prev Match",
+    "lhs": " mN",
+    "mode": "n"
+  },
+  {
+    "desc": "Skip Prev Match",
+    "lhs": " mS",
+    "mode": "n"
+  },
+  {
+    "desc": "Add Cursors to All Matches",
+    "lhs": " ma",
+    "mode": "n"
+  },
+  {
+    "desc": "Add Cursor with Operator",
+    "lhs": " mg",
+    "mode": "n"
+  },
+  {
+    "desc": "Add Cursor to Next Line",
+    "lhs": " mj",
+    "mode": "n"
+  },
+  {
+    "desc": "Add Cursor to Prev Line",
+    "lhs": " mk",
+    "mode": "n"
+  },
+  {
+    "desc": "Add Cursor at Next Match",
+    "lhs": " mn",
+    "mode": "n"
+  },
+  {
+    "desc": "Clear Multicursor",
+    "lhs": " mq",
+    "mode": "n"
+  },
+  {
+    "desc": "Skip Next Match",
+    "lhs": " ms",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Multicursor",
+    "lhs": " mt",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Symbol Outline",
+    "lhs": " o",
+    "mode": "n"
+  },
+  {
+    "desc": "Pause Session Saving",
+    "lhs": " pd",
+    "mode": "n"
+  },
+  {
+    "desc": "Load Last Session",
+    "lhs": " pl",
+    "mode": "n"
+  },
+  {
+    "desc": "Pick Project",
+    "lhs": " pp",
+    "mode": "n"
+  },
+  {
+    "desc": "Load Project Session",
+    "lhs": " ps",
+    "mode": "n"
+  },
+  {
+    "desc": "Close Window or Buffer",
+    "lhs": " qq",
+    "mode": "n"
+  },
+  {
+    "desc": "Restart Neovim",
+    "lhs": " qr",
+    "mode": "n"
+  },
+  {
+    "desc": "Run Last Task",
+    "lhs": " rr",
+    "mode": "n"
+  },
+  {
+    "desc": "Open Serial Terminal",
+    "lhs": " rs",
+    "mode": "n"
+  },
+  {
+    "desc": "Pick Run Task",
+    "lhs": " rt",
+    "mode": "n"
+  },
+  {
+    "desc": "Resume Last Search",
+    "lhs": " s.",
+    "mode": "n"
+  },
+  {
+    "desc": "Find Workspace Symbols",
+    "lhs": " sS",
+    "mode": "n"
+  },
+  {
+    "desc": "Find Command History",
+    "lhs": " sc",
+    "mode": "n"
+  },
+  {
+    "desc": "Find Diagnostics",
+    "lhs": " sd",
+    "mode": "n"
+  },
+  {
+    "desc": "Find Help",
+    "lhs": " sh",
+    "mode": "n"
+  },
+  {
+    "desc": "Find Keymaps",
+    "lhs": " sk",
+    "mode": "n"
+  },
+  {
+    "desc": "Show Notifications",
+    "lhs": " sn",
+    "mode": "n"
+  },
+  {
+    "desc": "Search and Replace",
+    "lhs": " sr",
+    "mode": "n"
+  },
+  {
+    "desc": "Find Document Symbols",
+    "lhs": " ss",
+    "mode": "n"
+  },
+  {
+    "desc": "Show Undo History",
+    "lhs": " su",
+    "mode": "n"
+  },
+  {
+    "desc": "Search Word Under Cursor",
+    "lhs": " sw",
+    "mode": "n"
+  },
+  {
+    "desc": "Open Bottom Terminal",
+    "lhs": " th",
+    "mode": "n"
+  },
+  {
+    "desc": "Open Floating Terminal",
+    "lhs": " tt",
+    "mode": "n"
+  },
+  {
+    "desc": "Open Split Terminal",
+    "lhs": " tv",
+    "mode": "n"
+  },
+  {
+    "desc": "Cycle AI Completion",
+    "lhs": " ua",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Diagnostics",
+    "lhs": " ud",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Format on Save",
+    "lhs": " uf",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Inlay Hints",
+    "lhs": " uh",
+    "mode": "n"
+  },
+  {
+    "desc": "Show Editor Status",
+    "lhs": " ui",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Relative Numbers",
+    "lhs": " un",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Spell Check",
+    "lhs": " us",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Line Wrap",
+    "lhs": " uw",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Zen Mode",
+    "lhs": " uz",
+    "mode": "n"
+  },
+  {
+    "desc": "Save Buffer",
+    "lhs": " w",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Buffer Diagnostics",
+    "lhs": " xX",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Location List",
+    "lhs": " xl",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Quickfix List",
+    "lhs": " xq",
+    "mode": "n"
+  },
+  {
+    "desc": "Find TODO comments",
+    "lhs": " xt",
+    "mode": "n"
+  },
+  {
+    "desc": "Collect Project Diagnostics",
+    "lhs": " xw",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle Workspace Diagnostics",
+    "lhs": " xx",
+    "mode": "n"
+  },
+  {
+    "desc": "",
+    "lhs": "%",
+    "mode": "n"
+  },
+  {
+    "desc": ":help &-default",
+    "lhs": "&",
+    "mode": "n"
+  },
+  {
+    "desc": "Browse Parent Directory",
+    "lhs": "-",
+    "mode": "n"
+  },
+  {
+    "desc": "Increment",
+    "lhs": "<C-A>",
+    "mode": "n"
+  },
+  {
+    "desc": "Focus Left Window or Tmux",
+    "lhs": "<C-H>",
+    "mode": "n"
+  },
+  {
+    "desc": "Focus Lower Window or Tmux",
+    "lhs": "<C-J>",
+    "mode": "n"
+  },
+  {
+    "desc": "Focus Upper Window or Tmux",
+    "lhs": "<C-K>",
+    "mode": "n"
+  },
+  {
+    "desc": "Focus Right Window or Tmux",
+    "lhs": "<C-L>",
+    "mode": "n"
+  },
+  {
+    "desc": "Save Buffer",
+    "lhs": "<C-S>",
+    "mode": "n"
+  },
+  {
+    "desc": "Show diagnostics under the cursor",
+    "lhs": "<C-W><C-D>",
+    "mode": "n"
+  },
+  {
+    "desc": "Show diagnostics under the cursor",
+    "lhs": "<C-W>d",
+    "mode": "n"
+  },
+  {
+    "desc": "Decrement",
+    "lhs": "<C-X>",
+    "mode": "n"
+  },
+  {
+    "desc": "Clear Search Highlight",
+    "lhs": "<Esc>",
+    "mode": "n"
+  },
+  {
+    "desc": "Step over",
+    "lhs": "<F10>",
+    "mode": "n"
+  },
+  {
+    "desc": "Step into",
+    "lhs": "<F11>",
+    "mode": "n"
+  },
+  {
+    "desc": "Continue debugging",
+    "lhs": "<F5>",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle breakpoint",
+    "lhs": "<F9>",
+    "mode": "n"
+  },
+  {
+    "desc": "Workspace · project",
+    "lhs": "<M-1>",
+    "mode": "n"
+  },
+  {
+    "desc": "Workspace · commit",
+    "lhs": "<M-2>",
+    "mode": "n"
+  },
+  {
+    "desc": "Workspace · structure",
+    "lhs": "<M-7>",
+    "mode": "n"
+  },
+  {
+    "desc": "Workspace · terminal",
+    "lhs": "<M-F12>",
+    "mode": "n"
+  },
+  {
+    "desc": "Resize Window Left",
+    "lhs": "<M-h>",
+    "mode": "n"
+  },
+  {
+    "desc": "Resize Window Down",
+    "lhs": "<M-j>",
+    "mode": "n"
+  },
+  {
+    "desc": "Resize Window Up",
+    "lhs": "<M-k>",
+    "mode": "n"
+  },
+  {
+    "desc": "Resize Window Right",
+    "lhs": "<M-l>",
+    "mode": "n"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitNormalBackward)",
+    "mode": "n"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitNormalForward)",
+    "mode": "n"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitNormalMultiBackward)",
+    "mode": "n"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitNormalMultiForward)",
+    "mode": "n"
+  },
+  {
+    "desc": "Step out",
+    "lhs": "<S-F11>",
+    "mode": "n"
+  },
+  {
+    "desc": "Terminate debugging",
+    "lhs": "<S-F5>",
+    "mode": "n"
+  },
+  {
+    "desc": ":help Y-default",
+    "lhs": "Y",
+    "mode": "n"
+  },
+  {
+    "desc": "Add empty line above cursor",
+    "lhs": "[ ",
+    "mode": "n"
+  },
+  {
+    "desc": "",
+    "lhs": "[%",
+    "mode": "n"
+  },
+  {
+    "desc": ":lpfile",
+    "lhs": "[<C-L>",
+    "mode": "n"
+  },
+  {
+    "desc": ":cpfile",
+    "lhs": "[<C-Q>",
+    "mode": "n"
+  },
+  {
+    "desc": ":ptprevious",
+    "lhs": "[<C-T>",
+    "mode": "n"
+  },
+  {
+    "desc": ":rewind",
+    "lhs": "[A",
+    "mode": "n"
+  },
+  {
+    "desc": ":brewind",
+    "lhs": "[B",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to the first diagnostic in the current buffer",
+    "lhs": "[D",
+    "mode": "n"
+  },
+  {
+    "desc": ":lrewind",
+    "lhs": "[L",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Prev Function End",
+    "lhs": "[M",
+    "mode": "n"
+  },
+  {
+    "desc": ":crewind",
+    "lhs": "[Q",
+    "mode": "n"
+  },
+  {
+    "desc": ":trewind",
+    "lhs": "[T",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Prev Class Start",
+    "lhs": "[[",
+    "mode": "n"
+  },
+  {
+    "desc": ":previous",
+    "lhs": "[a",
+    "mode": "n"
+  },
+  {
+    "desc": ":bprevious",
+    "lhs": "[b",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Parent Syntax",
+    "lhs": "[c",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Prev Diagnostic",
+    "lhs": "[d",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Prev Hunk",
+    "lhs": "[h",
+    "mode": "n"
+  },
+  {
+    "desc": ":lprevious",
+    "lhs": "[l",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Prev Function Start",
+    "lhs": "[m",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Prev Quickfix",
+    "lhs": "[q",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to previous TODO",
+    "lhs": "[t",
+    "mode": "n"
+  },
+  {
+    "desc": "Add empty line below cursor",
+    "lhs": "] ",
+    "mode": "n"
+  },
+  {
+    "desc": "",
+    "lhs": "]%",
+    "mode": "n"
+  },
+  {
+    "desc": ":lnfile",
+    "lhs": "]<C-L>",
+    "mode": "n"
+  },
+  {
+    "desc": ":cnfile",
+    "lhs": "]<C-Q>",
+    "mode": "n"
+  },
+  {
+    "desc": ":ptnext",
+    "lhs": "]<C-T>",
+    "mode": "n"
+  },
+  {
+    "desc": ":last",
+    "lhs": "]A",
+    "mode": "n"
+  },
+  {
+    "desc": ":blast",
+    "lhs": "]B",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to the last diagnostic in the current buffer",
+    "lhs": "]D",
+    "mode": "n"
+  },
+  {
+    "desc": ":llast",
+    "lhs": "]L",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Next Function End",
+    "lhs": "]M",
+    "mode": "n"
+  },
+  {
+    "desc": ":clast",
+    "lhs": "]Q",
+    "mode": "n"
+  },
+  {
+    "desc": ":tlast",
+    "lhs": "]T",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Next Class Start",
+    "lhs": "]]",
+    "mode": "n"
+  },
+  {
+    "desc": ":next",
+    "lhs": "]a",
+    "mode": "n"
+  },
+  {
+    "desc": ":bnext",
+    "lhs": "]b",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Next Diagnostic",
+    "lhs": "]d",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Next Hunk",
+    "lhs": "]h",
+    "mode": "n"
+  },
+  {
+    "desc": ":lnext",
+    "lhs": "]l",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Next Function Start",
+    "lhs": "]m",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to Next Quickfix",
+    "lhs": "]q",
+    "mode": "n"
+  },
+  {
+    "desc": "Jump to next TODO",
+    "lhs": "]t",
+    "mode": "n"
+  },
+  {
+    "desc": "",
+    "lhs": "g%",
+    "mode": "n"
+  },
+  {
+    "desc": "Increment Progressively",
+    "lhs": "g<C-A>",
+    "mode": "n"
+  },
+  {
+    "desc": "Decrement Progressively",
+    "lhs": "g<C-X>",
+    "mode": "n"
+  },
+  {
+    "desc": "vim.lsp.buf.document_symbol()",
+    "lhs": "gO",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle comment",
+    "lhs": "gc",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle comment line",
+    "lhs": "gcc",
+    "mode": "n"
+  },
+  {
+    "desc": "vim.lsp.buf.code_action()",
+    "lhs": "gra",
+    "mode": "n"
+  },
+  {
+    "desc": "vim.lsp.buf.implementation()",
+    "lhs": "gri",
+    "mode": "n"
+  },
+  {
+    "desc": "vim.lsp.buf.rename()",
+    "lhs": "grn",
+    "mode": "n"
+  },
+  {
+    "desc": "vim.lsp.buf.references()",
+    "lhs": "grr",
+    "mode": "n"
+  },
+  {
+    "desc": "vim.lsp.buf.type_definition()",
+    "lhs": "grt",
+    "mode": "n"
+  },
+  {
+    "desc": "vim.lsp.codelens.run()",
+    "lhs": "grx",
+    "mode": "n"
+  },
+  {
+    "desc": "Open Link Under Cursor",
+    "lhs": "gx",
+    "mode": "n"
+  },
+  {
+    "desc": "",
+    "lhs": "%",
+    "mode": "o"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitOperationBackward)",
+    "mode": "o"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitOperationForward)",
+    "mode": "o"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitOperationMultiBackward)",
+    "mode": "o"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitOperationMultiForward)",
+    "mode": "o"
+  },
+  {
+    "desc": "",
+    "lhs": "[%",
+    "mode": "o"
+  },
+  {
+    "desc": "Jump to Prev Function End",
+    "lhs": "[M",
+    "mode": "o"
+  },
+  {
+    "desc": "Jump to Prev Class Start",
+    "lhs": "[[",
+    "mode": "o"
+  },
+  {
+    "desc": "Jump to Prev Function Start",
+    "lhs": "[m",
+    "mode": "o"
+  },
+  {
+    "desc": "",
+    "lhs": "]%",
+    "mode": "o"
+  },
+  {
+    "desc": "Jump to Next Function End",
+    "lhs": "]M",
+    "mode": "o"
+  },
+  {
+    "desc": "Jump to Next Class Start",
+    "lhs": "]]",
+    "mode": "o"
+  },
+  {
+    "desc": "Jump to Next Function Start",
+    "lhs": "]m",
+    "mode": "o"
+  },
+  {
+    "desc": "",
+    "lhs": "a",
+    "mode": "o"
+  },
+  {
+    "desc": "Select parent (outer) node",
+    "lhs": "an",
+    "mode": "o"
+  },
+  {
+    "desc": "",
+    "lhs": "g%",
+    "mode": "o"
+  },
+  {
+    "desc": "Comment textobject",
+    "lhs": "gc",
+    "mode": "o"
+  },
+  {
+    "desc": "",
+    "lhs": "i",
+    "mode": "o"
+  },
+  {
+    "desc": "Select child (inner) node",
+    "lhs": "in",
+    "mode": "o"
+  },
+  {
+    "desc": "Open DeepSeek Chat",
+    "lhs": " ad",
+    "mode": "v"
+  },
+  {
+    "desc": "Review Inline Edit",
+    "lhs": " ai",
+    "mode": "v"
+  },
+  {
+    "desc": "Browse Prompt Library",
+    "lhs": " ap",
+    "mode": "v"
+  },
+  {
+    "desc": "Write Tests for Selection",
+    "lhs": " at",
+    "mode": "v"
+  },
+  {
+    "desc": "Open File on Remote",
+    "lhs": " gB",
+    "mode": "v"
+  },
+  {
+    "desc": "Reset Selection",
+    "lhs": " gr",
+    "mode": "v"
+  },
+  {
+    "desc": "Stage Selection",
+    "lhs": " gs",
+    "mode": "v"
+  },
+  {
+    "desc": ":help v_#-default",
+    "lhs": "#",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "%",
+    "mode": "v"
+  },
+  {
+    "desc": ":help v_star-default",
+    "lhs": "*",
+    "mode": "v"
+  },
+  {
+    "desc": "Increment",
+    "lhs": "<C-A>",
+    "mode": "v"
+  },
+  {
+    "desc": "vim.lsp.buf.signature_help()",
+    "lhs": "<C-S>",
+    "mode": "v"
+  },
+  {
+    "desc": "Save Buffer",
+    "lhs": "<C-S>",
+    "mode": "v"
+  },
+  {
+    "desc": "Decrement",
+    "lhs": "<C-X>",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitVisualBackward)",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitVisualForward)",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitVisualMultiBackward)",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitVisualMultiForward)",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitVisualTextObject)",
+    "mode": "v"
+  },
+  {
+    "desc": "vim.snippet.jump if active, otherwise <S-Tab>",
+    "lhs": "<S-Tab>",
+    "mode": "v"
+  },
+  {
+    "desc": "vim.snippet.jump if active, otherwise <Tab>",
+    "lhs": "<Tab>",
+    "mode": "v"
+  },
+  {
+    "desc": ":help v_@-default",
+    "lhs": "@",
+    "mode": "v"
+  },
+  {
+    "desc": ":help v_Q-default",
+    "lhs": "Q",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "[%",
+    "mode": "v"
+  },
+  {
+    "desc": "Jump to Prev Function End",
+    "lhs": "[M",
+    "mode": "v"
+  },
+  {
+    "desc": "Select previous sibling node",
+    "lhs": "[N",
+    "mode": "v"
+  },
+  {
+    "desc": "Jump to Prev Class Start",
+    "lhs": "[[",
+    "mode": "v"
+  },
+  {
+    "desc": "Jump to Prev Function Start",
+    "lhs": "[m",
+    "mode": "v"
+  },
+  {
+    "desc": "Select previous node",
+    "lhs": "[n",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "]%",
+    "mode": "v"
+  },
+  {
+    "desc": "Jump to Next Function End",
+    "lhs": "]M",
+    "mode": "v"
+  },
+  {
+    "desc": "Select next sibling node",
+    "lhs": "]N",
+    "mode": "v"
+  },
+  {
+    "desc": "Jump to Next Class Start",
+    "lhs": "]]",
+    "mode": "v"
+  },
+  {
+    "desc": "Jump to Next Function Start",
+    "lhs": "]m",
+    "mode": "v"
+  },
+  {
+    "desc": "Select next node",
+    "lhs": "]n",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "a",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "a%",
+    "mode": "v"
+  },
+  {
+    "desc": "Select parent (outer) node",
+    "lhs": "an",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "g%",
+    "mode": "v"
+  },
+  {
+    "desc": "Increment Progressively",
+    "lhs": "g<C-A>",
+    "mode": "v"
+  },
+  {
+    "desc": "Decrement Progressively",
+    "lhs": "g<C-X>",
+    "mode": "v"
+  },
+  {
+    "desc": "Toggle comment",
+    "lhs": "gc",
+    "mode": "v"
+  },
+  {
+    "desc": "vim.lsp.buf.code_action()",
+    "lhs": "gra",
+    "mode": "v"
+  },
+  {
+    "desc": "Open Link from Selection",
+    "lhs": "gx",
+    "mode": "v"
+  },
+  {
+    "desc": "",
+    "lhs": "i",
+    "mode": "v"
+  },
+  {
+    "desc": "Select child (inner) node",
+    "lhs": "in",
+    "mode": "v"
+  },
+  {
+    "desc": "Open DeepSeek Chat",
+    "lhs": " ad",
+    "mode": "x"
+  },
+  {
+    "desc": "Review Inline Edit",
+    "lhs": " ai",
+    "mode": "x"
+  },
+  {
+    "desc": "Browse Prompt Library",
+    "lhs": " ap",
+    "mode": "x"
+  },
+  {
+    "desc": "Write Tests for Selection",
+    "lhs": " at",
+    "mode": "x"
+  },
+  {
+    "desc": "Open File on Remote",
+    "lhs": " gB",
+    "mode": "x"
+  },
+  {
+    "desc": "Reset Selection",
+    "lhs": " gr",
+    "mode": "x"
+  },
+  {
+    "desc": "Stage Selection",
+    "lhs": " gs",
+    "mode": "x"
+  },
+  {
+    "desc": ":help v_#-default",
+    "lhs": "#",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "%",
+    "mode": "x"
+  },
+  {
+    "desc": ":help v_star-default",
+    "lhs": "*",
+    "mode": "x"
+  },
+  {
+    "desc": "Increment",
+    "lhs": "<C-A>",
+    "mode": "x"
+  },
+  {
+    "desc": "Save Buffer",
+    "lhs": "<C-S>",
+    "mode": "x"
+  },
+  {
+    "desc": "Decrement",
+    "lhs": "<C-X>",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitVisualBackward)",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitVisualForward)",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitVisualMultiBackward)",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitVisualMultiForward)",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "<Plug>(MatchitVisualTextObject)",
+    "mode": "x"
+  },
+  {
+    "desc": ":help v_@-default",
+    "lhs": "@",
+    "mode": "x"
+  },
+  {
+    "desc": ":help v_Q-default",
+    "lhs": "Q",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "[%",
+    "mode": "x"
+  },
+  {
+    "desc": "Jump to Prev Function End",
+    "lhs": "[M",
+    "mode": "x"
+  },
+  {
+    "desc": "Select previous sibling node",
+    "lhs": "[N",
+    "mode": "x"
+  },
+  {
+    "desc": "Jump to Prev Class Start",
+    "lhs": "[[",
+    "mode": "x"
+  },
+  {
+    "desc": "Jump to Prev Function Start",
+    "lhs": "[m",
+    "mode": "x"
+  },
+  {
+    "desc": "Select previous node",
+    "lhs": "[n",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "]%",
+    "mode": "x"
+  },
+  {
+    "desc": "Jump to Next Function End",
+    "lhs": "]M",
+    "mode": "x"
+  },
+  {
+    "desc": "Select next sibling node",
+    "lhs": "]N",
+    "mode": "x"
+  },
+  {
+    "desc": "Jump to Next Class Start",
+    "lhs": "]]",
+    "mode": "x"
+  },
+  {
+    "desc": "Jump to Next Function Start",
+    "lhs": "]m",
+    "mode": "x"
+  },
+  {
+    "desc": "Select next node",
+    "lhs": "]n",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "a",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "a%",
+    "mode": "x"
+  },
+  {
+    "desc": "Select parent (outer) node",
+    "lhs": "an",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "g%",
+    "mode": "x"
+  },
+  {
+    "desc": "Increment Progressively",
+    "lhs": "g<C-A>",
+    "mode": "x"
+  },
+  {
+    "desc": "Decrement Progressively",
+    "lhs": "g<C-X>",
+    "mode": "x"
+  },
+  {
+    "desc": "Toggle comment",
+    "lhs": "gc",
+    "mode": "x"
+  },
+  {
+    "desc": "vim.lsp.buf.code_action()",
+    "lhs": "gra",
+    "mode": "x"
+  },
+  {
+    "desc": "Open Link from Selection",
+    "lhs": "gx",
+    "mode": "x"
+  },
+  {
+    "desc": "",
+    "lhs": "i",
+    "mode": "x"
+  },
+  {
+    "desc": "Select child (inner) node",
+    "lhs": "in",
+    "mode": "x"
+  }
+]

@@ -149,7 +149,7 @@ OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 READM
 
 ## 验证方式与边界
 
-检查分为 10 个可单独构建的域，`neovim` 是汇总入口：
+检查分为 12 个可单独构建的域，`neovim` 是汇总入口：
 
 | 检查 | 覆盖 |
 |---|---|
@@ -163,8 +163,10 @@ OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 READM
 | `neovim-manifest` | Nix 插件/依赖清单断言、Lua spec↔payload 双向校验、每个测试文件都有域归属 |
 | `neovim-health` | 全插件 `:checkhealth`：headless 只接受环境型 ERROR（kitty graphics、无 display/terminal/图像工具）与 sandbox WARNING 白名单，未知 ERROR/WARNING 失败；真实 UI 拒绝所有 ERROR（白名单与 README 同步） |
 | `neovim-minimal` | minimal profile 的 wrapper 启动、插件/LSP/格式化 parity，以及 debug 入口的“未安装”提示（不崩溃） |
+| `neovim-keymap` | 启动期全局映射快照（`tests/fixtures/keymaps.json`）对比、leader 前缀解析、`docs/keymap.md` 键位覆盖；懒加载后注册的映射按 owner 白名单登记 |
+| `neovim-theme` | palette 派生断言（`Normal.bg`/浮窗/状态栏/诊断色/mode 组）、圆角边框、已删除组不回流、`ui/theme.lua` 无字面 `#rrggbb`；与 `palette-contrast` 互补 |
 
-汇总检查只是依赖这 10 个域；任一域可单独重跑（`nix build .#checks.x86_64-linux.neovim-<域>`）。
+汇总检查只是依赖这 12 个域；任一域可单独重跑（`nix build .#checks.x86_64-linux.neovim-<域>`）。
 每条检查使用私有 HOME/XDG、无网络、pinned server；`selfcheck_capture.lua` 在 VIMINIT 前装载，
 捕获 ERROR 通知、echo、autocmd/scheduled 异常、`:messages`、`v:errmsg`、setup 失败与 LSP 原始日志，
 未知错误会让进程失败；负向 fixture 验证捕获机制本身。求值、构建、隔离 headless 与实机是不同证据
