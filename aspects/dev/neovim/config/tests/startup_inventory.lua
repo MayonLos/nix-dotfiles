@@ -85,6 +85,17 @@ local allowed_mayon = {
 	"mayon.ui.notifications",
 	"mayon.ui.terminal",
 	"mayon.ui.theme",
+	-- P4 split the theme adapter into one module per visual domain; all of them
+	-- load with the single theme require during setup.
+	"mayon.ui.theme.ai",
+	"mayon.ui.theme.compat",
+	"mayon.ui.theme.core",
+	"mayon.ui.theme.diagnostics",
+	"mayon.ui.theme.floats",
+	"mayon.ui.theme.markdown",
+	"mayon.ui.theme.pickers",
+	"mayon.ui.theme.statusline",
+	"mayon.ui.theme.terminal",
 	"mayon.util",
 }
 local allowed_other = {
