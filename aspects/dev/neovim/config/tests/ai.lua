@@ -70,7 +70,7 @@ end
 assert(#rules_chat.context_items == #context_ids and vim.iter(rules_chat.context_items):any(function(item)
 	return item.id == rules_id and item.source == "rules" and item.path == "AGENTS.md"
 end), "CodeCompanion mixed context metadata was not registered: " .. vim.inspect(rules_chat.context_items))
-local panels = require("mayon.ui.ai_panels")
+local panels = require("mayon.ui.panels.ai")
 panels.decorate_chat(rules_buf)
 local rows = vim.api.nvim_buf_get_lines(rules_buf, 0, -1, false)
 local rules_after = table.concat(rows, "\n")

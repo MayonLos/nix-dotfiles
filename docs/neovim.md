@@ -26,6 +26,16 @@ keymaps/diagnostics，texlab 命令与 jdtls adapter 分别在 `lsp/commands/tex
 `lsp/adapters/jdtls.lua`；补丁与 override 登记在
 [patches/README.md](../aspects/dev/neovim/patches/README.md)。
 
+Lua 侧按域分文件：`config/` 是启动编排与全局设置，`plugins/*.lua` 只放 lz.n spec 数据，
+`features/` 放行为（`features/completion/`、`features/sessions/` 各自按候选/接受/AI/文档与
+命名/存储/恢复拆成 `init.lua` 加领域文件），`lsp/` 放生命周期与按 server/适配器划分的配置，
+`ui/` 放视觉面：`ui/theme/` 按 core/statusline/floats/pickers/diagnostics/markdown/ai/
+compat/terminal 分域，`ui/statusline/` 分为 init（安装与事件）、ai（状态缓存）、diagnostics
+（计数缓存）与 sections（heirline 组件树），AI 面板视觉层在 `ui/panels/ai.lua`。拆分保持模块
+名与公开函数名不变（`require("mayon.ui.theme")` 等仍解析到各目录的 `init.lua`），单文件超过
+300 行时在提交说明中给出理由（`ui/panels/ai.lua` 由原文件原样移动，`ui/statusline/sections.lua`
+是单个 heirline 组件树，进一步拆分只会把状态跨文件传递）。
+
 wrapper 闭包（`nix path-info -S`）为 full 3 930 593 584 B（3.66 GiB）、minimal
 1 511 674 344 B（1.41 GiB）；minimal 保留同一份 config、插件 payload 与 LSP，只缺 debug
 工具，debug 入口会提示安装完整包而不是崩溃，细节见功能 README。
@@ -164,12 +174,18 @@ OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 READM
 | `neovim-health` | 全插件 `:checkhealth`：headless 只接受环境型 ERROR（kitty graphics、无 display/terminal/图像工具）与 sandbox WARNING 白名单，未知 ERROR/WARNING 失败；真实 UI 拒绝所有 ERROR（白名单与 README 同步） |
 | `neovim-minimal` | minimal profile 的 wrapper 启动、插件/LSP/格式化 parity，以及 debug 入口的“未安装”提示（不崩溃） |
 | `neovim-keymap` | 启动期全局映射快照（`tests/fixtures/keymaps.json`）对比、leader 前缀解析、`docs/keymap.md` 键位覆盖；懒加载后注册的映射按 owner 白名单登记 |
-| `neovim-theme` | palette 派生断言（`Normal.bg`/浮窗/状态栏/诊断色/mode 组）、圆角边框、已删除组不回流、`ui/theme.lua` 无字面 `#rrggbb`；与 `palette-contrast` 互补 |
+| `neovim-theme` | palette 派生断言（`Normal.bg`/浮窗/状态栏/诊断色/mode 组）、圆角边框、已删除组不回流、`ui/theme/` 无字面 `#rrggbb`；与 `palette-contrast` 互补 |
 
 汇总检查只是依赖这 12 个域；任一域可单独重跑（`nix build .#checks.x86_64-linux.neovim-<域>`）。
 每条检查使用私有 HOME/XDG、无网络、pinned server；`selfcheck_capture.lua` 在 VIMINIT 前装载，
 捕获 ERROR 通知、echo、autocmd/scheduled 异常、`:messages`、`v:errmsg`、setup 失败与 LSP 原始日志，
 未知错误会让进程失败；负向 fixture 验证捕获机制本身。求值、构建、隔离 headless 与实机是不同证据
 层级：headless 不能证明真实 Kitty graphics、实际模型请求、硬件调试或 Mango/kitty/tmux 的按键路径，
-这些限制与待验项按原样保留。私有 headless sway + 真实 kitty 的截图流程见
+这些限制与待验项按原样保留。结构拆分（主题、状态栏、补全、会话、AI 面板）用同一份打包 wrapper
+在隔离 HOME/XDG 下对比拆分前后的固定 artifact：`nvim_get_hl(0, {})` 全量高亮表、构建期
+`generated_highlights` LuaJIT bytecode 的表语义、多 buffer/宽度下的状态栏渲染字符串、
+completion/sessions/AI 面板公开接口的规范快照，以及 `:map`/autocmd/command 清单；判定标准是
+字节语义逐字段相等（模块 `package.loaded` 只允许因拆分新增领域模块）。这类对比证明的是同一
+wrapper 下的行为等价，仍不构成真实 Kitty 视觉或实机交互证据。私有 headless sway + 真实 kitty
+的截图流程见
 [operations.md 的隔离视觉验证](operations.md#隔离视觉验证)，属于本地集成证据而不是配置应用证据。

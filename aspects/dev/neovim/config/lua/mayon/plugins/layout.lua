@@ -18,7 +18,7 @@ end
 local function fit_ai_panels()
 	-- The AI panel predicate is only needed once an Edgy layout exists; keeping
 	-- it out of the module top level avoids loading the panel UI at startup.
-	local ai_panels = require("mayon.ui.ai_panels")
+	local ai_panels = require("mayon.ui.panels.ai")
 	for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
 		local buf = vim.api.nvim_win_get_buf(win)
 		if vim.api.nvim_win_get_config(win).relative == "" and ai_panels.is_panel(buf) then

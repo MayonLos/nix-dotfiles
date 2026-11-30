@@ -106,7 +106,7 @@ vim.api.nvim_win_close(notification_win, true)
 vim.env.DEEPSEEK_API_KEY = nil
 vim.env.OPENAI_API_KEY = nil
 require("lz.n").trigger_load("codecompanion.nvim")
-local panels = require("mayon.ui.ai_panels")
+local panels = require("mayon.ui.panels.ai")
 panels.setup()
 vim.o.columns = 102 -- formerly claimed by Edgy despite the AI float threshold of 120
 local chat_buf = panels.open_fixture()

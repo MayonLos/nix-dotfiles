@@ -688,8 +688,8 @@ let
       }
       ''
         ${environment}
-        if grep -RInE '#[0-9a-fA-F]{6}' ${./config}/lua/mayon/ui/theme.lua; then
-          echo "theme.lua must not contain literal colors; use generated.theme.palette" >&2
+        if grep -RInE '#[0-9a-fA-F]{6}' ${./config}/lua/mayon/ui/theme; then
+          echo "ui/theme must not contain literal colors; use generated.theme.palette" >&2
           exit 1
         fi
         NVIM_TEST_FILE="${testPath "theme_contract"}" ${normalNvim} --headless \

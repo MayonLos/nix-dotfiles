@@ -6,7 +6,7 @@ for _, name in ipairs({ "NormalFloat", "FloatBorder", "FloatTitle" }) do
 	float_before[name] = vim.api.nvim_get_hl(0, { name = name, link = false })
 end
 require("lz.n").trigger_load({ "codecompanion.nvim", "edgy.nvim" })
-local panels = require("mayon.ui.ai_panels")
+local panels = require("mayon.ui.panels.ai")
 local original_diff_add = vim.api.nvim_get_hl(0, { name = "DiffAdd" })
 local original_diff_delete = vim.api.nvim_get_hl(0, { name = "DiffDelete" })
 panels.setup()

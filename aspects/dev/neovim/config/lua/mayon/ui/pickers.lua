@@ -64,7 +64,7 @@ end
 -- span instead of splitting: a split resizes every window around it, and a
 -- CLI running in an AI terminal redraws badly after each resize.
 local function document_span()
-	local panels = require("mayon.ui.ai_panels")
+	local panels = require("mayon.ui.panels.ai")
 	local left, right
 	for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
 		if vim.api.nvim_win_get_config(win).relative == "" and not panels.is_panel(vim.api.nvim_win_get_buf(win)) then
