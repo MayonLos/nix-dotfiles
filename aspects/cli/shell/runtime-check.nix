@@ -3,6 +3,7 @@
   home,
   palette,
   systemPath,
+  globalCompInit,
 }:
 let
   # HM renders absolute home/history/plugin paths. Rebase them for the shell
@@ -152,6 +153,24 @@ assert
 assert !home.programs.delta.options.line-numbers;
 assert home.programs.delta.options.plus-style == "${palette.brightFg} normal";
 assert home.programs.delta.options.minus-style == "${palette.brightFg} normal";
+# Interactive-startup contract (structural, no wall-clock gate): the shell owns
+# a single guarded compinit with a compiled dump, Home Manager integrations are
+# pre-rendered instead of spawning their tools per start, and the NixOS global
+# compinit stays disabled so the audit and dump are not duplicated.
+assert !globalCompInit;
+assert
+  !home.programs.starship.enableZshIntegration
+  && !home.programs.zoxide.enableZshIntegration
+  && !home.programs.atuin.enableZshIntegration
+  && !home.programs.direnv.enableZshIntegration
+  && !home.programs.fzf.enableZshIntegration;
+assert
+  let
+    zshrc = home.home.file."./.zshrc".text;
+  in
+  pkgs.lib.hasInfix "compinit -C" zshrc
+  && pkgs.lib.hasInfix "zcompile" zshrc
+  && !pkgs.lib.hasInfix "init zsh" zshrc;
 pkgs.runCommand "command-line-runtime"
   {
     nativeBuildInputs = [
@@ -264,6 +283,23 @@ pkgs.runCommand "command-line-runtime"
     grep -Fq 'fzf-file-widget' "$out/zsh-fzf-bindings"
     grep -Fq 'fzf-cd-widget' "$out/zsh-fzf-bindings"
     grep -Fq 'up-line-or-beginning-search' "$out/zsh-fzf-bindings"
+    # The guarded compinit must have produced a zcompiled dump on its first
+    # (audited) run, with the completions actually loaded.
+    test -s "$HOME/.zcompdump"
+    test -s "$HOME/.zcompdump.zwc"
+    zsh -fc 'zcompile -t "$1" > /dev/null' zsh "$HOME/.zcompdump.zwc"
+    TERM=xterm zsh -i -c 'print -r -- ''${#_comps}' > "$out/zsh-comps"
+    test "$(cat "$out/zsh-comps")" -gt 0
+    # No integration may be executed per start: the rc sources pre-rendered,
+    # zcompiled scripts from the zsh-integrations output.
+    if grep -Eq '(starship|zoxide|atuin|direnv) init zsh' "$HOME/.zshrc"; then exit 1; fi
+    if grep -Fq -- 'fzf --zsh' "$HOME/.zshrc"; then exit 1; fi
+    integrations=$(grep -oE '/nix/store/[a-z0-9]+-zsh-integrations' "$HOME/.zshrc" | head -n 1)
+    test -n "$integrations"
+    for script in "$integrations"/*.zsh; do
+      test -s "$script.zwc"
+      zsh -fc 'zcompile -t "$1" > /dev/null' zsh "$script.zwc"
+    done
     python3 - ${home.xdg.configFile."atuin/config.toml".source} ${
       home.xdg.configFile."atuin/themes/onedark.toml".source
     } <<'PY'
