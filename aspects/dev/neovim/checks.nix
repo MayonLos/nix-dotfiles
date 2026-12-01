@@ -359,13 +359,15 @@ let
     ]}
   '';
 
-  # Startup budget: same protocol script as manual runs. The P2 loading work
-  # brought the check-sandbox medians to 11.2/43.5/69.5 ms. Empty and .txt use
-  # the plan targets (15/70 ms). The .lua median is 69.5 ms, but individual
-  # samples reached 98.9 ms while the parallel domain checks build on this host,
-  # so its locked threshold is 90 ms instead of 85: the three-attempt loop plus
-  # this margin keep the check non-flaky, while a regression to the pre-P2 94.8
-  # ms baseline still fails.
+  # Startup budget: same protocol script as manual runs. Loading native
+  # completion on InsertEnter and starting the LSP graph only for a filetype
+  # with a configured server brought the check-sandbox medians to
+  # 9.90/32.29/44.74 ms (5 samples each; under parallel builds the same
+  # protocol has measured 11.47/36.69/51.96 ms). Paired reruns against the
+  # pre-change wrapper keep the same direction: empty -1..-3 ms, first .txt
+  # -5..-11 ms, first .lua -1..-4 ms. The thresholds lock the improvement with
+  # a noise margin for parallel domain builds: 14/55/75 ms; the three-attempt
+  # loop absorbs one build burst while a real regression still fails.
   # The check PATH deliberately contains no LSP server: language-server spawn is
   # environment-owned and made the `.lua` sample fluctuate by tens of
   # milliseconds, while this budget guards editor-config startup regressions.
@@ -381,7 +383,7 @@ let
         --nvim ${normalNvim} \
         --runs 5 \
         --scenario empty,txt,lua \
-        --threshold empty=15,txt=70,lua=90 \
+        --threshold empty=14,txt=55,lua=75 \
         --json "$TMPDIR/startup-budget-$attempt.json"; then
         cp "$TMPDIR/startup-budget-$attempt.json" "$out"
         exit 0

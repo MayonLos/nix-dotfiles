@@ -154,7 +154,9 @@ tmux/编辑器不会被强制重载。
 Leader 为 Space（下表 `␣`），localleader 为逗号。which-key 分组为英文与统一 Nerd Font 图标，
 `␣?` 打开全局键位面板。`neovim-keymap` 会把这个表的 leader 键与启动期映射快照对照：
 表里出现而不存在的键会让检查失败，新增/修改映射需同步更新
-`aspects/dev/neovim/config/tests/fixtures/keymaps.json` 与本文。未列出的 Vim 原生移动、窗口、编辑和折叠键继续可用；`s` 为明确自定义入口。
+`aspects/dev/neovim/config/tests/fixtures/keymaps.json` 与本文。`␣ll`/`␣lr`/`␣ch`/`␣uL`
+由 LSP 初始化时注册（首个带已配置 server 的文档）；其余键位启动时即注册。未列出的 Vim 原生
+移动、窗口、编辑和折叠键继续可用；`s` 为明确自定义入口。
 
 | 键位 | 行为 |
 |---|---|

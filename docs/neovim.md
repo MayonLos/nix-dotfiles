@@ -70,15 +70,19 @@ options → `vim._core.ui2.enable()` → theme → loader 注册 lz.n spec → S
 filetype）→ keymaps → autocmds → extras → 最小状态栏；UIEnter 的 scheduled 工作再安装完整
 tabline/statusline、自动恢复会话，并由 loader 触发 `User MayonVeryLazy`（edgy、smart-splits、
 which-key、tiny-inline-diagnostic、tiny-glimmer）。空启动（无 UI、无文件）不加载 tabline、
-statusline/heirline、任何 plugin root 或 `vim.lsp`。`mayon_startup_ms` 记录 bootstrap 段耗时，
-`:EditorStartup` 把它连同已加载 payload 数（启动层 3 个 / 依赖图 49 个名字）、lz.n spec root 数、
-LSP client、AI provider 与 Git 分支一起显示成六项。
+statusline/heirline、任何 plugin root 或 `vim.lsp`。原生补全的插入模式映射在首次 `InsertEnter`
+才安装；LSP 图在首个 filetype 有已配置 server 的文档才初始化，纯文本文档不注册或启用 server，
+只装不触碰 `vim.lsp` 的折叠面。`mayon_startup_ms` 记录 bootstrap 段耗时，`:EditorStartup`
+把它连同已加载 payload 数（启动层 3 个 / 依赖图 49 个名字）、lz.n spec root 数、LSP client、
+AI provider 与 Git 分支一起显示成六项。
 
 `loader.pack(name)` 只接受 `mayon.generated.plugins.dependencyMap` 中的名字：开发配置/测试遇到
 未知名字直接抛错，打包编辑器只警告一次并跳过。`config/lua/mayon/plugins/*.lua` 只放 lz.n spec
 数据（event/ft/keys/cmd），行为在 `config/lua/mayon/features/*`、`lsp/`、`ui/`。
 
-首个普通文件只加载 8 个插件根（`.txt`；`.lua` 为 9 个，多出 lazydev），其余全部按需：
+首个普通文件只加载 8 个插件根（`.txt`；`.lua` 为 9 个，多出 lazydev），其余全部按需
+（`nvim-lspconfig` 只是配置载体而非 packadd 根：LSP 图由首个带已配置 server 的 filetype 触发，
+`.txt` 不初始化；原生补全只在首次 `InsertEnter` 安装插入契约）：
 flash 随首个文件；surround 由 FileType 白名单、textobjects 由 `]m`/`[m`/`]]`/`[[`/`<leader>c]`、
 treesitter-context 由 `[c`、multicursor 由 `<leader>m*`、mini.ai 由 Visual/Operator-pending 的
 `a`/`i` 前缀触发；aerial 由 `<leader>o`（`<leader>co`/Alt-7 走同一 toggle 入口）加载；
@@ -90,12 +94,13 @@ devicons、CodeCompanion history、mini.diff、mini.sessions、one-small-step、
 `:DiffTool`、`:Undotree`、matchit 直接使用 Neovim runtime。
 
 启动预算用 `tests/measure_startup.sh` 的固定协议（5 次独立 HOME/XDG 的 `NVIM STARTED` 中位数，
-check 沙箱 PATH 不含 LSP server）：P2 实测中位空启动 10.7–11.2 ms、首个 `.txt` 42.1–43.5 ms、
-首个 `.lua` 69.5–75.3 ms（并行构建时单样本可到 98.6 ms）。`neovim-startup-budget` 因此锁存
-空启动 ≤15 ms、首个 `.txt` ≤70 ms、首个 `.lua` ≤90 ms（计划目标 85，90 用于吸收并行构建噪声；
-回退到 P2 前的 94.8 ms 仍会失败），并把完整 JSON 写入 `$out`。`neovim-core` 的 `tests/startup_inventory.lua`
+check 沙箱 PATH 不含 LSP server）：check 实测中位空启动 9.9 ms、首个 `.txt` 32.3 ms、
+首个 `.lua` 44.7 ms（并行构建时该协议曾测到 11.5/36.7/52.0 ms）；与改动前 wrapper 交替配对
+重跑方向一致（空启动 −1～−3 ms、首个 `.txt` −5～−11 ms、首个 `.lua` −1～−4 ms）。`neovim-startup-budget` 因此锁存空启动 ≤14 ms、首个 `.txt` ≤55 ms、
+首个 `.lua` ≤75 ms（阈值为并行构建噪声留出余量），并把完整 JSON 写入 `$out`。`neovim-core` 的 `tests/startup_inventory.lua`
 再从空启动/首 `.txt`/首 `.lua` 三个全新进程断言：空启动 0 个插件根、`package.loaded` ≤88、
-autocmd ≤450、`:EditorStartup` 六字段；首个 `.txt` 插件根 ≤8、首个 `.lua` ≤10，且 defer 列表
+autocmd ≤450、`:EditorStartup` 六字段；首个 `.txt` 插件根 ≤8 且不初始化 LSP 图，首个 `.lua`
+插件根 ≤10 且启动 LSP 图；打开文档不加载补全，`InsertEnter` 才安装补全契约；defer 列表
 （aerial/gitsigns/mini.ai/multicursor/textobjects/context/conform/lint）仍为惰性。插件仍由 Nix
 管理：不使用 lazy.nvim、vim.pack、mason 或 `:TSInstall`，不允许运行期 git 拉取或下载。
 

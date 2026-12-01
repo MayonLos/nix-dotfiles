@@ -40,8 +40,42 @@ let
     implicit = pluginSet.packableImplicit;
     runtime = map lib.getName pluginSet.runtimeDependencies;
   };
+  # Servers that only enable when their executable is on PATH. They are data,
+  # not behavior: mayon/lsp/servers/init.lua merges them into the same registry.
+  optionalServers = {
+    rust_analyzer = {
+      cmd = [ "rust-analyzer" ];
+      filetypes = [ "rust" ];
+      root_markers = [
+        "Cargo.toml"
+        ".git"
+      ];
+    };
+    gopls = {
+      cmd = [ "gopls" ];
+      filetypes = [
+        "go"
+        "gomod"
+        "gowork"
+        "gotmpl"
+      ];
+      root_markers = [
+        "go.work"
+        "go.mod"
+        ".git"
+      ];
+    };
+  };
+  # Every filetype a server would attach to. The startup gate uses it to keep
+  # the LSP graph out of the first document when no server is configured.
+  lspFiletypes = lib.unique (
+    lib.concatMap (server: server.filetypes or [ ]) (lib.attrValues languageData.servers)
+    ++ lib.concatMap (server: server.filetypes or [ ]) (lib.attrValues optionalServers)
+  );
   languages = segment "languages" {
     inherit (languageData) servers formatters linters;
+    optional_servers = optionalServers;
+    lsp_filetypes = lspFiletypes;
   };
   runtime = segment "runtime" {
     nix_options = nixOptions;

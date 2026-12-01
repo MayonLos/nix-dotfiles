@@ -205,6 +205,9 @@ end
 local fixture = vim.fn.tempname() .. (scenario == "lua" and ".lua" or ".txt")
 vim.fn.writefile({ scenario == "lua" and "local value = 1" or "plain text" }, fixture)
 vim.cmd.edit(vim.fn.fnameescape(fixture))
+-- Opening a document is synchronous; client attach and plugin setup run in the
+-- event loop afterwards. Record the state the open path itself produced.
+local completion_loaded_on_open = package.loaded["mayon.features.completion"] ~= nil
 vim.wait(1000)
 
 local manifest = {}
@@ -237,12 +240,33 @@ assert(
 	not package.loaded["conform"] and not package.loaded["lint"],
 	"first document must not load conform or nvim-lint before the first save"
 )
+-- Native completion installs on InsertEnter; opening a document does not need
+-- the insert-mode contract yet. (A language server attached during the wait may
+-- load the module through LspAttach, so assert on the open path itself, then
+-- verify the lazy entry still installs the contract.)
+assert(not completion_loaded_on_open, "first document must not load native completion before InsertEnter")
+vim.api.nvim_exec_autocmds("InsertEnter", {})
+assert(package.loaded["mayon.features.completion"], "InsertEnter must load native completion")
+assert(
+	vim.fn.maparg("<Tab>", "i") ~= "" and vim.fn.maparg("<C-Space>", "i") ~= "",
+	"InsertEnter must install the native completion insert contract"
+)
 if scenario == "txt" then
 	assert(#roots <= 8, "first .txt loaded " .. #roots .. " plugin roots (budget 8): " .. table.concat(roots, ", "))
 	assert(not package.loaded["lazydev"], "first .txt must not load the Lua tooling")
+	-- No language server is configured for "text": the LSP graph must stay out
+	-- of the first plain document (it still gets the fold surface). A plugin's
+	-- color refresh may still require the vim.lsp module table; what matters is
+	-- that no server config is registered or enabled.
+	assert(not package.loaded["mayon.lsp"], "first .txt must not initialize the LSP graph")
+	assert(not package.loaded["mayon.lsp.servers"], "first .txt must not configure language servers")
+	assert(not vim.lsp.is_enabled("lua_ls"), "first .txt must not enable a language server")
 else
 	assert(#roots <= 10, "first .lua loaded " .. #roots .. " plugin roots (budget 10): " .. table.concat(roots, ", "))
 	assert(package.loaded["lazydev"], "first .lua must load lazydev: " .. fixture)
+	-- The first Lua document has a configured server, so the LSP graph starts.
+	assert(package.loaded["vim.lsp"], "first .lua must start the LSP graph")
+	assert(package.loaded["mayon.lsp.servers"], "first .lua must configure language servers")
 end
 
 vim.fn.delete(fixture)

@@ -3,6 +3,11 @@
 local ok, err = xpcall(function()
 	assert(vim.v.errmsg == "", "startup error: " .. vim.v.errmsg)
 	local test = assert(vim.env.NVIM_TEST_FILE, "NVIM_TEST_FILE is required")
+	-- These tests need the same lazy entries a first document would trigger.
+	-- Native completion installs on InsertEnter and the LSP graph starts from
+	-- the first filetype with a configured server (see plugins/completion.lua
+	-- and plugins/languages.lua); trigger both entry points the production
+	-- editor uses instead of reaching into the modules under test.
 	if
 		test:match("/completion.lua$")
 		or test:match("/completion_ui.lua$")
@@ -10,8 +15,12 @@ local ok, err = xpcall(function()
 		or test:match("/integration.lua$")
 		or test:match("/native.lua$")
 	then
-		vim.api.nvim_exec_autocmds("BufReadPre", {})
+		vim.api.nvim_exec_autocmds("InsertEnter", {})
 		vim.bo.filetype = "text"
+		-- These tests exercise the production LSP graph without opening a
+		-- document whose filetype has a configured server, so load the same
+		-- lazy entry the startup gate would use.
+		require("lz.n").trigger_load("nvim-lspconfig")
 		if test:match("/lua_workspace.lua$") then
 			require("lz.n").trigger_load("lazydev.nvim")
 		end

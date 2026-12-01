@@ -76,10 +76,10 @@ end
 -- each one must be absent from the startup snapshot (otherwise the owner moved
 -- and the allowlist needs an update) and must be documented here.
 local deferred = {
-	[" uL"] = "mayon.lsp.keymaps setup on the first document",
-	[" ch"] = "mayon.lsp.keymaps setup on the first document",
-	[" ll"] = "mayon.lsp.diagnostics setup on the first document",
-	[" lr"] = "mayon.lsp.keymaps setup on the first document",
+	[" uL"] = "mayon.lsp.keymaps setup on the first document with a language server",
+	[" ch"] = "mayon.lsp.keymaps setup on the first document with a language server",
+	[" ll"] = "mayon.lsp.diagnostics setup on the first document with a language server",
+	[" lr"] = "mayon.lsp.keymaps setup on the first document with a language server",
 	[" mx"] = "multicursor.nvim active keymap layer (only while cursors exist)",
 }
 

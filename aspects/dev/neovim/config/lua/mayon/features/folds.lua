@@ -24,10 +24,16 @@ function M.apply(buf)
 		return
 	end
 	local expr = "v:lua.vim.treesitter.foldexpr()"
-	for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf })) do
-		if client:supports_method("textDocument/foldingRange", buf) then
-			expr = "v:lua.vim.lsp.foldexpr()"
-			break
+	-- vim.lsp.get_clients would lazily load the whole vim.lsp graph. When no
+	-- client exists the module cannot be loaded, so a document opened before
+	-- any language server simply uses Tree-sitter folds; LspAttach/LspDetach
+	-- refresh this buffer once the graph does exist.
+	if package.loaded["vim.lsp"] then
+		for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf })) do
+			if client:supports_method("textDocument/foldingRange", buf) then
+				expr = "v:lua.vim.lsp.foldexpr()"
+				break
+			end
 		end
 	end
 	for _, win in ipairs(vim.fn.win_findbuf(buf)) do
