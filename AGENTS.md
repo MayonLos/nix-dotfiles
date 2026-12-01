@@ -17,22 +17,22 @@ Mango 是唯一图形会话；dwm/Xorg 会话已于 2026-11-05 移除。
 | `nix/pkgs.nix` | stable/unstable 实例、`pkgs.unstable` 白名单、`pkgs.local` 第三方别名 |
 | `nix/hosts.nix` | host schema 上的 `instantiate` 与 Home Manager 全局接线 |
 | `nix/outputs.nix` | Neovim flake 包输出 |
-| `nix/checks.nix` | 显式登记功能检查、组合检查和架构检查 |
+| `nix/checks.nix` | 显式登记功能检查、契约检查、组合检查和架构检查 |
 | `nix/dev.nix` | 开发 shell、formatter 与质量工具 |
 | `aspects/system/` | 默认工具 schema、系统维护 |
 | `aspects/hardware/` | 机型驱动与策略（Legion 笔记本） |
 | `aspects/appearance/` | 外观契约、主题数据、壁纸、头像功能 |
-| `aspects/desktop/` | 会话支持、Mango、greeter |
+| `aspects/desktop/` | 会话支持、Mango、Noctalia shell（含 benchmark）、greeter |
 | `aspects/cli/` | shell、terminal 与 CLI 工具 |
-| `aspects/dev/` | 编辑器、语言、embedded、containers、virtual machines、AI agents |
-| `aspects/apps/` | browser、communication、documents、media、file manager、gaming |
-| `aspects/network/` | laptop network、remote access |
+| `aspects/dev/` | 编辑器（neovim、vscode、jetbrains、editor-runtime）、语言、embedded、containers、virtual machines、AI agents |
+| `aspects/apps/` | browser、communication、documents、media、file manager、gaming、science、voice input |
+| `aspects/network/` | laptop network、port tools、packet capture、remote access |
 | `aspects/workspace/` | workspace-task、project-workbench |
 | `bundles/` | 只通过 Den `includes` 组成的常用功能组合 |
 | `inventory/` | 实体、硬件事实、用户身份、绑定选择、秘密声明 |
 | `packages/` | 自写程序源码只放在这里；功能目录通过公开包使用，负责安装、快捷键与配置 |
 | `lib/` | 至少两个功能目录共同使用的纯 helper；不是模块发现器 |
-| `tests/composition/`、`aspects/**/checks.nix` | 跨功能组合与功能检查 |
+| `tests/checks/`、`tests/composition/`、`aspects/**/checks.nix` | 契约检查、跨功能组合与功能检查 |
 | `secrets/` | sops 加密数据 |
 | `docs/` | 现行文档，入口 [`docs/README.md`](docs/README.md) 按任务路由到文档、代码和检查；`docs/history/README.md` 是按月追加的执行记录索引，旧原文在 Git 标签 `history-archive-2026-11-06` |
 
