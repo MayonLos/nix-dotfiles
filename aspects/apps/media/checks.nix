@@ -3,7 +3,27 @@ let
   uosc = builtins.head home.programs.mpv.scripts;
   uoscOptions = home.programs.mpv.scriptOpts.uosc;
   configText = home.xdg.configFile."swayimg/config".text;
+  packageNames = map (package: package.pname or "") home.home.packages;
+  # The documented output set; removing one of these must be a deliberate
+  # documentation and check change, not a silent package-list edit.
+  documentedPackages = [
+    "ffmpeg"
+    "yt-dlp"
+    "streamlink"
+    "wl-screenrec"
+    "gimp"
+    "inkscape"
+    "audacity"
+    "imagemagick"
+    "blender"
+    "go-musicfox"
+    "swayimg"
+    "bilitui-mayon"
+  ];
 in
+assert home.programs.mpv.enable;
+assert home.programs.obs-studio.enable;
+assert builtins.all (name: builtins.elem name packageNames) documentedPackages;
 {
   swayimg-image-viewer =
     pkgs.runCommand "swayimg-image-viewer-check"

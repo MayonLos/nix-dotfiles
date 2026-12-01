@@ -7,6 +7,11 @@ let
     package: (package.name or "") == "wechat-with-fcitx-ibus"
   ) (throw "communication: selected home.packages lacks the WeChat IME wrapper") home.home.packages;
 in
+# The feature README lists these clients as installed outputs; keep that promise
+# so an accidental package-list edit fails evaluation instead of shipping.
+assert home.programs.thunderbird.enable;
+assert builtins.elem (pkgs.vesktop.override { withSystemVencord = true; }) home.home.packages;
+assert builtins.any (package: (package.name or "") == "qq-with-pipewire") home.home.packages;
 {
   communication-thunderbird-ui =
     pkgs.runCommand "communication-thunderbird-ui-check"

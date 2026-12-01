@@ -27,6 +27,18 @@ let
     }
   );
   packageNames = map (package: package.pname or "") home.home.packages;
+  # The documented output set; removing one of these must be a deliberate
+  # documentation and check change, not a silent package-list edit.
+  documentedPackages = [
+    "ocrmypdf"
+    "qpdf"
+    "foliate"
+    "pandoc-cli"
+    "typst"
+    "obsidian"
+    "zotero"
+    "libreoffice"
+  ];
   officeDefaults = {
     "application/msword" = "writer.desktop";
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document" = "writer.desktop";
@@ -49,6 +61,8 @@ in
     assert !okularAssociated;
     assert !(builtins.elem "onlyoffice-desktopeditors" packageNames);
     assert builtins.elem "libreoffice" packageNames;
+    assert home.programs.zathura.enable;
+    assert lib.all (name: builtins.elem name packageNames) documentedPackages;
     assert lib.all (
       mime: (home.xdg.mimeApps.defaultApplications.${mime} or [ ]) == [ officeDefaults.${mime} ]
     ) (builtins.attrNames officeDefaults);
