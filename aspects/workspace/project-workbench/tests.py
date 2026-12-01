@@ -83,6 +83,24 @@ class ProjectWorkbenchTests(unittest.TestCase):
         self.assertFalse(self.capture.exists())
         self.assertFalse((self.root / "missing").exists())
 
+    def test_malformed_registry_fails_without_traceback(self):
+        self.registry.write_text(json.dumps({"demo": []}), encoding="utf-8")
+        result = self._run("demo")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("workspace-project:", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertFalse(self.capture.exists())
+
+    def test_reserved_list_id_is_rejected(self):
+        self.registry.write_text(
+            json.dumps({"list": {"directory": str(self.project), "label": "List"}}),
+            encoding="utf-8",
+        )
+        result = self._run("list")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cannot be addressed", result.stderr)
+        self.assertFalse(self.capture.exists())
+
     def test_terminal_starts_kitty_in_requested_directory(self):
         result = self._run("demo")
         self.assertEqual(result.returncode, 0, result.stderr)

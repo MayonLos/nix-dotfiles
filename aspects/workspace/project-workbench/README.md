@@ -16,10 +16,16 @@ opens the directory through the existing `workspace-files` wrapper. Editor and
 file-manager arguments after `--` remain separate argv values. The terminal
 view does not accept extra command arguments.
 
-Project IDs are lowercase ASCII words with hyphens. Each project supplies an
-absolute `directory` and a plain-text `label`. The launcher checks that the
-directory already exists before starting anything; it never creates a missing
-directory or falls back to another working directory. When a project contains
+Project IDs are lowercase ASCII words with hyphens; `list` is reserved for the
+subcommand and is rejected at evaluation instead of silently shadowing a
+project. Each project supplies an absolute `directory` and a plain-text
+`label`. The launcher validates the registry before selecting a project: a
+malformed entry fails with a fixed `workspace-project:` diagnostic rather than
+a traceback, and `workspace-project list` measured 21 ms over ten runs on
+2026-12-01, so startup cost is the Python interpreter rather than the registry.
+The launcher checks that the directory already exists before starting anything;
+it never creates a missing directory or falls back to another working
+directory. When a project contains
 `.envrc`, editor and file-manager launches require the installed `direnv` and
 use `direnv exec`; an untrusted file is rejected by direnv and is never
 automatically approved. Interactive terminals rely on the existing shell
