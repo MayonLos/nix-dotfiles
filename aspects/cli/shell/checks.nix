@@ -10,5 +10,6 @@
     inherit pkgs home;
     systemPath = nixos.system.path;
     palette = appearance;
+    globalCompInit = nixos.programs.zsh.enableGlobalCompInit;
   };
 }
