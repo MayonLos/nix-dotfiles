@@ -3,6 +3,7 @@
   secretExports ? [ ],
 }:
 {
+  config,
   lib,
   pkgs,
   osConfig ? { },
@@ -131,6 +132,106 @@ let
     bindkey "^[OB" down-line-or-beginning-search
 
   '';
+
+  # Home Manager renders each shell integration as `eval "$(tool init zsh)"`,
+  # so every interactive start forks starship, zoxide, atuin, direnv and fzf
+  # just to build a static script. Render those scripts once per tool build
+  # and zcompile them; `source` then loads the compiled form instead.
+  integrations =
+    pkgs.runCommand "zsh-integrations"
+      {
+        nativeBuildInputs = [
+          pkgs.zsh
+          config.programs.starship.package
+          config.programs.zoxide.package
+          config.programs.atuin.package
+          config.programs.direnv.package
+          config.programs.fzf.package
+        ];
+      }
+      ''
+        export HOME="$TMPDIR/home"
+        mkdir -p "$HOME" "$out"
+        starship init zsh > "$out/starship.zsh"
+        zoxide init zsh ${lib.escapeShellArgs config.programs.zoxide.options} > "$out/zoxide.zsh"
+        atuin init zsh ${lib.escapeShellArgs config.programs.atuin.flags} > "$out/atuin.zsh"
+        direnv hook zsh > "$out/direnv.zsh"
+        fzf --zsh > "$out/fzf.zsh"
+        for script in "$out"/*.zsh; do
+          zsh -fc 'zcompile "$1"' zsh "$script"
+        done
+        for compiled in "$out"/*.zwc; do
+          zsh -fc 'zcompile -t "$1" > /dev/null' zsh "$compiled"
+        done
+      '';
+
+  # These packages are sourced on every interactive start, so compile the hot
+  # files. The default packages are kept; only their script form changes.
+  compiledSyntaxHighlighting =
+    pkgs.runCommand "zsh-syntax-highlighting-compiled"
+      {
+        nativeBuildInputs = [ pkgs.zsh ];
+      }
+      ''
+        mkdir -p "$out"
+        cp -a ${pkgs.zsh-syntax-highlighting}/. "$out/"
+        chmod -R u+w "$out"
+        find "$out" -name '*.zsh' -exec zsh -fc 'zcompile "$1"' zsh {} \;
+      '';
+
+  compiledFzfTab =
+    pkgs.runCommand "zsh-fzf-tab-compiled"
+      {
+        nativeBuildInputs = [ pkgs.zsh ];
+      }
+      ''
+        mkdir -p "$out"
+        cp -a ${pkgs.zsh-fzf-tab}/share/fzf-tab/. "$out/"
+        chmod -R u+w "$out"
+        find "$out" -name '*.zsh' -exec zsh -fc 'zcompile "$1"' zsh {} \;
+      '';
+
+  # compinit's security audit (compaudit) walks every fpath directory on each
+  # interactive start; measured in this repo at ~22 ms of the ~70 ms start.
+  # The dump is user-owned and only rebuilt here, so `-C` (load the dump, skip
+  # the audit) is safe once the dump is fresh, and the audit only runs when a
+  # profile or plugin directory that supplies completions is newer than the
+  # dump. zcompile keeps the dump cheap to source.
+  completionInit = ''
+    autoload -Uz compinit
+    zmodload -F zsh/stat b:zstat
+    _hpc_dump="''${ZDOTDIR:-$HOME}/.zcompdump"
+    _hpc_rebuild=0
+    if [[ -f $_hpc_dump && ! -O $_hpc_dump ]]; then
+      # A dump written by another account (e.g. `sudo zsh`) cannot pass the
+      # audit and would make compinit prompt; rebuild it as this user.
+      _hpc_rebuild=1
+    elif [[ -f $_hpc_dump ]]; then
+      # Profile and plugin directories are symlinks whose own mtime moves when
+      # an activation retargets them; `-nt` follows to the store path (mtime 1
+      # there), so compare link mtimes with zstat -L.
+      zstat -A _hpc_dump_time +mtime -- $_hpc_dump 2>/dev/null || _hpc_dump_time=(0)
+      for _hpc_dir in ''${(z)NIX_PROFILES} $fpath; do
+        zstat -LA _hpc_dir_time +mtime -- $_hpc_dir 2>/dev/null || continue
+        (( _hpc_dir_time[1] > _hpc_dump_time[1] )) && { _hpc_rebuild=1; break }
+      done
+    else
+      _hpc_rebuild=1
+    fi
+    if (( _hpc_rebuild )); then
+      # Delete first: compinit reuses an existing dump whenever its file count
+      # and zsh version still match, which would leave a dump retargeted
+      # profiles made stale and send every later start down this slow path.
+      command rm -f -- $_hpc_dump $_hpc_dump.zwc 2>/dev/null
+      compinit
+    else
+      compinit -C
+    fi
+    if [[ -f $_hpc_dump && ( ! -f $_hpc_dump.zwc || $_hpc_dump -nt $_hpc_dump.zwc ) ]]; then
+      zcompile -U -- $_hpc_dump 2>/dev/null
+    fi
+    unset _hpc_dump _hpc_rebuild _hpc_dir _hpc_dump_time _hpc_dir_time
+  '';
 in
 {
 
@@ -139,12 +240,20 @@ in
       enable = true;
       enableCompletion = true;
       autosuggestion.enable = true;
-      syntaxHighlighting.enable = true;
+      syntaxHighlighting = {
+        enable = true;
+        package = compiledSyntaxHighlighting;
+      };
+
+      # One guarded compinit runs in this file (see completionInit in the let
+      # block above); the NixOS-level /etc/zshrc compinit is disabled in
+      # host.nix so the audit and dump are not duplicated.
+      inherit completionInit;
 
       plugins = [
         {
           name = "fzf-tab";
-          src = "${pkgs.zsh-fzf-tab}/share/fzf-tab";
+          src = compiledFzfTab;
         }
       ];
 
@@ -176,12 +285,33 @@ in
       initContent = lib.mkMerge [
         secretInit
         zshInit
+        # The integrations below replace Home Manager's `eval "$(tool init
+        # zsh)"` blocks with the pre-rendered, zcompiled scripts. Keep the
+        # same ordering marks so sourcing order (and therefore key bindings)
+        # matches what Home Manager produces.
+        (lib.mkOrder 851 "source ${integrations}/zoxide.zsh")
+        (lib.mkOrder 910 ''
+          if [[ $options[zle] = on ]]; then
+            source ${integrations}/fzf.zsh
+          fi
+        '')
+        (lib.mkOrder 1000 ''
+          if [[ $TERM != "dumb" ]]; then
+            source ${integrations}/starship.zsh
+          fi
+        '')
+        (lib.mkOrder 1010 "source ${integrations}/direnv.zsh")
+        (lib.mkOrder 1020 ''
+          if [[ $options[zle] = on ]]; then
+            source ${integrations}/atuin.zsh
+          fi
+        '')
       ];
     };
 
     starship = {
       enable = true;
-      enableZshIntegration = true;
+      enableZshIntegration = false;
       settings = {
         add_newline = false;
         format = "\${custom.root}$hostname$directory$git_branch$git_status$status$character";
@@ -249,12 +379,12 @@ in
 
     zoxide = {
       enable = true;
-      enableZshIntegration = true;
+      enableZshIntegration = false;
     };
 
     atuin = {
       enable = true;
-      enableZshIntegration = true;
+      enableZshIntegration = false;
       flags = [ "--disable-up-arrow" ];
       settings = {
         auto_sync = false;
@@ -288,7 +418,7 @@ in
 
     fzf = {
       enable = true;
-      enableZshIntegration = true;
+      enableZshIntegration = false;
       defaultOptions = [
         "--height=~40%"
         "--layout=reverse"
