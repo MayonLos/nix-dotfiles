@@ -6,6 +6,8 @@ Outputs include Zsh, Starship, zoxide, Atuin, fzf/fzf-tab, Git/delta/lazygit, di
 
 `default.nix`, `contract.nix`, `checks.nix`, and the directly imported shell modules are owned by this feature. `checks.nix` is a public test hook with signature `{ pkgs, lib, system, nixos, home, appearance }` (arguments are used as needed); other Nix files are private. `contract.nix` defines the `secretExports` and `flakePath` entity inputs used here.
 
+Interactive comment parsing is enabled explicitly: zsh leaves `INTERACTIVE_COMMENTS` off in interactive shells, so a pasted block with an inline `#` note previously reached the command as extra arguments. Non-interactive zsh already parses comments. Arrow-key bindings from terminfo are skipped when the terminal entry provides none (`TERM=dumb`), and every `eza` listing alias uses the same icons, Git and long-ISO flags.
+
 Removing the feature removes its shell selection, generated shell files, tools, and runtime exports on activation. It preserves shell history, Git repositories, credentials, Atuin history, project files, and user-owned configuration/data unless separately edited by the user.
 
 `vim.nix` owns `~/.config/vim/vimrc`: built-in options on top of `defaults.vim`, with no plugins. Vim itself is installed by `system/maintenance`. It also hides the packaged `gvim.desktop`, which has no binary.
