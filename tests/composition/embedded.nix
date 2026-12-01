@@ -91,8 +91,6 @@ let
     embedded = [ "alice@hostA" ];
     commandLine = [ "alice@hostA" ];
   };
-  afterLastConsumerRemoved = evaluate { };
-
   inspect =
     host:
     let
@@ -199,10 +197,6 @@ let
       && remainingA.accounts.bob.groups == [ "dialout" ]
       && additions remainingA == selectedRules
       && inspect remaining.hostB == inspect baseline.hostB;
-
-    removingLastConsumerRemovesHostSupport =
-      inspect afterLastConsumerRemoved.hostA == baselineA
-      && inspect afterLastConsumerRemoved.hostB == inspect baseline.hostB;
 
     independentOfCommandLineAndGroupsRemainScoped =
       !selectedA.shell

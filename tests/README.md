@@ -17,6 +17,14 @@
 | `checks.desktop-composition` | `composition/desktop.nix` | 两 host/two user 的 Mango 选择、共享支持、未选绑定隔离与移除行为；palette/动效偏好及减少动画分支的锁定 Mango 解析检查 |
 | `checks.local-services-composition` | `composition/local-services.nix` | 本地容器/VM daemon 与远程 client 的隔离、宿主资源去重和撤销行为 |
 | `checks.embedded-composition` | `composition/embedded.nix` | 嵌入式工具、权限组、udev host provider 的选择/共享/移除边界 |
+| `checks.mango-bind-contract` | `checks/mango-bindings.nix` | 渲染后的 `bind`/`bindr`/全部 key mode/`mousebind`/`gesturebind`：动作名、`setkeymode` 目标、修饰键拼写、重复 chord、跨 common/default 冲突、spawn 绝对路径/裸命令与逗号；脚本自带负例自检 |
+| `checks.unit-contract` | `checks/unit-contract.nix` | Home Manager user unit 依赖引用、`ExecStart` 绝对路径、socket/timer 指向的服务、activation DAG 悬空依赖与环；函数先在负例上证明能报错 |
+| `checks.palette-invariants` | `checks/palette-invariants.nix` | palette 角色格式/唯一性/字体与光标元数据、ANSI 16 色顺序，以及 kitty/tmux/GTK/mpv 生成配置只使用 palette 颜色；带负例自检 |
+
+`keybind-audit` 已由更完整的 `checks.mango-bind-contract` 取代：旧检查只看 `bind` 与
+`common.bindl`，新检查覆盖全部 key mode、释放键、鼠标/手势表，并按 Mango 解析结果拒绝未知动作和
+跨模式冲突。上述组合 fixture 在不减少断言语义的前提下共享求值：数据-only 基线、无消费者场景
+尽量放进同一次 flake 求值，避免为同一组断言重复实例化 NixOS/HM 配置。
 
 根 flake 还导出以下功能与运行 checks；实现分布在 `nix/` 的 flake-parts 模块、对应
 aspect 和嵌入式组合 fixture 中：

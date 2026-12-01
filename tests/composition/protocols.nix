@@ -32,11 +32,15 @@ let
     "bob@hostA"
     "alice@hostB"
     "bob@hostB"
+    # hostC shares hostA's host configuration but never carries user data, so
+    # the no-data baseline lives in the same flake evaluation as the data-only
+    # scenarios instead of paying another full fixture evaluation.
+    "alice@hostC"
+    "bob@hostC"
   ];
 
   evaluate =
     {
-      withData ? true,
       selected ? { },
     }:
     (inputs.flake-parts.lib.mkFlake { inherit inputs; } (
@@ -57,7 +61,7 @@ let
           schema.user.classes = [ "homeManager" ];
           hosts.${system} = {
             hostA.users = {
-              alice = lib.optionalAttrs withData {
+              alice = {
                 appearance = paletteA // {
                   reducedMotion = true;
                 };
@@ -67,22 +71,26 @@ let
                   label = "Example workspace";
                 };
               };
-              bob = lib.optionalAttrs withData {
+              bob = {
                 appearance = paletteA;
                 defaultTools = tools;
               };
             };
             hostB.users = {
-              alice = lib.optionalAttrs withData {
+              alice = {
                 appearance = paletteA;
                 defaultTools = tools;
               };
-              bob = lib.optionalAttrs withData {
+              bob = {
                 appearance = paletteB // {
                   reducedMotion = false;
                 };
                 defaultTools = tools;
               };
+            };
+            hostC.users = {
+              alice = { };
+              bob = { };
             };
           };
 
@@ -119,7 +127,6 @@ let
       }
     )).nixosConfigurations;
 
-  baseline = evaluate { withData = false; };
   dataOnly = evaluate { };
   selected = evaluate {
     selected = {
@@ -145,7 +152,6 @@ let
   wrapper =
     hm: lib.findFirst (package: (package.name or "") == "workspace-terminal") null hm.home.packages;
 
-  baselineAliceA = home baseline "hostA" "alice";
   dataAliceA = home dataOnly "hostA" "alice";
   selectedAliceA = home selected "hostA" "alice";
   selectedBobB = home selected "hostB" "bob";
@@ -225,20 +231,24 @@ let
     })
   ];
 
+  baselineAliceA = home dataOnly "hostC" "alice";
+  baselineBobA = home dataOnly "hostC" "bob";
+  baselineAliceB = home dataOnly "hostC" "alice";
   untouchedBindings = [
     [
       (home dataOnly "hostA" "bob")
-      (home baseline "hostA" "bob")
+      baselineBobA
     ]
     [
       (home dataOnly "hostB" "alice")
-      (home baseline "hostB" "alice")
+      baselineAliceB
     ]
     [
       (home dataOnly "hostB" "bob")
-      (home baseline "hostB" "bob")
+      baselineBobA
     ]
   ];
+  # User data alone must never install a feature package or enable a program.
   dataDoesNotEnableFeatures =
     packages dataAliceA == packages baselineAliceA
     && !(dataAliceA.programs.kitty.enable or false)
