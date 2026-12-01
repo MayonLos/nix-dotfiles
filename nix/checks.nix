@@ -45,22 +45,29 @@
         ../aspects/workspace/project-workbench/checks.nix
       ];
       featureChecks = builtins.foldl' (acc: path: acc // import path args) { } registry;
+      # Contract checks that consume the already-evaluated real host config and
+      # never instantiate another host or fixture.
+      contractChecks = import ../tests/checks args;
       embedded = import ../tests/composition/embedded.nix { inherit inputs pkgs; };
-      # Evaluate only registrations here, never instantiate another host.
-      registrations =
-        (inputs.flake-parts.lib.evalFlakeModule { inherit inputs; } {
-          imports = [
-            inputs.den.flakeModule
-            ../aspects
-          ];
-        }).config.den.aspects;
+      # Only one feature generates aspect IDs from data (`<language>-support`
+      # in aspects/dev/languages/support.nix). Every other ID is a literal
+      # declaration the architecture scanner reads from default.nix files, so
+      # evaluate the single dynamic feature instead of the whole registry.
+      dynamicAspectIds =
+        builtins.attrNames
+          (inputs.flake-parts.lib.evalFlakeModule { inherit inputs; } {
+            imports = [
+              inputs.den.flakeModule
+              ../aspects/dev/languages
+            ];
+          }).config.den.aspects;
       architecture = import ../tests/architecture {
         inherit lib;
         root = ../.;
         unstableNames = builtins.attrNames pkgs.unstable;
         # Pipeline inspection derives the whitelist from the actual overlay.
         unstableInspectors = [ "nix/checks.nix" ];
-        evaluatedAspectIds = builtins.attrNames registrations;
+        evaluatedAspectIds = dynamicAspectIds;
         publicFiles = [
           "aspects/appearance/appearance/onedark.nix"
           "aspects/appearance/appearance/ansi.nix"
@@ -189,7 +196,43 @@
           # the pinned Noctalia tag; repository lint and formatting
           # rules would rewrite provenance. The mark-shot Rust tree has the
           # analogous rustfmt exclusion in nix/dev.nix.
-          && !(lib.hasInfix "/packages/noctalia-desktop/" path);
+          && !(lib.hasInfix "/packages/noctalia-desktop/" path)
+          # No formatter or linter consumes media or binary assets. Excluding
+          # them keeps the filtered source small instead of hashing ~100 MiB of
+          # wallpapers on every evaluation.
+          && !(builtins.any (suffix: lib.hasSuffix suffix name) [
+            ".png"
+            ".jpg"
+            ".jpeg"
+            ".webp"
+            ".gif"
+            ".ico"
+            ".icns"
+            ".bmp"
+            ".tif"
+            ".tiff"
+            ".avif"
+            ".woff"
+            ".woff2"
+            ".ttf"
+            ".otf"
+            ".mp3"
+            ".ogg"
+            ".wav"
+            ".flac"
+            ".m4a"
+            ".mp4"
+            ".mkv"
+            ".webm"
+            ".pdf"
+            ".zip"
+            ".gz"
+            ".xz"
+            ".7z"
+            ".sqlite"
+            ".db"
+            ".wasm"
+          ]);
       };
     in
     {
@@ -197,6 +240,7 @@
       # Force during evaluation: flake check --no-build must reject violations.
       checks = builtins.deepSeq architecture (
         featureChecks
+        // contractChecks
         // {
           mayon-tui =
             assert lib.assertMsg (builtins.all
@@ -212,63 +256,6 @@
               map (package: package.outPath) home.home.packages
             )) "Bilibili TUI must be installed by media";
             pkgs.bilitui;
-          keybind-audit =
-            let
-              metadata = pkgs.writeText "keybind-audit.json" (
-                builtins.toJSON {
-                  mangoBind = home.wayland.windowManager.mango.settings.bind or [ ];
-                  mangoBindl = home.wayland.windowManager.mango.settings.key_mode.common.bindl or [ ];
-                }
-              );
-            in
-            pkgs.runCommand "keybind-audit"
-              {
-                nativeBuildInputs = [ pkgs.python3 ];
-                inherit metadata;
-              }
-              ''
-                python3 - "$metadata" <<'PY'
-                import json
-                import sys
-
-                data = json.load(open(sys.argv[1]))
-                bare = {
-                    "Super_L", "Super_R", "Alt_L", "Alt_R", "Control_L", "Control_R",
-                    "Shift_L", "Shift_R", "Meta_L", "Meta_R",
-                }
-                errors = []
-
-                def rows(value):
-                    return [row for row in value if isinstance(row, str)]
-
-                def chord(row):
-                    parts = [part.strip() for part in row.split(",", 3)]
-                    return (parts[0], parts[1]) if len(parts) >= 2 else None
-
-                def audit(session, rows, label):
-                    seen = {}
-                    for row in rows:
-                        pair = chord(row)
-                        if pair is None:
-                            continue
-                        mods, key = pair
-                        if key in bare:
-                            errors.append(f"{session}/{label}: bare modifier binding: {row}")
-                        seen.setdefault(pair, []).append(row)
-                    for pair, items in seen.items():
-                        if len(items) > 1:
-                            errors.append(f"{session}/{label}: duplicate chord {pair}: {items}")
-
-                audit("mango", rows(data["mangoBind"]), "bind")
-                audit("mango", rows(data["mangoBindl"]), "bindl")
-
-                if errors:
-                    print("\n".join(errors))
-                    sys.exit(1)
-                print("keybind audit ok")
-                PY
-                touch "$out"
-              '';
           architecture = pkgs.runCommand "architecture-check" { } "touch $out";
           docs = import ../tests/docs {
             inherit pkgs;

@@ -160,6 +160,14 @@ let
       }) (attrNames sources);
   codeSources = filter (source: hasSuffix ".nix" source.path) allSources;
   sourceNames = map (source: source.path) allSources;
+  # The character scanner is the expensive part of evaluation and every .nix
+  # source feeds several rules; strip each file once instead of per rule.
+  strippedCode = builtins.listToAttrs (
+    map (source: {
+      name = source.path;
+      value = stripComments source.text;
+    }) codeSources
+  );
   # Palette regression checking covers source/config/document text formats
   # beyond Nix and Markdown. Known generated/binary formats are skipped before
   # readFile so large assets and invalid UTF-8 never enter the evaluator.
@@ -285,28 +293,29 @@ let
   ];
   paletteColorAllowed =
     source: !(source.path == "ONEDARK-LICENSE" || lib.hasPrefix "docs/history/" source.path);
+  palettePattern = "(${lib.concatStringsSep "|" forbiddenPaletteHexes})";
+  # One lowercase conversion and one C-level regex pass per source; the old
+  # per-color replaceStrings copied every text file fourteen times.
   paletteErrors = lib.concatMap (
     source:
     if !paletteColorAllowed source then
       [ ]
     else
-      lib.concatMap (
-        color:
-        if
-          builtins.replaceStrings [ color ] [ "" ] (lib.toLower source.text) != lib.toLower source.text
-        then
-          [ (error "legacy-palette-color" source.path "contains removed palette color ${color}") ]
-        else
-          [ ]
-      ) forbiddenPaletteHexes
+      let
+        lowered = lib.toLower source.text;
+        parts = builtins.split palettePattern lowered;
+      in
+      if builtins.length parts == 1 then
+        [ ]
+      else
+        let
+          color = lib.findFirst (
+            candidate: builtins.match ".*${candidate}.*" lowered != null
+          ) (builtins.head forbiddenPaletteHexes) forbiddenPaletteHexes;
+        in
+        [ (error "legacy-palette-color" source.path "contains removed palette color ${color}") ]
   ) paletteTextSources;
-  sourceMap = builtins.listToAttrs (
-    map (source: {
-      name = source.path;
-      value = source.text;
-    }) allSources
-  );
-  code = path: stripComments (sourceMap.${path} or "");
+  code = path: strippedCode.${path} or "";
   hasMatch = regex: text: builtins.any (line: match regex line != null) (lib.splitString "\n" text);
 
   pathRefs =
@@ -370,7 +379,7 @@ let
         [ (error "private-reference" source.path "${token} resolves to private ${target}") ]
       else
         [ ]
-    ) (pathRefs (stripComments source.text))
+    ) (pathRefs (code source.path))
   ) codeSources;
 
   inventoryErrors = lib.concatMap (
@@ -598,7 +607,13 @@ let
       [ ]
   ) reservedNames;
   staticAspectIds = lib.unique (literalAspectIds ++ attrsetAspectIds);
-  aspectIds = if evaluatedAspectIds == null then staticAspectIds else evaluatedAspectIds;
+  # Callers may pass IDs that are generated dynamically; literal declarations
+  # are still scanned here so passing a partial list cannot hide a collision.
+  aspectIds =
+    if evaluatedAspectIds == null then
+      staticAspectIds
+    else
+      lib.unique (staticAspectIds ++ evaluatedAspectIds);
   reservedErrors = map (
     id:
     error "reserved-aspect-name" "aspects/"
@@ -670,9 +685,7 @@ let
         source:
         if lib.hasPrefix "lib/" source.path then
           [ ]
-        else if
-          elem path (map (token: resolve source.path token) (pathRefs (stripComments source.text)))
-        then
+        else if elem path (map (token: resolve source.path token) (pathRefs (code source.path))) then
           [ source.path ]
         else
           [ ]
