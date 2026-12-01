@@ -8,7 +8,7 @@
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
 
     # Framework pin: preserve its library dependency combination, no follows.
-    den.url = "github:denful/den/37eb88ce28a9e42d5b367b967a9097030ff4f665"; # v0.19.0
+    den.url = "github:denful/den/12b2146708a7bc96f26604ae6dd4fd1d0c0d4691"; # v0.20.0
 
     # Module library follows stable to share the root lib version.
     flake-parts = {
@@ -36,7 +36,7 @@
     # seconds.
     # Pin the release tag: the branch head moves past published releases and
     # `nix flake update mango` would otherwise pick an unreleased commit.
-    mango.url = "github:mangowm/mango/0.19.4";
+    mango.url = "github:mangowm/mango/0.19.7";
 
     # Daily-updated packages for AI coding agents: dsh, grok, antigravity
     # and the review/usage tooling around them. zcode is deliberately NOT

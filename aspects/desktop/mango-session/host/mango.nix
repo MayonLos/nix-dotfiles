@@ -26,7 +26,7 @@ in
           # Upstream's flake names every build "nightly"; pin the real release
           # so store paths and generation diffs are readable. The tag is pinned
           # in flake.nix.
-          version = "0.19.4";
+          version = "0.19.7";
           __intentionallyOverridingVersion = true;
           passthru = (old.passthru or { }) // {
             barBlurScenefx = scenefx;
