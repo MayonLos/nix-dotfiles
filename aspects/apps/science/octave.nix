@@ -20,7 +20,8 @@ pkgs.symlinkJoin {
       --prefix QT_PLUGIN_PATH : ${qt5ctPluginPath}
 
     # The upstream desktop entry names the inner binary, so starting Octave
-    # from fuzzel would bypass the wrapper above and fall back to light Fusion.
+    # from the launcher would bypass the wrapper above and fall back to light
+    # Fusion.
     rm -rf $out/share/applications
     mkdir -p $out/share/applications
     substitute ${octave}/share/applications/org.octave.Octave.desktop \

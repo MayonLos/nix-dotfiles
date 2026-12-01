@@ -26,6 +26,9 @@ assert builtins.elem fileManager.thunarWithPlugins nixos.services.dbus.packages;
 assert builtins.elem fileManager.thunarWithPlugins nixos.systemd.packages;
 assert nixos.programs.xfconf.enable;
 assert !(home.xdg.dataFile ? "dbus-1/services/org.freedesktop.FileManager1.service");
+# The feature README lists both as installed outputs; keep that promise.
+assert builtins.elem pkgs.file-roller home.home.packages;
+assert builtins.elem pkgs.meld home.home.packages;
 {
 
   file-manager-actions =

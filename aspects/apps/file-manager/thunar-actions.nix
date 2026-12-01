@@ -60,7 +60,7 @@ let
   # Thunar's Ctrl+C only ever offers file references (text/uri-list +
   # x-special/gnome-copied-files + the path as plain text) — it never puts image
   # pixel data on the clipboard. That is GTK file-manager design, not a bug, and
-  # it is why pasting into WeChat/Firefox/Typora yields a bare path while
+  # it is why pasting into WeChat/Firefox yields a bare path while
   # paste-inside-Thunar works fine.
   #
   # This script supplies the missing step: the image data itself.
@@ -88,7 +88,7 @@ let
         *) fail "Not an image: $mime ($src)" ;;
       esac
 
-      # Normalise to PNG. WeChat, Firefox and Typora all accept image/png, whereas
+      # Normalise to PNG. WeChat and Firefox both accept image/png, whereas
       # image/webp, image/heic and image/avif are widely rejected; JPEG usually
       # works but converting unconditionally keeps this branch-free.
       # "[0]" takes the first frame so animations and multi-page TIFFs don't
