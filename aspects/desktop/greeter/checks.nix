@@ -59,9 +59,11 @@ else
   let
     greetd = nixos.services.greetd;
     command = greetd.settings.default_session.command;
+    # Interpolated as a build input below, never read at evaluation time: the
+    # previous `builtins.readFile greeterToml` was IFD and broke `nix flake
+    # check` once `nix store gc` removed the generated file (and its .drv).
     greeterToml =
       nixos.systemd.tmpfiles.settings."10-noctalia-greeter"."/var/lib/noctalia-greeter/greeter.toml"."L+".argument;
-    greeterTomlFile = pkgs.writeText "greeter.toml" (builtins.readFile greeterToml);
   in
   {
     greeter-tech = pkgs.runCommand "greeter-tech-check" { } ''
@@ -73,15 +75,15 @@ else
         *) echo "greetd command is not Noctalia Greeter" >&2; exit 1 ;;
       esac
       test -f ${greeterToml}
-      grep -Fq '[appearance.palette]' ${greeterTomlFile}
-      grep -Fq 'default = "Mango"' ${greeterTomlFile}
-      grep -Fq 'primary = "${greeterPrimary}"' ${greeterTomlFile}
-      grep -Fq 'secondary = "${appearance.blue}"' ${greeterTomlFile}
-      grep -Fq 'on_surface = "${appearance.brightFg}"' ${greeterTomlFile}
-      grep -Fq 'on_surface_variant = "${appearance.fg}"' ${greeterTomlFile}
-      grep -Fq 'scheme_selector_position = "hidden"' ${greeterTomlFile}
-      grep -Fq 'theme = "${appearance.cursor.name}"' ${greeterTomlFile}
-      grep -Fq 'layout = "us"' ${greeterTomlFile}
+      grep -Fq '[appearance.palette]' ${greeterToml}
+      grep -Fq 'default = "Mango"' ${greeterToml}
+      grep -Fq 'primary = "${greeterPrimary}"' ${greeterToml}
+      grep -Fq 'secondary = "${appearance.blue}"' ${greeterToml}
+      grep -Fq 'on_surface = "${appearance.brightFg}"' ${greeterToml}
+      grep -Fq 'on_surface_variant = "${appearance.fg}"' ${greeterToml}
+      grep -Fq 'scheme_selector_position = "hidden"' ${greeterToml}
+      grep -Fq 'theme = "${appearance.cursor.name}"' ${greeterToml}
+      grep -Fq 'layout = "us"' ${greeterToml}
       test ${if builtins.elem "greeter" (builtins.attrNames nixos.users.users) then "1" else "0"} = 1
       touch "$out"
     '';

@@ -105,14 +105,17 @@ in
 
       # Local Noctalia plugin (the implicit "local" source under the XDG data
       # home) that restores the mangobar-era minimized-clients counter. The
-      # manifest is static; the Luau entry gets the absolute `mmsg` path and
-      # the palette's muted token substituted at build time. [plugins] and the
+      # manifest is static; the Luau entry gets the absolute `mmsg` and `sleep`
+      # paths plus the palette's muted token substituted at build time. The
+      # entry holds one `mmsg watch all-monitors` stream open instead of
+      # polling, so no process is spawned on the idle path. [plugins] and the
       # bar below enable and place it.
       ".local/share/noctalia/plugins/hideclients/plugin.toml".source = ./plugins/hideclients/plugin.toml;
       ".local/share/noctalia/plugins/hideclients/indicator.luau".source =
         pkgs.replaceVars ./plugins/hideclients/indicator.luau
           {
             inherit mmsg;
+            sleep = lib.getExe' pkgs.coreutils "sleep";
             mutedFg = palette.muted;
           };
     };
@@ -283,15 +286,23 @@ in
       };
     };
 
-    # Only CPU and memory are shown in the bar; the GPU/network/disk samplers
-    # are disabled with 0 seconds instead of paying for their polling.
+    # Only CPU and memory are shown in the bar, so only those two samplers run.
+    # A 0 interval disables a metric group outright: it is never sampled and
+    # schedules no wakeup (upstream docs, docs/user/services/system-monitor).
+    # GPU was already disabled because no widget draws a GPU stat; the network
+    # and disk groups were left at their defaults but had no consumer either --
+    # the bar's network widget is NetworkManager-backed and nothing shows
+    # net_rx/net_tx or disk/swap. They cost a /proc/net/dev read every 3 s and
+    # a mounts+statfs pass every 10 s for the whole session; the Control Center
+    # System tab is the only viewer and shows those panels as unavailable, the
+    # same trade-off already accepted for the GPU panels.
     system.monitor = {
       enabled = true;
       cpu_poll_seconds = 2.0;
       memory_poll_seconds = 2.0;
       gpu_poll_seconds = 0;
-      network_poll_seconds = 3.0;
-      disk_poll_seconds = 10.0;
+      network_poll_seconds = 0;
+      disk_poll_seconds = 0;
     };
 
     dock.enabled = false;

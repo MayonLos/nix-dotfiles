@@ -30,7 +30,9 @@ Outputs are:
 `default.nix` is the public aspect entry. `mango.nix`, `mango/`,
 `screenshot.nix`, `tesseract-ocr.nix`, `session-environment.nix` and `host/`
 are private implementation. `checks.nix` is the explicit public test hook
-(`mango-blur-sampling` and the unified-Noctalia session contract).
+(`mango-blur-sampling`, the unified-Noctalia session contract, the hideclients
+plugin entry executed against mocked host globals, and the clipboard bridge
+script's no-op/cleanup paths).
 
 ## Removed in the unified shell experiment
 

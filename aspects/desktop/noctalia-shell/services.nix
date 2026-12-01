@@ -62,6 +62,15 @@ in
 
     # XWayland and Wayland keep separate selections on this host; the bridge is
     # part of the session contract, not of a particular desktop shell.
+    #
+    # Restart=on-failure matches the script's own contract: it exits 0 for a
+    # requested shutdown (unit stop/TERM, system shutdown) and exits 1 only when
+    # a watcher broke while the session lives. "always" would also restart the
+    # clean exits and turn a session teardown race into a restart loop.
+    #
+    # ExecCondition skips the unit instead of running the script without
+    # WAYLAND_DISPLAY: the script would exit 0 there, which again Restart would
+    # turn into a loop.
     clipboard-bridge = {
       Unit = {
         Description = "Clipboard bridge between Wayland and X11";
@@ -71,8 +80,9 @@ in
         StartLimitBurst = 3;
       };
       Service = {
+        ExecCondition = "${pkgs.runtimeShell} -c '[ -n \"$WAYLAND_DISPLAY\" ]'";
         ExecStart = "${clipboardBridge}/bin/clipboard-bridge bridge";
-        Restart = "always";
+        Restart = "on-failure";
         RestartSec = 2;
         UnsetEnvironment = [ "LC_ALL" ];
       };

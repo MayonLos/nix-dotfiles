@@ -71,7 +71,12 @@ in
   home.activation.reloadMangoConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     socket="$(ls -t "''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/mango-*.sock 2>/dev/null | head -n 1 || true)"
     if [ -n "$socket" ]; then
-      MANGO_INSTANCE_SIGNATURE="$socket" ${lib.getExe' config.wayland.windowManager.mango.package "mmsg"} dispatch reload_config >/dev/null 2>&1 || true
+      # A failed reload is not fatal (the old keymap keeps working and the next
+      # login picks the new config), but it must not be silent: report it in the
+      # Home Manager activation log instead of swallowing the exit code.
+      if ! MANGO_INSTANCE_SIGNATURE="$socket" ${lib.getExe' config.wayland.windowManager.mango.package "mmsg"} dispatch reload_config >/dev/null 2>&1; then
+        echo "warning: could not reload the running Mango config from $socket; reload manually if the new keybinds are missing" >&2
+      fi
     fi
   '';
 

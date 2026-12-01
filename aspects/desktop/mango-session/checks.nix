@@ -7,28 +7,46 @@
 }:
 let
   mango = home.wayland.windowManager.mango.settings;
+  unit = name: home.systemd.user.services.${name} or { };
+  serviceUnit =
+    name:
+    let
+      value = unit name;
+      unitSection = value.Unit or { };
+      install = value.Install or { };
+      service = value.Service or { };
+    in
+    {
+      wantedBy = map (
+        target: if pkgs.lib.hasSuffix ".target" target then target else "${target}.target"
+      ) (install.WantedBy or [ ]);
+      partOf = unitSection.PartOf or [ ];
+      after = unitSection.After or [ ];
+      restart = service.Restart or "";
+      type = service.Type or "";
+      execStart = service.ExecStart or "";
+      execCondition = service.ExecCondition or "";
+      restartTriggers = unitSection."X-Restart-Triggers" or [ ];
+    };
   metadata = pkgs.writeText "unified-noctalia-session.json" (
     builtins.toJSON {
       targets = [
         "mango-session.target"
       ];
       graphicalSessionTargets = home.nixDotfiles.graphicalSessionTargets;
-      noctalia = {
-        wantedBy = map (unit: if pkgs.lib.hasSuffix ".target" unit then unit else "${unit}.target") (
-          home.systemd.user.services.noctalia.Install.WantedBy or [ ]
-        );
-        execStart = home.systemd.user.services.noctalia.Service.ExecStart or "";
-      };
-      polkit = {
-        wantedBy = map (unit: if pkgs.lib.hasSuffix ".target" unit then unit else "${unit}.target") (
-          home.systemd.user.services.polkit-gnome-authentication-agent-1.Install.WantedBy or [ ]
-        );
-      };
-      bridge = {
-        wantedBy = map (unit: if pkgs.lib.hasSuffix ".target" unit then unit else "${unit}.target") (
-          home.systemd.user.services.clipboard-bridge.Install.WantedBy or [ ]
-        );
-      };
+      units = builtins.listToAttrs (
+        map
+          (name: {
+            inherit name;
+            value = serviceUnit name;
+          })
+          [
+            "noctalia"
+            "polkit-gnome-authentication-agent-1"
+            "clipboard-bridge"
+            "desktop-benchmark"
+          ]
+      );
       packageNames = map (pkg: (pkgs.lib.parseDrvName pkg.name).name) home.home.packages;
       binds = (mango.bind or [ ]) ++ (mango.key_mode.common.bindl or [ ]);
       configFiles = builtins.attrNames home.xdg.configFile;
@@ -67,6 +85,7 @@ in
         PLUGIN_MANIFEST = home.home.file.".local/share/noctalia/plugins/hideclients/plugin.toml".source;
         PLUGIN_ENTRY = home.home.file.".local/share/noctalia/plugins/hideclients/indicator.luau".source;
         EXPECTED_MMSG = "${nixos.programs.mango.package}/bin/mmsg";
+        EXPECTED_SLEEP = "${pkgs.coreutils}/bin/sleep";
       }
       ''
         python3 - "$metadata" <<'PY'
@@ -81,8 +100,55 @@ in
                 errors.append(message)
 
         want(set(data["graphicalSessionTargets"]) >= targets, "graphicalSessionTargets misses a session target")
-        for name in ("noctalia", "polkit", "bridge"):
-            want(set(data[name]["wantedBy"]) >= targets, f"{name} is not wanted by all session targets")
+        units = data["units"]
+        # Every session companion is pulled in by the session target, but only
+        # starts after the target: Mango imports WAYLAND_DISPLAY and
+        # MANGO_INSTANCE_SIGNATURE into the user manager while starting the
+        # target, so a service ordered before it would run without the session
+        # environment. PartOf keeps them attached to the session lifetime.
+        for name in ("noctalia", "polkit-gnome-authentication-agent-1", "clipboard-bridge", "desktop-benchmark"):
+            want(name in units, f"session unit is missing: {name}")
+            want(set(units[name]["wantedBy"]) >= targets, f"{name} is not wanted by all session targets")
+            want(set(units[name]["after"]) >= targets, f"{name} must start after the session target")
+            want(set(units[name]["partOf"]) >= targets, f"{name} must be stopped with the session target")
+        # Noctalia is the shell itself: notify readiness, restart on failure, and
+        # restart when the generated config/palette changes on a system switch.
+        want(units["noctalia"]["type"] == "notify", "noctalia.service must keep Type=notify")
+        want(units["noctalia"]["restart"] == "on-failure", "noctalia.service must restart on failure")
+        want(
+            len(units["noctalia"]["restartTriggers"])
+            == len([name for name in data["configFiles"] if name.startswith("noctalia/")]),
+            "noctalia.service must restart when every generated Noctalia file changes",
+        )
+        # The bridge only makes sense with a Wayland session; a condition keeps
+        # a missing WAYLAND_DISPLAY from turning Restart into a restart loop.
+        want(
+            units["clipboard-bridge"]["restart"] == "on-failure",
+            "clipboard-bridge must restart on failure instead of always",
+        )
+        want(
+            "WAYLAND_DISPLAY" in units["clipboard-bridge"]["execCondition"],
+            "clipboard-bridge must gate on the Wayland session environment",
+        )
+        want(
+            "WAYLAND_DISPLAY" in units["polkit-gnome-authentication-agent-1"]["execCondition"],
+            "polkit agent must gate on the Wayland session environment",
+        )
+        # The benchmark collector is a one-shot per login; it must not be a
+        # long-lived unit that keeps a timer armed.
+        want(units["desktop-benchmark"]["type"] == "exec", "desktop-benchmark must keep Type=exec")
+        want(units["desktop-benchmark"]["restart"] == "", "desktop-benchmark must not restart")
+        want(
+            "desktop-benchmark" in data["packageNames"],
+            "the desktop benchmark collector is not installed, so no idle baseline is collected",
+        )
+        want(
+            any(
+                isinstance(arg, str) and "desktop-benchmark" in arg
+                for arg in units["desktop-benchmark"]["execStart"]
+            ),
+            "desktop-benchmark.service does not run the collector binary",
+        )
         want("noctalia" in data["packageNames"], "noctalia package is not installed")
         forbidden = {
             "mangobar", "mako", "swayosd", "fuzzel", "swaylock",
@@ -169,10 +235,81 @@ in
             contrast(palette["primary"], os.environ["EXPECTED_SURFACE"]) >= 6.0,
             "shell primary lost its large-text contrast on panel surfaces",
         )
+        # on_primary is the text/icon color on primary fills (launcher selection
+        # row, control-center tiles); the mix must keep the secondary-text floor
+        # under it even though primary itself never carries body text.
+        want(
+            contrast(palette["on_primary"], palette["primary"]) >= 4.5,
+            "on_primary text on primary fills is below the 4.5:1 secondary-text floor",
+        )
+        # The focused-workspace marker and shell focus rings use the shared blue
+        # token directly, so it has to stay readable as a marker on the shell and
+        # panel backgrounds (palette-contrast only covers blue on selection).
+        for background in ("EXPECTED_BG", "EXPECTED_SURFACE"):
+            want(
+                contrast(os.environ["EXPECTED_BLUE"], os.environ[background]) >= 4.5,
+                f"blue focus marker drops below 4.5:1 on {background.removeprefix('EXPECTED_').lower()}",
+            )
 
         # Generated config: wallpaper browsing root, OSD corner, bar hierarchy.
         with open(os.environ["NOCTALIA_CONFIG"], "rb") as fh:
             config = tomllib.load(fh)
+        # Runtime cost: only the two samplers whose values the bar actually draws
+        # may run. A non-zero interval reads /proc and schedules a wakeup for the
+        # whole session even when nothing displays the value; every "0" below is
+        # an idle-path wakeup that has been removed deliberately.
+        monitor = config["system"]["monitor"]
+        for key, expected in (
+            ("cpu_poll_seconds", 2.0),
+            ("memory_poll_seconds", 2.0),
+            ("gpu_poll_seconds", 0.0),
+            ("network_poll_seconds", 0.0),
+            ("disk_poll_seconds", 0.0),
+        ):
+            want(
+                float(monitor[key]) == expected,
+                f"system.monitor.{key} is {monitor[key]!r}, expected {expected!r}",
+            )
+        # Shell services that only cost background samplers, HTTP requests or
+        # D-Bus agents this desktop does not use: disabled by value, not by
+        # omission.
+        shell = config["shell"]
+        want(shell["offline_mode"] is True, "offline_mode must stay on: it removes all shell HTTP")
+        want(shell["telemetry_enabled"] is False, "telemetry must stay off")
+        want(shell["screen_time_enabled"] is False, "screen-time tracking must stay off")
+        want(shell["clipboard_enabled"] is True, "clipboard history panel is configured on the bar")
+        want(shell["clipboard_history_max_entries"] == 50, "clipboard history cap drifted")
+        want(config["plugins"]["auto_update"] == "none", "plugin background updates must stay disabled")
+        want(config["calendar"]["enabled"] is False, "calendar service must stay disabled")
+        want(config["weather"]["enabled"] is False, "weather service must stay disabled")
+        want(config["location"]["auto_locate"] is False, "geolocation must stay disabled")
+        want(config["backdrop"].get("enabled", True) is False, "backdrop blur must stay disabled")
+        want(config["dock"].get("enabled", True) is False, "dock must stay disabled")
+        lockscreen = config["lockscreen"]
+        want(lockscreen["enabled"] is True, "lockscreen must stay enabled")
+        want(lockscreen["lock_before_suspend"] is True, "suspend must still lock")
+        for behavior in ("lock", "screen-off"):
+            want(
+                config["idle"]["behavior"][behavior]["enabled"] is False,
+                f"timed idle {behavior} must stay disabled",
+            )
+        want(
+            config["notification"]["background_opacity"] == 0.97,
+            "notification opacity drifted from the visual contract",
+        )
+        want(
+            config["osd"]["background_opacity"] == 0.95,
+            "OSD opacity drifted from the visual contract",
+        )
+        want(
+            config["bar"]["main"]["thickness"] == 30,
+            "bar thickness drifted from the 30px contract",
+        )
+        want(
+            config["bar"]["main"]["background_opacity"] == 0.0,
+            "bar must stay fully transparent (visual.md top-bar decision)",
+        )
+
         want(
             config["wallpaper"]["directory"] == "~/Pictures/Wallpapers",
             "wallpaper panel directory is not the managed parent",
@@ -268,7 +405,10 @@ in
 
         # Local Noctalia plugin restoring the mangobar-era minimized-client
         # counter: files installed, plugin enabled, widget placed on the bar,
-        # and the Luau entry templated with a real mmsg path.
+        # and the Luau entry templated with real absolute paths. The entry must
+        # subscribe to Mango's monitor event stream instead of polling it: the
+        # old 1 s `get all-monitors` query spawned a process 86,400 times a day
+        # and its update timer woke the shell every second while idle.
         for target in (
             ".local/share/noctalia/plugins/hideclients/plugin.toml",
             ".local/share/noctalia/plugins/hideclients/indicator.luau",
@@ -296,11 +436,24 @@ in
         )
         with open(os.environ["PLUGIN_ENTRY"], "r", encoding="utf-8") as fh:
             entry_text = fh.read()
-        for placeholder in ("@mmsg@", "@mutedFg@"):
+        for placeholder in ("@mmsg@", "@sleep@", "@mutedFg@"):
             want(placeholder not in entry_text, f"plugin entry keeps {placeholder}")
         want(
             os.environ["EXPECTED_MMSG"] in entry_text,
             "plugin entry has no absolute mmsg path",
+        )
+        want(
+            os.environ["EXPECTED_SLEEP"] in entry_text,
+            "plugin entry has no absolute sleep path for the reconnect wrapper",
+        )
+        want("watch all-monitors" in entry_text, "plugin entry must subscribe to the monitor stream")
+        want(
+            "get all-monitors" not in entry_text,
+            "plugin entry must not poll get all-monitors any more",
+        )
+        want(
+            "setUpdateInterval(30000)" in entry_text,
+            "plugin entry's watchdog timer must stay at the 30 s recovery interval",
         )
 
         if errors:
@@ -348,8 +501,9 @@ in
 
   # The plugin only runs inside a live Noctalia/Mango session, so this executes
   # the templated Luau entry against mocked host globals and covers the logic a
-  # config assertion cannot: count aggregation, hiding at zero, the click gate,
-  # and recovery when noctalia.runAsync refuses to start a poll.
+  # config assertion cannot: the single event stream at load, count aggregation
+  # and repaint gating, malformed snapshots, the click gate, the non-Mango
+  # session, and recovery when noctalia.runStream refuses the watch.
   hideclients-plugin =
     pkgs.runCommand "hideclients-plugin-check"
       {
@@ -360,13 +514,47 @@ in
         for scenario in \
           hides_at_zero \
           count \
+          malformed \
+          refused_stream \
           click_gate \
-          busy_recovery \
-          poll_error \
-          decode_failure \
           non_mango; do
           ${pkgs.lib.getExe pkgs.lua5_4} ${./mango/hideclients-check.lua} "$ENTRY" "$scenario"
         done
+        touch "$out"
+      '';
+
+  # The bridge runs as a session service, so the only build-time gate is that
+  # writeShellApplication accepts it (shellcheck) plus the script's own
+  # argument/environment paths. Exercise them against a private runtime dir and
+  # assert the payload temp files are cleaned up on every no-op path.
+  clipboard-bridge =
+    let
+      bridge = import ../noctalia-shell/clipboard-bridge.nix { inherit pkgs; };
+    in
+    pkgs.runCommand "clipboard-bridge-check"
+      {
+        BRIDGE = bridge;
+      }
+      ''
+        export XDG_RUNTIME_DIR="$TMPDIR/runtime"
+        mkdir -p "$XDG_RUNTIME_DIR"
+        unset WAYLAND_DISPLAY DISPLAY
+
+        if "$BRIDGE/bin/clipboard-bridge" bogus; then
+          echo "unknown subcommand must fail"
+          exit 1
+        fi
+        # No Wayland display: the unit's ExecCondition skips this path at
+        # runtime, and the script itself must exit cleanly without a temp file.
+        "$BRIDGE/bin/clipboard-bridge" bridge </dev/null
+        # A one-shot sync with no selection owner is a no-op, not a failure.
+        "$BRIDGE/bin/clipboard-bridge" from-wayland </dev/null
+        "$BRIDGE/bin/clipboard-bridge" from-x11 </dev/null
+        if compgen -G "$XDG_RUNTIME_DIR/clipboard-bridge/cb-*" >/dev/null; then
+          echo "clipboard-bridge left payload temp files behind:"
+          ls -l "$XDG_RUNTIME_DIR/clipboard-bridge"
+          exit 1
+        fi
         touch "$out"
       '';
 }
