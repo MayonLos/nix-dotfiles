@@ -1206,28 +1206,29 @@ pub fn command(args: &[String]) -> bool {
 }
 pub struct Screen {
     app: App,
+    cache: ScanCache,
     force_docker: bool,
     last: Instant,
     job: Option<tokio::task::JoinHandle<()>>,
     message_until: Option<Instant>,
-    tx: tokio::sync::mpsc::Sender<io::Result<Vec<Listener>>>,
-    rx: tokio::sync::mpsc::Receiver<io::Result<Vec<Listener>>>,
+    tx: tokio::sync::mpsc::Sender<(ScanCache, io::Result<Vec<Listener>>)>,
+    rx: tokio::sync::mpsc::Receiver<(ScanCache, io::Result<Vec<Listener>>)>,
 }
+/// Message shown until the first background scan lands. Startup must not block
+/// on the `/proc` walk: the shell paints first and the rows follow a few
+/// milliseconds later through the normal refresh channel.
+const SCANNING: &str = "正在扫描监听…";
 impl Screen {
     pub fn new(args: &[String]) -> Self {
-        let (rows, message) = match scan_proc() {
-            Ok(rows) => (rows, String::new()),
-            Err(error) => (Vec::new(), format!("读取监听失败：{error} · r 重试")),
-        };
         let app = App {
-            rows,
+            rows: Vec::new(),
             selected: 0,
             filter: TextInput::default(),
             filtering: false,
             filter_snapshot: None,
             search_cache: SearchCache::default(),
             sort: Sort::Port,
-            message,
+            message: SCANNING.into(),
             help: false,
             detail: false,
             confirm: None,
@@ -1235,15 +1236,25 @@ impl Screen {
             last_table: TableGeometry::default(),
         };
         let (tx, rx) = tokio::sync::mpsc::channel(1);
-        Self {
+        let mut screen = Self {
             app,
+            cache: ScanCache::default(),
             force_docker: args.iter().any(|x| x == "--docker-map"),
-            last: Instant::now(),
+            // The first tick starts the scan; the deadline is already past so
+            // opening the ports page does not wait two seconds for rows.
+            last: Instant::now() - Duration::from_secs(3),
             job: None,
             message_until: None,
             tx,
             rx,
+        };
+        // Start the walk before the caller sets up the terminal so its result
+        // overlaps terminal setup; outside a Tokio runtime the first tick
+        // starts it instead. Startup never blocks on the scan either way.
+        if tokio::runtime::Handle::try_current().is_ok() {
+            screen.tick();
         }
+        screen
     }
     pub fn deadline(&self) -> Instant {
         let next = if self.job.is_none() {
@@ -1268,12 +1279,16 @@ impl Screen {
             return expired;
         }
         self.last = Instant::now();
+        let mut cache = std::mem::take(&mut self.cache);
         let tx = self.tx.clone();
         let map = self.force_docker;
         self.job = Some(tokio::spawn(async move {
-            let result = tokio::task::spawn_blocking(scan_proc)
-                .await
-                .unwrap_or_else(|e| Err(io::Error::other(e)));
+            let (cache, result) = tokio::task::spawn_blocking(move || {
+                let result = cache.scan_proc();
+                (cache, result)
+            })
+            .await
+            .unwrap_or_else(|e| (ScanCache::default(), Err(io::Error::other(e))));
             let result = if map {
                 match result {
                     Ok(mut rows) => {
@@ -1292,16 +1307,19 @@ impl Screen {
             } else {
                 result
             };
-            let _ = tx.send(result).await;
+            let _ = tx.send((cache, result)).await;
         }));
         expired
     }
     pub async fn changed(&mut self) {
-        if let Some(result) = self.rx.recv().await {
+        if let Some((cache, result)) = self.rx.recv().await {
+            self.cache = cache;
             match result {
                 Ok(rows) => {
                     self.app.merge(rows);
-                    if self.app.message.starts_with("读取监听失败：") {
+                    if self.app.message == SCANNING
+                        || self.app.message.starts_with("读取监听失败：")
+                    {
                         self.app.message.clear();
                     }
                 }
@@ -2383,5 +2401,55 @@ broken
         assert!(!interactive(false, true));
         assert!(!interactive(true, false));
         assert!(!interactive(false, false));
+    }
+    fn listener(port: u16) -> Listener {
+        Listener {
+            protocol: "TCP".into(),
+            address: "127.0.0.1".into(),
+            port,
+            pid: Some(i32::from(port)),
+            process: "fixture".into(),
+            command: "fixture".into(),
+            user: "me".into(),
+            age: "1s".into(),
+            inode: u64::from(port),
+            start_ticks: Some(1),
+            uid: Some(unsafe { libc::geteuid() }),
+            cwd: "/tmp".into(),
+            parent: None,
+            docker: String::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn opening_ports_paints_before_the_first_scan_lands() {
+        let mut screen = Screen::new(&[]);
+        // The constructor returns before the /proc walk finishes: the shell can
+        // paint immediately and rows arrive over the refresh channel.
+        assert!(screen.app.rows.is_empty());
+        assert_eq!(screen.app.message, SCANNING);
+        assert!(
+            screen.job.is_some(),
+            "the first scan must run in the background"
+        );
+        screen.suspend();
+    }
+
+    #[tokio::test]
+    async fn scan_result_clears_the_scanning_notice_and_returns_the_cache() {
+        let mut screen = Screen::new(&[]);
+        let cache = ScanCache {
+            full_scans: 7,
+            ..ScanCache::default()
+        };
+        screen
+            .tx
+            .send((cache, Ok(vec![listener(8080)])))
+            .await
+            .unwrap();
+        screen.changed().await;
+        assert!(screen.app.message.is_empty());
+        assert_eq!(screen.app.rows.len(), 1);
+        assert_eq!(screen.cache.full_scans, 7, "cache must survive a scan");
     }
 }
