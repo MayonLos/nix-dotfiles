@@ -203,6 +203,14 @@ fn strip_context(screen: &Screen) -> Vec<Span<'static>> {
     spans
 }
 
+/// Redraw gate: cap passive/animated redraws to one per [`FRAME_TIME`], but let
+/// the first two frames through. The shell paints before a page's background
+/// first scan lands, and that first data frame must not wait out an animation
+/// throttle that exists for streaming pages.
+fn draw_due(dirty: bool, frames_drawn: u32, since_last: Duration) -> bool {
+    dirty && (frames_drawn < 2 || since_last >= FRAME_TIME)
+}
+
 /// The container header: bold `工具箱` title, the five tool tabs in the same
 /// underlined-navigation language as page shells, and a muted right summary.
 ///
@@ -372,6 +380,7 @@ async fn main() -> Result<()> {
     let mut events = EventStream::new();
     let mut focused = true;
     let mut dirty = true;
+    let mut frames_drawn = 0u32;
     let mut last_draw = Instant::now() - FRAME_TIME;
     let mut strip_tabs: Vec<Rect> = Vec::new();
     loop {
@@ -379,7 +388,7 @@ async fn main() -> Result<()> {
         if focused {
             dirty |= screen.tick();
         }
-        if focused && dirty && last_draw.elapsed() >= FRAME_TIME {
+        if focused && draw_due(dirty, frames_drawn, last_draw.elapsed()) {
             let context = strip_context(&*screen);
             let tool_tabs = &mut strip_tabs;
             terminal.draw(|f| {
@@ -413,6 +422,7 @@ async fn main() -> Result<()> {
                 screen.draw(f, body);
             })?;
             dirty = false;
+            frames_drawn = frames_drawn.saturating_add(1);
             last_draw = Instant::now();
         }
         let deadline = if dirty {
@@ -506,6 +516,16 @@ mod tests {
             assert!(!screen.editing());
         }
     }
+    #[test]
+    fn first_data_frame_is_not_held_back_by_the_animation_throttle() {
+        let zero = Duration::ZERO;
+        assert!(draw_due(true, 0, zero));
+        assert!(draw_due(true, 1, Duration::from_millis(1)));
+        assert!(!draw_due(true, 2, Duration::from_millis(1)));
+        assert!(draw_due(true, 2, FRAME_TIME));
+        assert!(!draw_due(false, 0, FRAME_TIME));
+    }
+
     #[test]
     fn top_tabs_preserve_page_numbers_and_editor_brackets() {
         let key = |c| {

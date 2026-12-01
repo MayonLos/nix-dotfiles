@@ -1,6 +1,6 @@
 # Ports 页
 
-Linux listener viewer for TCP and UDP over IPv4/IPv6. It reads `/proc/net/{tcp,tcp6,udp,udp6}` and associates socket inodes with `/proc/<pid>/fd`, then reads process metadata when permissions allow. The view refreshes every two seconds and preserves selection by protocol, endpoint, PID and inode. Processes hidden by procfs permissions appear as `系统` and are never signal targets.
+Linux listener viewer for TCP and UDP over IPv4/IPv6. It reads `/proc/net/{tcp,tcp6,udp,udp6}` and associates socket inodes with `/proc/<pid>/fd`, then reads process metadata when permissions allow. The socket-owner lookup is cached across the two-second refreshes and re-validated with one `readlink` of its cached `/proc/<pid>/fd/<fd>`; the full `/proc/<pid>/fd` walk runs again only when the listener set changes (or every 60 seconds for listeners whose owner is not readable), so an unchanged view does not rescan every fd table. Process details are re-read on every refresh. The shell paints before the first background scan lands, and rows arrive over the normal refresh channel. The view refreshes every two seconds and preserves selection by protocol, endpoint, PID and inode. Processes hidden by procfs permissions appear as `系统` and are never signal targets.
 
 ## Run and develop
 

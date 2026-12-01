@@ -16,7 +16,7 @@ use ratatui::{
 };
 use serde::Serialize;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     env, fs,
     io::{self, IsTerminal},
     path::Path,
@@ -218,13 +218,150 @@ fn boot_age(start: u64, ctx: &ProcContext) -> String {
         format!("{}d{}h", secs / 86400, (secs % 86400) / 3600)
     }
 }
-pub fn scan_proc() -> io::Result<Vec<Listener>> {
-    scan_at(Path::new("/proc"), Path::new("/etc/passwd"))
+/// Owner of a listening socket, remembered between refreshes.
+#[derive(Clone, Copy, Debug)]
+struct Owner {
+    pid: i32,
+    fd: i32,
 }
-/// Scan a `/proc`-like fixture. Fails only when none of the four
-/// `/proc/net/{tcp,tcp6,udp,udp6}` files can be read, so a missing procfs is
-/// reported instead of looking like "no listeners".
-fn scan_at(proc_root: &Path, passwd: &Path) -> io::Result<Vec<Listener>> {
+/// How often a listener with no readable owner is re-resolved by a full walk.
+/// Such a row cannot be validated with `readlink`, and only a full walk can see
+/// ownership transferred later (for example through `SCM_RIGHTS`); everything a
+/// user can inspect is re-validated on every refresh instead.
+const OWNERLESS_RECHECK: Duration = Duration::from_secs(60);
+/// Per-session cache for the reverse socket-inode lookup.
+///
+/// Reading `/proc/net/*` is proportional to the number of sockets in the kernel
+/// tables, but mapping the listened inodes to owning processes needs a walk over
+/// every readable `/proc/<pid>/fd` table (thousands of `readlink`s). That walk
+/// only has to run when the listened inode set changes; between refreshes each
+/// cached owner is re-validated with one `readlink` of its `/proc/<pid>/fd/<fd>`
+/// path, which fails when the socket moved or the process exited. Details
+/// (command, cwd, age, user) are always re-read, so only ownership is cached.
+#[derive(Default)]
+pub struct ScanCache {
+    owners: HashMap<u64, Option<Owner>>,
+    full_scan_at: Option<Instant>,
+    #[cfg(test)]
+    full_scans: usize,
+}
+impl ScanCache {
+    pub fn scan_proc(&mut self) -> io::Result<Vec<Listener>> {
+        self.scan_at(Path::new("/proc"), Path::new("/etc/passwd"))
+    }
+    /// Owners for the current listen set, or `None` when a full walk is needed.
+    /// `None` (no owner readable by this user) entries are trusted for
+    /// [`OWNERLESS_RECHECK`] because a full walk could not see the owner either.
+    fn cached_owners(
+        &self,
+        proc_root: &Path,
+        needed: &[u64],
+    ) -> Option<HashMap<u64, Option<Owner>>> {
+        let recheck_ownerless = self
+            .full_scan_at
+            .is_none_or(|at| at.elapsed() >= OWNERLESS_RECHECK);
+        let mut owners = HashMap::with_capacity(needed.len());
+        for inode in needed {
+            let cached = *self.owners.get(inode)?;
+            match cached {
+                None if recheck_ownerless => return None,
+                None => {
+                    owners.insert(*inode, None);
+                }
+                Some(owner) if cached_owner_valid(proc_root, *inode, owner) => {
+                    owners.insert(*inode, Some(owner));
+                }
+                Some(_) => return None,
+            }
+        }
+        Some(owners)
+    }
+    /// Scan a `/proc`-like fixture. Fails only when none of the four
+    /// `/proc/net/{tcp,tcp6,udp,udp6}` files can be read, so a missing procfs is
+    /// reported instead of looking like "no listeners".
+    fn scan_at(&mut self, proc_root: &Path, passwd: &Path) -> io::Result<Vec<Listener>> {
+        let raw = listen_rows(proc_root)?;
+        let needed: Vec<u64> = raw.iter().map(|row| row.3).collect();
+        let owners = match self.cached_owners(proc_root, &needed) {
+            Some(owners) => owners,
+            None => {
+                let found = full_owner_scan(proc_root, &needed);
+                self.owners.clear();
+                for inode in &needed {
+                    self.owners.insert(*inode, found.get(inode).copied());
+                }
+                self.full_scan_at = Some(Instant::now());
+                #[cfg(test)]
+                {
+                    self.full_scans += 1;
+                }
+                self.owners.clone()
+            }
+        };
+        let ctx = ProcContext::load_at(proc_root, passwd);
+        let own = unsafe { libc::geteuid() };
+        let mut out = vec![];
+        for (protocol, address, port, inode) in raw {
+            let pid = owners.get(&inode).copied().flatten().map(|o| o.pid);
+            let details = pid.and_then(|pid| proc_details(proc_root, pid, &ctx));
+            let accessible = details.as_ref().is_some_and(|d| d.6 == own);
+            let (process, command, user, cwd, parent, start_ticks, uid) = if let Some(d) = details {
+                (
+                    d.0,
+                    d.1,
+                    if accessible { d.2 } else { "系统".into() },
+                    if accessible {
+                        d.3
+                    } else {
+                        "系统 / 不可见".into()
+                    },
+                    if accessible { d.4 } else { None },
+                    Some(d.5),
+                    Some(d.6),
+                )
+            } else {
+                (
+                    "系统".into(),
+                    "系统 / 不可见".into(),
+                    "系统".into(),
+                    "系统 / 不可见".into(),
+                    None,
+                    None,
+                    None,
+                )
+            };
+            let age = start_ticks
+                .map(|start| boot_age(start, &ctx))
+                .unwrap_or_else(|| "--".into());
+            out.push(Listener {
+                protocol,
+                address,
+                port,
+                pid,
+                process,
+                command,
+                user,
+                age,
+                inode,
+                start_ticks,
+                uid,
+                cwd,
+                parent,
+                docker: String::new(),
+            });
+        }
+        out.sort_by(|a, b| {
+            a.port
+                .cmp(&b.port)
+                .then(a.protocol.cmp(&b.protocol))
+                .then(a.address.cmp(&b.address))
+        });
+        Ok(out)
+    }
+}
+/// Read the four kernel socket tables. A procfs where none of them can be read
+/// is reported as an error instead of looking like "no listeners".
+fn listen_rows(proc_root: &Path) -> io::Result<Vec<(String, String, u16, u64)>> {
     let mut raw = vec![];
     let mut read_any = false;
     let mut first_error: Option<(String, io::Error)> = None;
@@ -258,87 +395,71 @@ fn scan_at(proc_root: &Path, passwd: &Path) -> io::Result<Vec<Listener>> {
             format!("无法读取 {path}：{error}"),
         ));
     }
-    let ctx = ProcContext::load_at(proc_root, passwd);
-    let mut inode_pid = HashMap::new();
+    Ok(raw)
+}
+/// Parse a `/proc/<pid>/fd/<n>` symlink target into its socket inode.
+fn socket_inode(link: &Path) -> Option<u64> {
+    link.to_str()?
+        .strip_prefix("socket:[")?
+        .strip_suffix(']')?
+        .parse()
+        .ok()
+}
+/// A cached owner is still current when its own fd points at the socket.
+fn cached_owner_valid(proc_root: &Path, inode: u64, owner: Owner) -> bool {
+    fs::read_link(
+        proc_root
+            .join(owner.pid.to_string())
+            .join("fd")
+            .join(owner.fd.to_string()),
+    )
+    .ok()
+    .as_deref()
+    .and_then(socket_inode)
+        == Some(inode)
+}
+/// Walk every readable `/proc/<pid>/fd` table and record the first process seen
+/// for each listened inode. Only the small listened set is tracked, so a scan
+/// does not allocate an entry for every unrelated socket in the system.
+fn full_owner_scan(proc_root: &Path, needed: &[u64]) -> HashMap<u64, Owner> {
+    let wanted: HashSet<u64> = needed.iter().copied().collect();
+    let mut found = HashMap::with_capacity(wanted.len());
     if let Ok(entries) = fs::read_dir(proc_root) {
         for ent in entries.flatten() {
-            let Some(n) = ent.file_name().to_str().and_then(|x| x.parse::<i32>().ok()) else {
+            if found.len() == wanted.len() {
+                break;
+            }
+            let Some(pid) = ent.file_name().to_str().and_then(|x| x.parse::<i32>().ok()) else {
                 continue;
             };
             if let Ok(fds) = fs::read_dir(ent.path().join("fd")) {
                 for fd in fds.flatten() {
-                    if let Ok(link) = fs::read_link(fd.path()) {
-                        let s = link.to_string_lossy();
-                        if let Some(i) = s
-                            .strip_prefix("socket:[")
-                            .and_then(|v| v.strip_suffix(']'))
-                            .and_then(|x| x.parse::<u64>().ok())
-                        {
-                            inode_pid.entry(i).or_insert(n);
-                        }
+                    let Ok(link) = fs::read_link(fd.path()) else {
+                        continue;
+                    };
+                    let Some(inode) = socket_inode(&link) else {
+                        continue;
+                    };
+                    if !wanted.contains(&inode) || found.contains_key(&inode) {
+                        continue;
                     }
+                    let Some(number) = fd.file_name().to_str().and_then(|x| x.parse::<i32>().ok())
+                    else {
+                        continue;
+                    };
+                    found.insert(inode, Owner { pid, fd: number });
                 }
             }
         }
     }
-    let own = unsafe { libc::geteuid() };
-    let mut out = vec![];
-    for (protocol, address, port, inode) in raw {
-        let pid = inode_pid.get(&inode).copied();
-        let details = pid.and_then(|pid| proc_details(proc_root, pid, &ctx));
-        let accessible = details.as_ref().is_some_and(|d| d.6 == own);
-        let (process, command, user, cwd, parent, start_ticks, uid) = if let Some(d) = details {
-            (
-                d.0,
-                d.1,
-                if accessible { d.2 } else { "系统".into() },
-                if accessible {
-                    d.3
-                } else {
-                    "系统 / 不可见".into()
-                },
-                if accessible { d.4 } else { None },
-                Some(d.5),
-                Some(d.6),
-            )
-        } else {
-            (
-                "系统".into(),
-                "系统 / 不可见".into(),
-                "系统".into(),
-                "系统 / 不可见".into(),
-                None,
-                None,
-                None,
-            )
-        };
-        let age = start_ticks
-            .map(|start| boot_age(start, &ctx))
-            .unwrap_or_else(|| "--".into());
-        out.push(Listener {
-            protocol,
-            address,
-            port,
-            pid,
-            process,
-            command,
-            user,
-            age,
-            inode,
-            start_ticks,
-            uid,
-            cwd,
-            parent,
-            docker: String::new(),
-        });
-    }
-    out.sort_by(|a, b| {
-        a.port
-            .cmp(&b.port)
-            .then(a.protocol.cmp(&b.protocol))
-            .then(a.address.cmp(&b.address))
-    });
-    Ok(out)
+    found
+}
+pub fn scan_proc() -> io::Result<Vec<Listener>> {
+    ScanCache::default().scan_proc()
+}
+/// Scan a `/proc`-like fixture once, without cross-refresh caching.
+fn scan_at(proc_root: &Path, passwd: &Path) -> io::Result<Vec<Listener>> {
+    ScanCache::default().scan_at(proc_root, passwd)
 }
 
 #[derive(Clone, Copy)]
@@ -1085,28 +1206,29 @@ pub fn command(args: &[String]) -> bool {
 }
 pub struct Screen {
     app: App,
+    cache: ScanCache,
     force_docker: bool,
     last: Instant,
     job: Option<tokio::task::JoinHandle<()>>,
     message_until: Option<Instant>,
-    tx: tokio::sync::mpsc::Sender<io::Result<Vec<Listener>>>,
-    rx: tokio::sync::mpsc::Receiver<io::Result<Vec<Listener>>>,
+    tx: tokio::sync::mpsc::Sender<(ScanCache, io::Result<Vec<Listener>>)>,
+    rx: tokio::sync::mpsc::Receiver<(ScanCache, io::Result<Vec<Listener>>)>,
 }
+/// Message shown until the first background scan lands. Startup must not block
+/// on the `/proc` walk: the shell paints first and the rows follow a few
+/// milliseconds later through the normal refresh channel.
+const SCANNING: &str = "正在扫描监听…";
 impl Screen {
     pub fn new(args: &[String]) -> Self {
-        let (rows, message) = match scan_proc() {
-            Ok(rows) => (rows, String::new()),
-            Err(error) => (Vec::new(), format!("读取监听失败：{error} · r 重试")),
-        };
         let app = App {
-            rows,
+            rows: Vec::new(),
             selected: 0,
             filter: TextInput::default(),
             filtering: false,
             filter_snapshot: None,
             search_cache: SearchCache::default(),
             sort: Sort::Port,
-            message,
+            message: SCANNING.into(),
             help: false,
             detail: false,
             confirm: None,
@@ -1114,15 +1236,25 @@ impl Screen {
             last_table: TableGeometry::default(),
         };
         let (tx, rx) = tokio::sync::mpsc::channel(1);
-        Self {
+        let mut screen = Self {
             app,
+            cache: ScanCache::default(),
             force_docker: args.iter().any(|x| x == "--docker-map"),
-            last: Instant::now(),
+            // The first tick starts the scan; the deadline is already past so
+            // opening the ports page does not wait two seconds for rows.
+            last: Instant::now() - Duration::from_secs(3),
             job: None,
             message_until: None,
             tx,
             rx,
+        };
+        // Start the walk before the caller sets up the terminal so its result
+        // overlaps terminal setup; outside a Tokio runtime the first tick
+        // starts it instead. Startup never blocks on the scan either way.
+        if tokio::runtime::Handle::try_current().is_ok() {
+            screen.tick();
         }
+        screen
     }
     pub fn deadline(&self) -> Instant {
         let next = if self.job.is_none() {
@@ -1147,12 +1279,16 @@ impl Screen {
             return expired;
         }
         self.last = Instant::now();
+        let mut cache = std::mem::take(&mut self.cache);
         let tx = self.tx.clone();
         let map = self.force_docker;
         self.job = Some(tokio::spawn(async move {
-            let result = tokio::task::spawn_blocking(scan_proc)
-                .await
-                .unwrap_or_else(|e| Err(io::Error::other(e)));
+            let (cache, result) = tokio::task::spawn_blocking(move || {
+                let result = cache.scan_proc();
+                (cache, result)
+            })
+            .await
+            .unwrap_or_else(|e| (ScanCache::default(), Err(io::Error::other(e))));
             let result = if map {
                 match result {
                     Ok(mut rows) => {
@@ -1171,16 +1307,19 @@ impl Screen {
             } else {
                 result
             };
-            let _ = tx.send(result).await;
+            let _ = tx.send((cache, result)).await;
         }));
         expired
     }
     pub async fn changed(&mut self) {
-        if let Some(result) = self.rx.recv().await {
+        if let Some((cache, result)) = self.rx.recv().await {
+            self.cache = cache;
             match result {
                 Ok(rows) => {
                     self.app.merge(rows);
-                    if self.app.message.starts_with("读取监听失败：") {
+                    if self.app.message == SCANNING
+                        || self.app.message.starts_with("读取监听失败：")
+                    {
                         self.app.message.clear();
                     }
                 }
@@ -1972,6 +2111,9 @@ broken
         assert_eq!(boot_age(12_000, &ctx), "0s");
     }
 
+    /// Column header shared by the four synthetic socket tables.
+    const SOCKET_TABLE_HEADER: &str =
+        "sl local_address rem_address st tx_queue tr tm->when retrnsmt uid timeout inode\n";
     /// A `/proc`-like fixture: socket tables, port-to-inode ownership and the
     /// per-process metadata files a real scanner reads, all under one temp dir.
     struct ProcFixture {
@@ -1994,8 +2136,7 @@ broken
             )
             .unwrap();
             fs::write(root.join("uptime"), "1000.00 900.00\n").unwrap();
-            let header =
-                "sl local_address rem_address st tx_queue tr tm->when retrnsmt uid timeout inode\n";
+            let header = SOCKET_TABLE_HEADER;
             // Listening TCP 8080 (owned by pid 4242), a non-listening TCP entry
             // that must be ignored, and listening UDP 5353 (pid 4343).
             fs::write(
@@ -2080,6 +2221,125 @@ broken
             let _ = fs::remove_dir_all(&self.root);
         }
     }
+
+    #[test]
+    fn cached_scan_skips_the_fd_walk_but_reads_details_every_refresh() {
+        let fixture = ProcFixture::new();
+        let mut cache = ScanCache::default();
+        let first = cache.scan_at(&fixture.root, &fixture.passwd).unwrap();
+        assert_eq!(cache.full_scans, 1);
+        let tcp = |rows: &[Listener]| rows.iter().find(|row| row.port == 8080).unwrap().clone();
+        assert_eq!(tcp(&first).process, "fixture-tcp");
+        // The listened set is unchanged, so the second refresh must reuse the
+        // validated owner, while process details are re-read from /proc.
+        fs::write(fixture.root.join("4242/comm"), "fixture-renamed\n").unwrap();
+        fs::write(
+            fixture.root.join("4242/cmdline"),
+            b"fixture-renamed\0--new\0",
+        )
+        .unwrap();
+        let second = cache.scan_at(&fixture.root, &fixture.passwd).unwrap();
+        assert_eq!(
+            cache.full_scans, 1,
+            "unchanged listen set rescanned fd tables"
+        );
+        assert_eq!(tcp(&second).process, "fixture-renamed");
+        assert_eq!(tcp(&second).command, "fixture-renamed --new");
+        assert_eq!(tcp(&second).pid, Some(4242));
+    }
+
+    #[test]
+    fn cached_scan_falls_back_when_the_owner_fd_moves() {
+        let fixture = ProcFixture::new();
+        let mut cache = ScanCache::default();
+        cache.scan_at(&fixture.root, &fixture.passwd).unwrap();
+        assert_eq!(cache.full_scans, 1);
+        // Same process, same socket, different fd number: the cached
+        // `/proc/<pid>/fd/3` no longer resolves, so a full walk must run.
+        fs::remove_file(fixture.root.join("4242/fd/3")).unwrap();
+        std::os::unix::fs::symlink("socket:[42]", fixture.root.join("4242/fd/7")).unwrap();
+        let rows = cache.scan_at(&fixture.root, &fixture.passwd).unwrap();
+        assert_eq!(cache.full_scans, 2);
+        assert!(rows
+            .iter()
+            .any(|row| row.port == 8080 && row.pid == Some(4242)));
+        match cache.owners.get(&42) {
+            Some(Some(owner)) => {
+                assert_eq!(owner.pid, 4242);
+                assert_eq!(owner.fd, 7);
+            }
+            other => panic!("cached owner not refreshed: {other:?}"),
+        }
+        cache.scan_at(&fixture.root, &fixture.passwd).unwrap();
+        assert_eq!(cache.full_scans, 2, "refreshed owner must be reusable");
+    }
+
+    #[test]
+    fn cached_scan_rescans_only_when_the_listen_set_changes() {
+        let fixture = ProcFixture::new();
+        let mut cache = ScanCache::default();
+        cache.scan_at(&fixture.root, &fixture.passwd).unwrap();
+        assert_eq!(cache.full_scans, 1);
+        // A listener disappears: every remaining inode is still cached, so no
+        // fd walk is needed, and the row must be gone from the result.
+        fs::write(fixture.root.join("net/udp"), SOCKET_TABLE_HEADER).unwrap();
+        let rows = cache.scan_at(&fixture.root, &fixture.passwd).unwrap();
+        assert_eq!(cache.full_scans, 1);
+        assert!(!rows.iter().any(|row| row.port == 5353));
+        // A new listener inode was never seen: one full walk resolves it.
+        let mut tcp = fs::read_to_string(fixture.root.join("net/tcp")).unwrap();
+        tcp.push_str(
+            " 3: 0100007F:2382 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 99\n",
+        );
+        fs::write(fixture.root.join("net/tcp"), tcp).unwrap();
+        let euid = unsafe { libc::geteuid() };
+        ProcFixture::process(
+            &fixture.root,
+            euid,
+            4545,
+            "new-listener",
+            &["new-listener"],
+            900,
+            99,
+        );
+        let rows = cache.scan_at(&fixture.root, &fixture.passwd).unwrap();
+        assert_eq!(cache.full_scans, 2);
+        assert!(rows
+            .iter()
+            .any(|row| row.port == 9090 && row.pid == Some(4545)));
+    }
+
+    #[test]
+    fn ownerless_listeners_are_rechecked_periodically_not_every_refresh() {
+        if unsafe { libc::geteuid() } == 0 {
+            return; // root ignores the permission used to hide the owner
+        }
+        let fixture = ProcFixture::new();
+        let mut cache = ScanCache::default();
+        let fd_dir = fixture.root.join("4242/fd");
+        let mut perms = fs::metadata(&fd_dir).unwrap().permissions();
+        std::os::unix::fs::PermissionsExt::set_mode(&mut perms, 0o000);
+        fs::set_permissions(&fd_dir, perms).unwrap();
+        let rows = cache.scan_at(&fixture.root, &fixture.passwd).unwrap();
+        assert_eq!(cache.full_scans, 1);
+        assert!(rows
+            .iter()
+            .any(|row| row.port == 8080 && row.pid.is_none() && row.process == "系统"));
+        // The owner is unreadable, so no readlink can revalidate it; the cached
+        // "no visible owner" answer is trusted until the periodic full walk.
+        cache.scan_at(&fixture.root, &fixture.passwd).unwrap();
+        assert_eq!(cache.full_scans, 1);
+        let mut perms = fs::metadata(&fd_dir).unwrap().permissions();
+        std::os::unix::fs::PermissionsExt::set_mode(&mut perms, 0o755);
+        fs::set_permissions(&fd_dir, perms).unwrap();
+        cache.full_scan_at = Some(Instant::now() - OWNERLESS_RECHECK);
+        let rows = cache.scan_at(&fixture.root, &fixture.passwd).unwrap();
+        assert_eq!(cache.full_scans, 2);
+        assert!(rows
+            .iter()
+            .any(|row| row.port == 8080 && row.pid == Some(4242)));
+    }
+
     #[test]
     fn json_fixture_keeps_contract_fields_and_never_clips() {
         let fixture = ProcFixture::new();
@@ -2141,5 +2401,55 @@ broken
         assert!(!interactive(false, true));
         assert!(!interactive(true, false));
         assert!(!interactive(false, false));
+    }
+    fn listener(port: u16) -> Listener {
+        Listener {
+            protocol: "TCP".into(),
+            address: "127.0.0.1".into(),
+            port,
+            pid: Some(i32::from(port)),
+            process: "fixture".into(),
+            command: "fixture".into(),
+            user: "me".into(),
+            age: "1s".into(),
+            inode: u64::from(port),
+            start_ticks: Some(1),
+            uid: Some(unsafe { libc::geteuid() }),
+            cwd: "/tmp".into(),
+            parent: None,
+            docker: String::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn opening_ports_paints_before_the_first_scan_lands() {
+        let mut screen = Screen::new(&[]);
+        // The constructor returns before the /proc walk finishes: the shell can
+        // paint immediately and rows arrive over the refresh channel.
+        assert!(screen.app.rows.is_empty());
+        assert_eq!(screen.app.message, SCANNING);
+        assert!(
+            screen.job.is_some(),
+            "the first scan must run in the background"
+        );
+        screen.suspend();
+    }
+
+    #[tokio::test]
+    async fn scan_result_clears_the_scanning_notice_and_returns_the_cache() {
+        let mut screen = Screen::new(&[]);
+        let cache = ScanCache {
+            full_scans: 7,
+            ..ScanCache::default()
+        };
+        screen
+            .tx
+            .send((cache, Ok(vec![listener(8080)])))
+            .await
+            .unwrap();
+        screen.changed().await;
+        assert!(screen.app.message.is_empty());
+        assert_eq!(screen.app.rows.len(), 1);
+        assert_eq!(screen.cache.full_scans, 7, "cache must survive a scan");
     }
 }
