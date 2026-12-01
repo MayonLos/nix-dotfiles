@@ -128,11 +128,58 @@
           inactive_colors=${serialize activeColors}
         '';
       migrate = pkgs.writeText "qt6ct-migrate.py" (builtins.readFile ./resources/qt/migrate-qt6ct.py);
+      coreutils = "${pkgs.coreutils}/bin";
+      # Creation is a one-time seed: check the target first and only then pay
+      # for Python and the symlink guard. Checking afterwards is equivalent
+      # because a present regular file is left untouched by both steps.
       safeSeed =
         target: source:
         lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          if run ${pkgs.python3}/bin/python3 ${migrate} --safe-destination ${lib.escapeShellArg target}; then
+          if [ ! -e "${target}" ] \
+            && run ${pkgs.python3}/bin/python3 ${migrate} --safe-destination "${target}"; then
             ${seedFile.mkScript target { inherit source; }}
+          fi
+        '';
+      # The migrations are a pure fixed point of the generation-controlled
+      # arguments and the GUI-owned file bytes. Keep a runtime cache of both so
+      # an unchanged file does not spawn Python on every activation; any edit
+      # through the GUI changes the hash, and a new generation changes the
+      # fingerprint, so the repair still runs when it can do something.
+      guardedMigration =
+        {
+          name,
+          after,
+          target,
+          args,
+          command,
+        }:
+        let
+          fingerprint = builtins.hashString "sha256" (
+            lib.concatStringsSep "\n" (
+              map toString (
+                [
+                  migrate
+                  target
+                ]
+                ++ args
+              )
+            )
+          );
+        in
+        lib.hm.dag.entryAfter after ''
+          state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/nix-dotfiles/activation"
+          stamp="$state_dir/${name}"
+          want='${fingerprint}'
+          target="${target}"
+          have="$want:$(${coreutils}/sha256sum -- "$target" 2>/dev/null | ${coreutils}/cut -d' ' -f1 || true)"
+          if [ -f "$target" ] && [ -f "$stamp" ] && [ "$(${coreutils}/cat "$stamp")" = "$have" ]; then
+            :
+          else
+            ${command}
+            if [ -f "$target" ] && [ -z "''${DRY_RUN:-}" ]; then
+              run ${coreutils}/mkdir -p "$state_dir"
+              printf '%s\n' "$want:$(${coreutils}/sha256sum -- "$target" | ${coreutils}/cut -d' ' -f1)" > "$stamp"
+            fi
           fi
         '';
     in
@@ -141,12 +188,37 @@
       seedQt5ctConfig = safeSeed qt5ctConfig mkQt5ctConf;
       # The palette argument repairs a dangling colors/noctalia.conf left by
       # Noctalia's reversible Qt template; other paths stay a user choice.
-      migrateQt6ctFonts = lib.hm.dag.entryAfter [ "seedQt6ctConfig" ] ''
-        run ${pkgs.python3}/bin/python3 ${migrate} ${lib.escapeShellArg qt6ctConfig} ${lib.escapeShellArg stylesheet} ${lib.escapeShellArg desktop.iconTheme} ${lib.escapeShellArg palette.fonts.sans} ${lib.escapeShellArg palette.fonts.mono} ${lib.escapeShellArg colorScheme}
-      '';
-      migrateQt5ct = lib.hm.dag.entryAfter [ "seedQt5ctConfig" ] ''
-        run ${pkgs.python3}/bin/python3 ${migrate} --qt5ct ${lib.escapeShellArg qt5ctConfig} ${lib.escapeShellArg stylesheet} ${lib.escapeShellArg desktop.iconTheme} ${lib.escapeShellArg palette.fonts.sans} ${lib.escapeShellArg palette.fonts.mono} ${lib.escapeShellArg colorScheme}
-      '';
+      migrateQt6ctFonts = guardedMigration {
+        name = "qt6ct-migration";
+        after = [ "seedQt6ctConfig" ];
+        target = qt6ctConfig;
+        args = [
+          stylesheet
+          desktop.iconTheme
+          palette.fonts.sans
+          palette.fonts.mono
+          colorScheme
+        ];
+        command = ''
+          run ${pkgs.python3}/bin/python3 ${migrate} ${qt6ctConfig} ${lib.escapeShellArg stylesheet} ${lib.escapeShellArg desktop.iconTheme} ${lib.escapeShellArg palette.fonts.sans} ${lib.escapeShellArg palette.fonts.mono} ${lib.escapeShellArg colorScheme}
+        '';
+      };
+      migrateQt5ct = guardedMigration {
+        name = "qt5ct-migration";
+        after = [ "seedQt5ctConfig" ];
+        target = qt5ctConfig;
+        args = [
+          "--qt5ct"
+          stylesheet
+          desktop.iconTheme
+          palette.fonts.sans
+          palette.fonts.mono
+          colorScheme
+        ];
+        command = ''
+          run ${pkgs.python3}/bin/python3 ${migrate} --qt5ct ${qt5ctConfig} ${lib.escapeShellArg stylesheet} ${lib.escapeShellArg desktop.iconTheme} ${lib.escapeShellArg palette.fonts.sans} ${lib.escapeShellArg palette.fonts.mono} ${lib.escapeShellArg colorScheme}
+        '';
+      };
       seedQt6ctPalette = safeSeed colorScheme initialPalette;
     };
 }
