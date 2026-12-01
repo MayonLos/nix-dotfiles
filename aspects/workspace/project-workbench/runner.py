@@ -9,7 +9,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from typing import NoReturn
+from typing import Any, NoReturn
 
 
 VIEWS = ("terminal", "editor", "files", "workspace")
@@ -31,7 +31,7 @@ def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
     return options, command
 
 
-def load_projects(path: str) -> dict[str, dict[str, str]]:
+def load_projects(path: str) -> dict[str, dict[str, Any]]:
     try:
         with open(path, encoding="utf-8") as source:
             projects = json.load(source)
@@ -39,6 +39,19 @@ def load_projects(path: str) -> dict[str, dict[str, str]]:
         fail(f"cannot read project registry: {error}")
     if not isinstance(projects, dict):
         fail("project registry must be an object")
+    for project_id, project in projects.items():
+        # `list` is the launcher's own subcommand, so such a project could never
+        # be selected. Reject a malformed registry instead of shadowing it.
+        if not isinstance(project_id, str) or not project_id or project_id == "list":
+            fail("project registry contains an id that cannot be addressed")
+        if not isinstance(project, dict):
+            fail(f"project '{project_id}' is not an object")
+        if not isinstance(project.get("directory"), str):
+            fail(f"project '{project_id}' has no string directory")
+        if not isinstance(project.get("label"), str):
+            fail(f"project '{project_id}' has no string label")
+        if "workspace" in project and not isinstance(project["workspace"], bool):
+            fail(f"project '{project_id}' has a non-boolean workspace flag")
     return projects
 
 

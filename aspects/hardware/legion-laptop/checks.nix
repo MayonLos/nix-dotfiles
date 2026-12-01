@@ -19,6 +19,46 @@ in
     assert builtins.elem "legion-conservation" nixos.users.users.mayon.extraGroups;
     assert pkgs.lib.hasInfix "DRIVER==\"ideapad_acpi\"" nixos.services.udev.extraRules;
     assert pkgs.lib.hasInfix "chmod g+w /sys%p/conservation_mode" nixos.services.udev.extraRules;
+    # NVIDIA power/PRIME policy. The runtime D3 behaviour comes from the locked
+    # 595 open modules, not from this option; keep the declaration and the
+    # module parameters the driver actually receives under test.
+    assert nixos.hardware.nvidia.open;
+    assert nixos.hardware.nvidia.modesetting.enable;
+    assert nixos.hardware.nvidia.powerManagement.enable;
+    assert !nixos.hardware.nvidia.powerManagement.finegrained;
+    assert nixos.hardware.nvidia.powerManagement.kernelSuspendNotifier;
+    assert pkgs.lib.versionAtLeast nixos.hardware.nvidia.package.version "595";
+    assert nixos.hardware.nvidia.dynamicBoost.enable;
+    assert nixos.systemd.services ? nvidia-powerd;
+    assert nixos.hardware.nvidia.nvidiaPersistenced;
+    assert nixos.hardware.nvidia.prime.offload.enable;
+    assert nixos.hardware.nvidia.prime.offload.enableOffloadCmd;
+    assert nixos.hardware.nvidia.prime.intelBusId != "";
+    assert nixos.hardware.nvidia.prime.nvidiaBusId != "";
+    assert nixos.hardware.nvidia.prime.intelBusId != nixos.hardware.nvidia.prime.nvidiaBusId;
+    assert nixos.hardware.nvidia-container-toolkit.enable;
+    assert pkgs.lib.hasInfix "NVreg_PreserveVideoMemoryAllocations=1" nixos.boot.extraModprobeConfig;
+    assert pkgs.lib.hasInfix "NVreg_UseKernelSuspendNotifiers=1" nixos.boot.extraModprobeConfig;
+    assert pkgs.lib.hasInfix "nvidia-drm fbdev=1 modeset=1" nixos.boot.extraModprobeConfig;
+    # Intel media stack must stay available for VA-API on the iGPU.
+    assert pkgs.lib.any (
+      p: (p.pname or "") == "intel-media-driver"
+    ) nixos.hardware.graphics.extraPackages;
+    assert pkgs.lib.any (p: (p.pname or "") == "vpl-gpu-rt") nixos.hardware.graphics.extraPackages;
+    # Narrow power/thermal policy: thermald, PPD, upower and one OOM policy.
+    assert nixos.services.thermald.enable;
+    assert nixos.services.upower.enable;
+    assert nixos.powerManagement.enable;
+    assert nixos.services.earlyoom.enable;
+    assert nixos.services.earlyoom.freeMemThreshold == 5;
+    assert nixos.services.earlyoom.freeSwapThreshold == 10;
+    assert !nixos.systemd.oomd.enable;
+    assert nixos.zramSwap.enable;
+    assert nixos.boot.kernel.sysctl."vm.swappiness" == 100;
+    assert nixos.boot.kernel.sysctl."vm.page-cluster" == 0;
+    assert nixos.nix.settings.max-jobs == 2;
+    assert nixos.nix.settings.cores == 8;
+    assert builtins.elem "legion_laptop" nixos.boot.kernelModules;
     pkgs.runCommand "legion-conservation-check" { } ''
       mkdir -p "$TMPDIR/sys/device"
       substitute ${tool}/bin/legion-conservation "$TMPDIR/tool" \

@@ -7,7 +7,9 @@ _: {
       projects = user.workspaceProjects;
       safeId = id: builtins.match "[a-z0-9][a-z0-9-]*" id != null;
     in
-    assert builtins.all safeId (builtins.attrNames projects);
+    assert
+      builtins.all (id: safeId id && id != "list") (builtins.attrNames projects)
+      || throw "project-workbench: project ids must match [a-z0-9][a-z0-9-]* and may not be 'list'";
     {
       homeManager =
         {
