@@ -23,7 +23,10 @@ mayon-voice llm-check    # 本地 LLM 后处理诊断（可选；不写配置）
 
 `start`/`stop` 幂等；识别期间不允许开始第二次录音。`toggle` 在 500ms 内重复收到时忽略并刷新防抖窗口，长按持续重复不会反复开启/结束；显式 `start` / `stop` 不经过防抖。识别期间的再次操作只发送一次“正在识别”提示，完成后重置。录音最长默认 120 秒（可设 1–600），
 单次识别最长等待 120 秒，超时释放引擎并报错。默认输入设备由 PipeWire 选择，16kHz/mono/PCM16；`input_device` 可设 PipeWire target 名称。
-worker 用 WebRTC VAD 丢弃静音，SenseVoice/Paraformer 模型首次识别加载、后续复用，空闲 600 秒退出并释放模型。
+worker 用 WebRTC VAD 丢弃静音。daemon 在开始录音时向 worker 发 `warm` 请求，SenseVoice/Paraformer
+的 Python 启动、依赖导入与模型加载和录音并行，停止录音后只剩解码；模型后续复用，空闲 600 秒退出并释放模型。
+预加载失败不打断录音，错误仍在识别阶段按原路径报告；如果首次录音没有语音，模型已加载但不会推理。
+结束录音时对 `pw-record` 退出的轮询从 10 ms 收到 2 ms，`stop` 与“识别中”切换更早返回。
 daemon 空闲时用 `poll(2)` 等待 control socket（不再每 20 ms 轮询），命令到达立即唤醒；
 只有录音/识别期间才按 20 ms 检查录音子进程和完成通道。
 Whisper CLI 是兼容路径，每次识别新建进程并加载模型，不常驻复用；其 warm 指标最多
@@ -158,6 +161,26 @@ python3 tests/notifications.py target/debug/mayon-voice # 需要 dbus-next；自
 进程测试只用私有 runtime 与替身录音/引擎，不连接真实 PipeWire、Fcitx 或桌面。
 包含命令幂等、识别期间拒绝重复录音、权限与删除、空闲释放、真实 fd3 传递。
 隔离基准与桌面截图不等于应用配置或真实麦克风验收。
+
+### 性能测量（2026-12-01）
+
+真实 SenseVoice int8 模型（229 MB，`models/sensevoice`）与模型自带 `test_wavs/zh.wav`；私有
+runtime 里的替身 `pw-record` 按实时回放该 wav，替身 `busctl`/`notify-send`，release 构建，
+每项 6 次取中位数：
+
+| 指标 | 改动前 | 改动后 |
+|---|---|---|
+| 停止录音→完成（daemon 首次识别，2.2 s 录音） | 738 ms | 42 ms |
+| 停止录音→完成（模型已加载） | 48 ms | 42 ms |
+| `stop` 命令响应 | 10.4 ms | 3.4 ms |
+| daemon 空闲 10 s 唤醒 | 0 | 0 |
+
+单进程 Python worker：解释器+import 约 37 ms；`warm` 请求（导入 `sherpa_onnx`/`numpy`/
+`webrtcvad` 并加载模型）约 685 ms，现在与录音并行；5.6 s 真实语音 warm 解码约 65 ms，首次解码
+已与后续相同；120 s 音频 WAV 读取 0.36 ms、VAD 9.2 ms，均不是瓶颈因而未改。worker 常驻 RSS
+峰值约 480 MB，由 int8 模型与 onnxruntime 决定。通知与 Fcitx 提交各自是一次 `busctl`/`notify-send`
+进程调用，通知在独立线程异步执行、不阻塞 control socket，本次未改。真实麦克风、PipeWire 录音
+链路、Fcitx 实机提交与通知服务仍需桌面环境验证。
 
 `mayon-tools voice` 状态页的 `/` 使用共享中文、全拼、首字母和大小写不敏感多词 AND 过滤；
 输入立即生效，Enter 保留结果，输入中 Esc 恢复打开前过滤，列表 Esc 先清过滤再退出。
