@@ -20,7 +20,6 @@ Clash client or the shared toolbox.
 | [nix](crates/nix/README.md) | `mayon-nix` | `pkgs.mayonTui.tools` (with the toolbox) |
 | [mcp](crates/mcp/README.md) | `mayon-mcp` | `pkgs.mayonTui.tools` (with the toolbox) |
 | [notes](crates/notes/README.md) | `mayon-notes` | `pkgs.mayonTui.tools` (with the toolbox) |
-| [ai](crates/ai/README.md) | `mayon-ai` | `pkgs.mayonTui.tools` (with the toolbox) |
 | [net](crates/net/README.md) | `mayon-net` | `pkgs.mayonTui.tools` (with the toolbox) |
 | [backup](crates/backup/README.md) | `mayon-backup` | `pkgs.mayonTui.tools` (with the toolbox) |
 | docker / ports / serial / keys / voice | toolbox pages and CLI subcommands (`--json` for ports/docker) | existing features include mayon-tools |

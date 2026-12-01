@@ -973,21 +973,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mayon-ai"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "crossterm 0.29.0",
- "futures-util",
- "mayon-ui",
- "ratatui",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
 name = "mayon-backup"
 version = "0.1.0"
 dependencies = [

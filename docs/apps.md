@@ -168,7 +168,7 @@ checks: []
 | MATLAB | 保留课程/工具箱/Simulink 工作流；Python 科学计算不保证等价。 |
 | Octave | 2026-11-23 按用户要求重新安装：`pkgs.octaveFull`（Qt 5 GUI），用于 .m 课程和免登录的快速启动。nixpkgs 的 `octaveFull` 只比 `octave` 多 GUI，不包含 62 个 `octavePackages` 工具箱；需要 signal/control 等 toolbox 时在 [science feature](../aspects/apps/science/README.md) 里改用 `octaveFull.withPackages`，它们针对该 Octave 本地编译。GUI 由 qt5ct 读取共享 One Dark palette。 |
 | CUDA toolkit / cuDNN | 继续放 `.#cuda`，不迁入全局。重复 nvcc 声明已经精简，不把共享闭包去重说成额外释放空间。 |
-| llama.cpp（CUDA） | 新增 [local-inference](../aspects/dev/local-inference/README.md)，只在 `mayon@nixos-btw` 绑定选择，不进 bundle。CUDA 构建不在任何二进制缓存里，nixpkgs pin 变化会重编；模型是用户数据。服务器角色不继承。 |
+| llama.cpp（CUDA） | 2026-12-01 按用户要求清理：移除 `local-inference` aspect（CUDA llama.cpp）与本地 AI 实验数据；模型与项目数据已删除，不再随系统安装。 |
 | sccache / mold | 只进 `nix develop` 默认 shell：`RUSTC_WRAPPER=sccache`（缓存库/proc-macro crate，最终 bin crate 按设计不缓存）、`CARGO_INCREMENTAL=0`、原生目标 `-fuse-ld=mold` 负责链接。nix 构建在沙箱内，不经过这两个缓存。实测 C 与 Rust 库 crate 都是首次 miss、再次 hit。 |
 | 容器 GPU | 硬件功能开机生成 CDI spec，并把 Docker 的 CDI 开关同时交给 rootful/rootless daemon；容器用 `--device nvidia.com/gpu=all`。设备节点与 `video` 组仍是前提。 |
 | ARM GCC / 交叉 GDB | 保留 STM32 编译调试；与主机 Clang/GDB 分工。 |

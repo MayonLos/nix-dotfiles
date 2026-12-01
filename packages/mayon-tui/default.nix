@@ -51,7 +51,7 @@ pkgs.rustPlatform.buildRustPackage {
   postInstall = ''
     # The tools output shares one wrapped PATH; nix is only used by mayon-nix,
     # the other binaries ignore it.
-    for pair in "clash clashtui-mayon" "tools mayon-tools" "tools mayon-doctor" "tools mayon-git" "tools mayon-nix" "tools mayon-mcp" "tools mayon-notes" "tools mayon-ai" "tools mayon-net" "tools mayon-backup"; do
+    for pair in "clash clashtui-mayon" "tools mayon-tools" "tools mayon-doctor" "tools mayon-git" "tools mayon-nix" "tools mayon-mcp" "tools mayon-notes" "tools mayon-net" "tools mayon-backup"; do
       read -r output binary <<< "$pair"
       destination="''${!output}"
       mkdir -p "$destination/bin"

@@ -21,7 +21,6 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 | 系统总览 | `mayon-nix [--json]` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
 | MCP | `mayon-mcp` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
 | 笔记 | `mayon-notes [--vault PATH]` | — | 随 `pkgs.mayonTui.tools` 安装 | 只读 vault；inbox 日记追加 |
-| 本地 AI | `mayon-ai [--check\|--ask]` | — | 随 `pkgs.mayonTui.tools` 安装 | 只读 `~/.config/mayon-ai/config.toml` |
 | 网络诊断 | `mayon-net [--json]` | — | 随 `pkgs.mayonTui.tools` 安装 | 无 |
 | 备份概览 | `mayon-backup [--json]` | — | 随 `pkgs.mayonTui.tools` 安装 | 只读 `~/.config/mayon-backup/config.toml` |
 | Bilibili | `bilitui-mayon` | `Super+Shift+B` | `pkgs.bilitui` | `~/.local/share/bilitui/`、`~/.config/bilitui/`、`~/Videos/Bilibili/` |
@@ -63,10 +62,6 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 ## 笔记（mayon-notes）
 
 `mayon-notes` 浏览 `~/Documents/notes/learning`（`--vault PATH` 覆盖）：按 mtime 排序、拼音/首字母搜索、markdown 纯文本预览、`[[..]]` 反向链接、`$EDITOR` 打开当前笔记；唯一写操作是向配置的 inbox 追加当天日记，inbox 不存在时拒绝而不是新建。`~/.config/mayon-notes/config.toml` 只读，程序不创建/改写。实现与测试在 `packages/mayon-tui/crates/notes/`。
-
-## 本地 AI（mayon-ai）
-
-`mayon-ai` 连接用户自己启动的本机 llama.cpp `llama-server`（OpenAI 兼容）：校验 `/v1/models`、流式多轮对话、Esc 取消、`wl-copy` 复制最后回答，`--check`/`--ask` 提供非交互诊断与提问。只读 `~/.config/mayon-ai/config.toml`，不写历史/缓存，不发 API key，无遥测；服务未启动时给出中文错误与启动建议。见 `packages/mayon-tui/crates/ai/README.md`。
 
 ## 网络诊断（mayon-net）
 
