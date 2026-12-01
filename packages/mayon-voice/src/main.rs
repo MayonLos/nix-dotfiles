@@ -64,6 +64,8 @@ struct TranscribeRequest<'a> {
     wav: &'a Path,
     hotwords: &'a [String],
 }
+/// Static warm request; see `Engine::warm`.
+const WARM_REQUEST: &[u8] = b"{\"warm\":true}\n";
 fn write_transcribe_request<W: Write>(
     out: &mut W,
     wav: &Path,
@@ -105,9 +107,20 @@ impl Engine {
             line: String::new(),
         })
     }
-    fn transcribe(&mut self, wav: &Path, hotwords: &[String]) -> Result<String> {
-        write_transcribe_request(&mut self.input, wav, hotwords)?;
+    /// Ask the worker to load the recognizer now. The daemon sends this when
+    /// recording starts so the first use pays Python start-up and the model
+    /// load while the user is still speaking, not after the stop command.
+    fn warm(&mut self) -> Result<()> {
+        // Static bytes: the warm request has no interpolated data.
+        self.input.write_all(WARM_REQUEST)?;
         self.input.flush()?;
+        let value = self.read_response()?;
+        if value.get("error").is_some_and(|error| !error.is_null()) {
+            return Err("本地引擎预加载失败".into());
+        }
+        Ok(())
+    }
+    fn read_response(&mut self) -> Result<Value> {
         let mut readiness = libc::pollfd {
             fd: self.output.get_ref().as_raw_fd(),
             events: libc::POLLIN,
@@ -121,7 +134,12 @@ impl Engine {
             .by_ref()
             .take(1024 * 1024)
             .read_line(&mut self.line)?;
-        let value: Value = serde_json::from_str(&self.line)?;
+        Ok(serde_json::from_str(&self.line)?)
+    }
+    fn transcribe(&mut self, wav: &Path, hotwords: &[String]) -> Result<String> {
+        write_transcribe_request(&mut self.input, wav, hotwords)?;
+        self.input.flush()?;
+        let value = self.read_response()?;
         if value.get("error").is_some_and(|e| !e.is_null()) {
             return Err("识别引擎失败；请检查模型和配置".into());
         }
@@ -312,6 +330,11 @@ fn start_recording(c: &Config, wav: &Path) -> Result<Child> {
         .stderr(Stdio::null())
         .spawn()?)
 }
+/// Recorders normally flush and exit within a few milliseconds of SIGINT, so
+/// poll quickly: the stop command and the "识别中" transition are on the
+/// stop-to-result path. The 2 s deadline still bounds a stuck recorder and the
+/// interval is constant, so a live recorder costs only a few wakeups.
+const RECORDER_STOP_POLL: Duration = Duration::from_millis(2);
 fn stop_recording(child: &mut Child) -> Result<()> {
     unsafe {
         libc::kill(child.id() as i32, libc::SIGINT);
@@ -323,7 +346,7 @@ fn stop_recording(child: &mut Child) -> Result<()> {
             let _ = child.wait();
             return Err("录音程序未及时退出".into());
         }
-        thread::sleep(Duration::from_millis(10));
+        thread::sleep(RECORDER_STOP_POLL);
     }
     Ok(())
 }
@@ -397,6 +420,13 @@ struct ToggleDebounce {
     last: Option<Instant>,
     transcribing_notified: bool,
 }
+/// Work handed to the engine thread. `Warm` is sent as soon as a recording
+/// starts so the first model load overlaps the recording instead of the
+/// stop-to-result path; it is a no-op once the worker already exists.
+enum Job {
+    Warm,
+    Transcribe(PathBuf, String),
+}
 impl ToggleDebounce {
     fn accept(&mut self, now: Instant) -> bool {
         let accept = self
@@ -446,29 +476,44 @@ fn daemon() -> Result<()> {
     socket.set_nonblocking(true)?;
     let mut status = Status::new(&config);
     let mut capture: Option<Capture> = None;
-    let (tasks, rx) = mpsc::channel::<(PathBuf, String)>();
+    let (tasks, rx) = mpsc::channel::<Job>();
     let (results, completed) = mpsc::channel::<std::result::Result<String, String>>();
     let c = config.clone();
     let llm_config = llm.clone();
     let worker = thread::spawn(move || {
         let mut engine: Option<Engine> = None;
-        for (wav, focus) in rx {
-            let result = (|| -> Result<String> {
-                if engine.is_none() {
-                    engine = Some(Engine::launch(&c)?);
+        for job in rx {
+            match job {
+                Job::Warm => {
+                    if engine.is_none() {
+                        if let Ok(mut candidate) = Engine::launch(&c) {
+                            // A pre-warm failure stays invisible here: the
+                            // transcription retries the load and reports the
+                            // error through status/notification as before.
+                            let _ = candidate.warm();
+                            engine = Some(candidate);
+                        }
+                    }
                 }
-                let text = engine
-                    .as_mut()
-                    .ok_or("engine")?
-                    .transcribe(&wav, &c.hotwords)?;
-                let text = postprocess(&text, &c, llm_config.as_ref());
-                deliver(&text, &c.delivery, &focus)
-            })();
-            let _ = fs::remove_file(wav);
-            if result.is_err() {
-                engine = None;
+                Job::Transcribe(wav, focus) => {
+                    let result = (|| -> Result<String> {
+                        if engine.is_none() {
+                            engine = Some(Engine::launch(&c)?);
+                        }
+                        let text = engine
+                            .as_mut()
+                            .ok_or("engine")?
+                            .transcribe(&wav, &c.hotwords)?;
+                        let text = postprocess(&text, &c, llm_config.as_ref());
+                        deliver(&text, &c.delivery, &focus)
+                    })();
+                    let _ = fs::remove_file(wav);
+                    if result.is_err() {
+                        engine = None;
+                    }
+                    let _ = results.send(result.map_err(|e| e.to_string()));
+                }
             }
-            let _ = results.send(result.map_err(|e| e.to_string()));
         }
     });
     let mut last = Instant::now();
@@ -546,6 +591,10 @@ fn daemon() -> Result<()> {
                                 .join(format!("capture-{}-{sequence}.wav", std::process::id()));
                             match start_recording(&config, &wav) {
                                 Ok(child) => {
+                                    // Start the model load while the user is
+                                    // speaking; this is the only first-use cost
+                                    // that would otherwise sit after `stop`.
+                                    let _ = tasks.send(Job::Warm);
                                     capture = Some(Capture {
                                         child,
                                         wav,
@@ -607,7 +656,7 @@ fn daemon() -> Result<()> {
 fn finish(
     capture: &mut Option<Capture>,
     status: &mut Status,
-    tasks: &mpsc::Sender<(PathBuf, String)>,
+    tasks: &mpsc::Sender<Job>,
 ) -> Result<()> {
     if let Some(mut recording) = capture.take() {
         if stop_recording(&mut recording.child).is_err() {
@@ -621,7 +670,7 @@ fn finish(
         let focus = std::mem::take(&mut recording.focus);
         status.phase = "transcribing".into();
         notify("识别中 · 本地模型");
-        tasks.send((wav, focus))?;
+        tasks.send(Job::Transcribe(wav, focus))?;
     }
     Ok(())
 }
@@ -797,6 +846,24 @@ mod tests {
         assert_eq!(deliver(" \n", "auto", "").unwrap(), "silence");
     }
     #[test]
+    fn stopping_the_recorder_returns_without_the_old_sleep_interval() {
+        let mut child = Command::new("sleep").arg("30").spawn().unwrap();
+        let started = Instant::now();
+        stop_recording(&mut child).unwrap();
+        // `sleep` exits on SIGINT; only the polling interval bounds this.
+        assert!(started.elapsed() < Duration::from_millis(500));
+    }
+    #[test]
+    fn warm_request_uses_the_worker_warm_contract() {
+        // The daemon writes these exact bytes so the worker's JSON-lines
+        // reader recognizes a pre-warm request without any allocation.
+        assert_eq!(
+            serde_json::from_slice::<Value>(WARM_REQUEST).unwrap(),
+            json!({"warm": true})
+        );
+        assert!(WARM_REQUEST.ends_with(b"\n"));
+    }
+    #[test]
     fn transcribe_request_keeps_the_worker_json_contract() {
         let mut bytes = Vec::new();
         write_transcribe_request(
@@ -842,11 +909,13 @@ mod tests {
             focus: "token".into(),
         });
         let mut status = Status::new(&Config::default());
-        let (tasks, rx) = mpsc::channel::<(PathBuf, String)>();
+        let (tasks, rx) = mpsc::channel::<Job>();
         finish(&mut capture, &mut status, &tasks).unwrap();
         assert!(capture.is_none());
         assert_eq!(status.phase, "transcribing");
-        let (path, focus) = rx.try_recv().unwrap();
+        let Job::Transcribe(path, focus) = rx.try_recv().unwrap() else {
+            panic!("expected a transcription job");
+        };
         assert_eq!(path, wav);
         assert_eq!(focus, "token");
         // The worker owns and deletes the file now; dropping Capture must not.

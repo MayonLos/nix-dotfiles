@@ -1,6 +1,6 @@
 # ASR 与可选文本润色 worker
 
-`worker.py` 通过 JSON Lines 和 Rust daemon 通信。它启动后保留单个 sherpa recognizer；模型只在收到第一条非静音音频时加载，worker 自己不会联网或下载模型。daemon 可直接用 CLI 初始化，也可用 JSON 首行配置，基准脚本使用后者。
+`worker.py` 通过 JSON Lines 和 Rust daemon 通信。它启动后保留单个 sherpa recognizer；daemon 在开始录音时发送 `{"warm":true}` 提前加载模型和依赖，让首次使用的进程启动、导入与模型加载和录音并行；没有 warm 请求时模型仍在第一条非静音音频时加载。worker 自己不会联网或下载模型。daemon 可直接用 CLI 初始化，也可用 JSON 首行配置，基准脚本使用后者。
 
 直接启动：
 
@@ -21,6 +21,16 @@ python3 /path/to/mayon-voice/engine/worker.py --engine sensevoice \
 ```json
 {"wav":"/run/user/1000/mayon-voice/current.wav","hotwords":["NixOS","Neovim"]}
 ```
+
+预加载一行（daemon 在开始录音时发送；sherpa 引擎会加载模型并提前导入 `webrtcvad`/`numpy`，
+`whisper-cli` 只导入依赖、不加载模型）：
+
+```json
+{"warm":true}
+```
+
+成功响应为 `{"text":"","error":null,"warmed":true,"engine":...}`；失败只回给调用方，daemon
+不打断录音，后续识别仍按原路径报告错误。预加载过的全静音音频仍返回空文本且不推理。
 
 输入必须是单声道、16 kHz、PCM16 WAV；worker 不重采样。它用 WebRTC VAD 模式2和30 ms帧检测语音，裁掉长静音边界并保留语流里的停顿；没有 `webrtcvad` 时明确返回 error，不回退成能量阈值。全静音返回 `text:""`、`error:null`，不加载模型。识别结果包含 `elapsed_ms`、`cpu_ms`、`rss_peak_kb`、`speech_ratio` 和 `warnings`。离线 sherpa API 不输出部分文本，因而端到端“首字延迟”要等录音结束后才产生。
 

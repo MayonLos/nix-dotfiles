@@ -116,6 +116,13 @@ class Worker:
             import sherpa_onnx
         except ImportError as exc:
             raise VoiceError("sherpa_onnx Python bindings are unavailable") from exc
+        # Import numpy here as well: ONNX session creation below is the first
+        # user of it, and a pre-warm request should move that cost off the
+        # stop-to-result path together with the model load.
+        try:
+            import numpy  # noqa: F401
+        except ImportError as exc:
+            raise VoiceError("numpy is required by sherpa-onnx") from exc
         threads = int(self.config.get("num_threads", max(1, min(4, os.cpu_count() or 1))))
         provider = self.config.get("provider", "cpu")
         if provider != "cpu":
@@ -134,13 +141,35 @@ class Worker:
             )
         return self.recognizer
 
+    def warm(self) -> None:
+        """Load the recognizer before a recognition needs it.
+
+        The daemon sends this when recording starts, so the first-use Python
+        start-up, sherpa/numpy imports, webrtcvad's `pkg_resources` import and
+        the model load run concurrently with the user speaking instead of
+        after the stop command. Failures are reported to the caller only; the
+        daemon keeps them out of the recording UI and lets the later
+        transcription report the same error as before.
+        """
+        # webrtcvad pulls in pkg_resources, which measured ~60 ms here; it is
+        # needed for every engine (VAD runs before whisper-cli too). A missing
+        # module stays a recognition-time error, exactly as before.
+        try:
+            import webrtcvad  # noqa: F401
+        except ImportError:
+            pass
+        if self.config.get("engine", "sensevoice") == "whisper-cli":
+            # whisper-cli loads its model in a fresh subprocess per request;
+            # there is nothing resident to pre-load here.
+            return
+        self._model()
+
     def recognize(self, request: dict[str, Any]) -> dict[str, Any]:
         wav_path = request.get("wav")
         if not isinstance(wav_path, str):
             raise VoiceError("request requires a WAV path string")
         start = time.perf_counter()
         before = resource.getrusage(resource.RUSAGE_SELF)
-        before_children = resource.getrusage(resource.RUSAGE_CHILDREN)
         before_children = resource.getrusage(resource.RUSAGE_CHILDREN)
         samples, rate = read_wav(wav_path)
         speech, ratio = vad_trim(samples, rate)
@@ -266,6 +295,10 @@ def main() -> int:
                     raise VoiceError("config must be a JSON object")
                 worker.configure(config)
                 response = {"text": "", "error": None, "configured": True,
+                            "engine": worker.config.get("engine", "sensevoice")}
+            elif request.get("warm"):
+                worker.warm()
+                response = {"text": "", "error": None, "warmed": True,
                             "engine": worker.config.get("engine", "sensevoice")}
             else:
                 response = worker.recognize(request)

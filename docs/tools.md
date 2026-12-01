@@ -126,6 +126,7 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 | `mayon-nix --json` | 669.5 ms | 356.2 ms | 两个独立 `nix path-info` 探测并行，不再前后串行 |
 | `mayon-doctor --json` | 13.8 ms | 5.8 ms | 9 项只读检查并行，报告顺序保持固定 |
 | mayon-voice daemon 空闲 | 49 次/s 自愿上下文切换 | 0 次/s | 空闲时用 `poll(2)` 等 socket，不再 20 ms 轮询 |
+| mayon-voice 首次识别（私有 runtime，停止录音→完成，2.2 s 录音） | 738 ms | 42 ms | 录音开始即预加载模型；结束录音轮询从 10 ms 收到 2 ms |
 
 mayon-voice 的采样来自私有 runtime 的独立 daemon：10 秒窗口读 `/proc/<pid>/status` 的
 `voluntary_ctxt_switches`，CPU tick 从 1 降到 0；录音/识别期间的检查间隔与行为不变。

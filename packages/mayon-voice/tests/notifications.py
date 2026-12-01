@@ -119,7 +119,13 @@ while True:output.writeframes(b'\\0'*320);time.sleep(.01)
 ''')
         executable('python3', f'import os,sys\nos.execv({sys.executable!r},[{sys.executable!r}]+sys.argv[1:])\n')
         (root / 'engine/worker.py').write_text(
-            'import sys,json,time\nfor line in sys.stdin:\n time.sleep(3);print(json.dumps({"text":"private fixture transcript"}),flush=True)\n')
+            'import sys,json,time\n'
+            'for line in sys.stdin:\n'
+            ' request=json.loads(line)\n'
+            ' if request.get("warm"):\n'
+            '  print(json.dumps({"text":"","error":None,"warmed":True}),flush=True)\n'
+            '  continue\n'
+            ' time.sleep(3);print(json.dumps({"text":"private fixture transcript"}),flush=True)\n')
         env = {'HOME': temporary, 'XDG_RUNTIME_DIR': temporary,
                'XDG_CONFIG_HOME': str(root / 'config'),
                'PATH': str(root / 'bin') + ':' + os.environ['PATH'],
