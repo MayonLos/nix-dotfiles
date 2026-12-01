@@ -72,7 +72,35 @@
         # produces; an unguarded definition would dereference null first.
         home.activation.seedFirefoxProfileUi = lib.mkIf (user.appearance != null) (
           lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-            ${pkgs.python3}/bin/python3 ${./resources}/seed-firefox-ui.py ${firefoxChrome}
+            # The seed is a pure function of the rendered stylesheet and the
+            # profile files it may update. Cache those inputs so an unchanged
+            # profile does not pay for a Python start (and a cold profile
+            # prefs.js read) on every activation; any Firefox preference,
+            # managed block or profile change invalidates the cache.
+            state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/nix-dotfiles/activation"
+            stamp="$state_dir/firefox-ui"
+            want='${builtins.hashString "sha256" "${firefoxChrome}${./resources}"}'
+            profile_root="''${XDG_CONFIG_HOME:-$HOME/.config}/mozilla/firefox"
+            profile_inputs() {
+              {
+                ${pkgs.findutils}/bin/find "$profile_root" -maxdepth 3 -type f \
+                  \( -name profiles.ini -o -name prefs.js -o -name user.js \
+                  -o -name userChrome.css -o -name userContent.css \) \
+                  -exec ${pkgs.coreutils}/bin/sha256sum {} + 2>/dev/null || true
+              } | LC_ALL=C ${pkgs.coreutils}/bin/sort || true
+            }
+            before="$(profile_inputs)"
+            if [ -n "$before" ] && [ -f "$stamp" ] \
+              && [ "$(${pkgs.coreutils}/bin/cat "$stamp")" = "$want|$before" ]; then
+              :
+            else
+              run ${pkgs.python3}/bin/python3 ${./resources}/seed-firefox-ui.py ${firefoxChrome}
+              after="$(profile_inputs)"
+              if [ -n "$after" ] && [ -z "''${DRY_RUN:-}" ]; then
+                run ${pkgs.coreutils}/bin/mkdir -p "$state_dir"
+                printf '%s\n' "$want|$after" > "$stamp"
+              fi
+            fi
           ''
         );
         assertions = [
