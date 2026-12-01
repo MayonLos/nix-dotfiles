@@ -14,7 +14,8 @@ mayon-doctor --watch      # refresh every 2 s (interactive terminal)
 
 Exit status is `0` when everything is ok, `1` when at least one check warns and
 `2` when at least one fails, so it can gate an update or a login hook. No check
-writes configuration, state or systemd units.
+writes configuration, state or systemd units. The checks are independent
+read-only probes and run concurrently; the report keeps its fixed order.
 
 Thresholds are defined in `src/lib.rs` and covered by `cargo test -p
 mayon-doctor`:

@@ -145,12 +145,13 @@ pub fn build_report(options: &Options) -> Report {
         .all_generations()
         .filter_map(|generation| generation.store_path.clone())
         .collect::<Vec<_>>();
-    match store::probe_generation_sizes(&paths) {
+    let (sizes, probe) = probe_concurrently(&paths, &snapshot.gcroots);
+    match sizes {
         Ok(sizes) => apply_generation_sizes(&mut snapshot, &sizes),
         Err(error) => warnings.push(error),
     }
 
-    let (probe, store_warnings) = store::probe_store(&snapshot.gcroots);
+    let (probe, store_warnings) = probe;
     warnings.extend(store_warnings);
     let home_current = snapshot
         .home_generations
@@ -188,6 +189,36 @@ fn hostname() -> Option<String> {
         .ok()
         .map(|name| name.trim().to_owned())
         .filter(|name| !name.is_empty())
+}
+
+/// Generation closure sizes keyed by store path.
+type GenerationSizes = Result<BTreeMap<String, u64>, String>;
+/// Reachable-store estimate plus the warnings from the store probe.
+type StoreProbeResult = (Option<store::StoreProbe>, Vec<String>);
+
+/// Run both read-only probes at once. Each one is dominated by `nix` process
+/// startup and they share no state, so the JSON report finishes in about the
+/// slower probe instead of their sum. A panic in one probe degrades to its
+/// warning instead of losing the other result.
+fn probe_concurrently(
+    generation_paths: &[String],
+    roots: &[GcRoot],
+) -> (GenerationSizes, StoreProbeResult) {
+    std::thread::scope(|scope| {
+        let sizes = scope.spawn(|| store::probe_generation_sizes(generation_paths));
+        let probe = scope.spawn(|| store::probe_store(roots));
+        (
+            sizes
+                .join()
+                .unwrap_or_else(|_| Err("生成 closure 大小探测失败".to_owned())),
+            probe.join().unwrap_or_else(|_| {
+                (
+                    None,
+                    vec!["store 估算探测失败；可重试或查看 nix path-info 输出".to_owned()],
+                )
+            }),
+        )
+    })
 }
 
 /// `2026-11-29 21:14` in the local time zone, or `—` when unknown.
@@ -320,6 +351,22 @@ mod tests {
             value["system"]["generations"][0]["closure_size"],
             serde_json::Value::Null
         );
+    }
+
+    #[test]
+    fn concurrent_probes_keep_both_results() {
+        let fixture = TempDir::new("report-concurrent");
+        let snapshot = collect(&options_with_fixture(&fixture));
+        let paths = snapshot
+            .all_generations()
+            .filter_map(|generation| generation.store_path.clone())
+            .collect::<Vec<_>>();
+        let (sizes, (probe, warnings)) = probe_concurrently(&paths, &snapshot.gcroots);
+        // Fixture paths are not store paths, so neither probe spawns `nix`:
+        // sizes stay empty and the store probe reports its skip warning.
+        assert!(sizes.unwrap().is_empty());
+        assert!(probe.is_none());
+        assert!(!warnings.is_empty());
     }
 
     #[test]
