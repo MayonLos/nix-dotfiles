@@ -84,7 +84,7 @@ checks: []
 
 2026-11-27 清理落地：删除 Kdenlive（无时间线剪辑使用证据）与 CLion（2026-08-07 后未启动、无项目目录；同时撤回 CVE-2026-111497 的临时 insecure 放行，`nix/pkgs.nix` 不再有 `permittedInsecurePackages`）；按旧“缺失推荐”给 Firefox 增加 `uBlock0@raymondhill.net` 与 `zotero@chnm.gmu.edu` 两个 `force_installed` 扩展。
 
-2026-11-23 补齐：按用户要求安装 Wireshark 4.6.9（[packet-capture](../aspects/network/packet-capture/README.md)，`programs.wireshark` + dumpcap capability wrapper）、Inkscape 1.4.4、Audacity 3.7.7（media）、GParted 1.8.1（extra-tools）、Meld 3.23.1（file-manager），并重新安装 Octave 11.1.0（science）。构建到 toplevel，捕获与 GUI 运行行为未实测。
+2026-11-23 补齐：按用户要求安装 Wireshark 4.6.10（[packet-capture](../aspects/network/packet-capture/README.md)，`programs.wireshark` + dumpcap capability wrapper）、Inkscape 1.4.4、Audacity 3.7.7（media）、GParted 1.8.1（extra-tools）、Meld 3.23.1（file-manager），并重新安装 Octave 11.1.0（science）。构建到 toplevel，捕获与 GUI 运行行为未实测。
 
 资料：[Blender GPU](https://docs.blender.org/manual/en/5.0/render/cycles/gpu_rendering.html)、[OBS 捕获源](https://obsproject.com/kb/display-capture-sources)、[wlrobs](https://github.com/zsien-debian-repo/wlrobs)、[Thunderbird](https://www.thunderbird.net/en-GB/)、[LibreOffice 格式](https://help.libreoffice.org/latest/ug/text/shared/guide/ms_user.html)、[Zotero Connector](https://www.zotero.org/support/connector)、[Typora](https://support.typora.io/Quick-Start/)。
 

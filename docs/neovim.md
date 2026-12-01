@@ -94,8 +94,8 @@ devicons、CodeCompanion history、mini.diff、mini.sessions、one-small-step、
 `:DiffTool`、`:Undotree`、matchit 直接使用 Neovim runtime。
 
 启动预算用 `tests/measure_startup.sh` 的固定协议（5 次独立 HOME/XDG 的 `NVIM STARTED` 中位数，
-check 沙箱 PATH 不含 LSP server）：check 实测中位空启动 9.9 ms、首个 `.txt` 32.3 ms、
-首个 `.lua` 44.7 ms（并行构建时该协议曾测到 11.5/36.7/52.0 ms）；与改动前 wrapper 交替配对
+check 沙箱 PATH 不含 LSP server）：check 实测中位空启动 9.90 ms、首个 `.txt` 32.29 ms、
+首个 `.lua` 44.74 ms（并行构建时该协议曾测到 11.47/36.69/51.96 ms）；与改动前 wrapper 交替配对
 重跑方向一致（空启动 −1～−3 ms、首个 `.txt` −5～−11 ms、首个 `.lua` −1～−4 ms）。`neovim-startup-budget` 因此锁存空启动 ≤14 ms、首个 `.txt` ≤55 ms、
 首个 `.lua` ≤75 ms（阈值为并行构建噪声留出余量），并把完整 JSON 写入 `$out`。`neovim-core` 的 `tests/startup_inventory.lua`
 再从空启动/首 `.txt`/首 `.lua` 三个全新进程断言：空启动 0 个插件根、`package.loaded` ≤88、
@@ -174,7 +174,7 @@ OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 READM
 | `neovim-ui` | dashboard、panels/picker、outline、视觉表面 |
 | `neovim-lsp` | 13-filetype 矩阵、9 个语言 samples、pinned server 集成、首文件 argv 路径、enabled config 清单、原生默认键审计、`:checkhealth vim.lsp` headless 白名单 |
 | `neovim-integrations` | CodeDiff、debug、Java/GDB 接线 |
-| `neovim-startup-budget` | 5 次独立 HOME/XDG 的空启动（≤15 ms）与首文件（`.txt` ≤70、`.lua` ≤90 ms）中位数断言与 JSON 报告 |
+| `neovim-startup-budget` | 5 次独立 HOME/XDG 的空启动与首文件中位数断言与 JSON 报告，阈值与实测值见[加载层](#加载层) |
 | `neovim-manifest` | Nix 插件/依赖清单断言、Lua spec↔payload 双向校验、每个测试文件都有域归属 |
 | `neovim-health` | 全插件 `:checkhealth`：headless 只接受环境型 ERROR（kitty graphics、无 display/terminal/图像工具）与 sandbox WARNING 白名单，未知 ERROR/WARNING 失败；真实 UI 拒绝所有 ERROR（白名单与 README 同步） |
 | `neovim-minimal` | minimal profile 的 wrapper 启动、插件/LSP/格式化 parity，以及 debug 入口的“未安装”提示（不崩溃） |
