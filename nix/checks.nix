@@ -261,6 +261,14 @@
             inherit pkgs;
             source = ../.;
           };
+          secrets-hygiene = import ../tests/checks/secrets-hygiene.nix (
+            args
+            // {
+              # The scanner reads the tracked flake source, not the filtered
+              # formatter tree, so every tracked file is in scope.
+              root = ../.;
+            }
+          );
           palette-contrast = paletteContrast;
           statix = pkgs.runCommand "statix-check" { nativeBuildInputs = [ pkgs.statix ]; } ''
             statix check ${source}
