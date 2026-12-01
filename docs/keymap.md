@@ -2,7 +2,7 @@
 summary: Mango、tmux、Neovim 与项目入口的按键和操作分层
 read_when: 查某个快捷键、加改绑定、排查按键冲突；Neovim 用户键位以本文为唯一文档事实源
 code: [aspects/desktop/mango-session/mango/keybinds.nix, aspects/cli/shell/tmux.nix, aspects/dev/neovim/config/lua/mayon/config/keymaps.lua, aspects/dev/neovim]
-checks: [keys-mayon-bindings, desktop-composition, neovim]
+checks: [mango-bind-contract, keys-mayon-bindings, desktop-composition, neovim]
 ---
 
 # 按键与操作

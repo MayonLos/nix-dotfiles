@@ -73,7 +73,7 @@ mayon-doctor      # 只读体检：generation、服务、磁盘、内存、电�
 
 `mayon-doctor --json` 输出机器可读报告，退出码 `0/1/2` 表示 ok/warn/fail，可用于更新或登录钩子；阈值见 `packages/mayon-tui/crates/doctor/`。
 
-已修的仓库侧问题：`mayon-voice.socket` 的隐式 `Before=sockets.target` 曾在关机时造成 ordering cycle，现由 `DefaultDependencies=false` 只保留 session 顺序；Tumbler 的 D-Bus 文件名与 bus name 不一致会产生 dbus-broker 警告，现由 `nix/pkgs.nix` 重命名；`pwvucontrol` 启动崩溃已移除。
+已修的仓库侧问题：`mayon-voice.socket` 的隐式 `Before=sockets.target` 曾在关机时造成 ordering cycle，现由 `DefaultDependencies=false` 只保留 session 顺序；Tumbler 的 D-Bus 文件名与 bus name 不一致会产生 dbus-broker 警告，现由 `nix/pkgs.nix` 重命名；`pwvucontrol` 启动崩溃已移除；`checks.greeter-tech` 曾在求值期 `readFile` 一个生成文件形成 IFD，`nix store gc` 后 `nix flake check` 会永久失败，现改为把生成文件作为构建输入在 builder 内读取。
 
 仍会出现在 journal 里的固件/驱动噪声：ACPI `AE_ALREADY_EXISTS`/`AE_AML_PACKAGE_LIMIT`、`spd5118` 的 PM 读写错误、`hci0` 的 BlueZ 默认配置、NVRM 的 SBIOS/GSP 断言，以及关机时 `iTCO_wdt` 的 `watchdog did not stop`。这些不是仓库配置能修的行为，不能用清空日志代替。`boot.consoleLogLevel = 0` 只把它们从启动控制台移开（`journalctl -b -p 3` 仍可查），BIOS/驱动更新要单独实测。
 

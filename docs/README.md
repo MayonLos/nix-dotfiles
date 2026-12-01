@@ -14,16 +14,18 @@ checks: [docs]
 | 要做什么 | 先读 | 代码入口 | 检查 |
 |---|---|---|---|
 | 新增、移动功能，跨功能传数据 | [architecture](architecture.md) | `aspects/default.nix`、`bundles/default.nix` | `architecture` |
-| 验证、应用、回滚、清理 | [operations](operations.md) | `nix/checks.nix` | `treefmt`、`architecture` |
+| 验证、应用、回滚、清理 | [operations](operations.md) | `nix/checks.nix` | `treefmt`、`architecture`、`docs` |
 | 改生成文件，查谁写入、移除后留下什么 | [config-ownership](config-ownership.md) | 表内路径 | — |
-| 新增或修改后台服务 | [service-policy](service-policy.md) | 各功能 `default.nix` | — |
-| 查、改快捷键 | [keymap](keymap.md) | `aspects/desktop/mango-session/mango/keybinds.nix` | `keys-mayon-bindings` |
+| 新增或修改后台服务 | [service-policy](service-policy.md) | 各功能 `default.nix` | `unit-contract` |
+| 查、改快捷键 | [keymap](keymap.md) | `aspects/desktop/mango-session/mango/keybinds.nix` | `mango-bind-contract`、`keys-mayon-bindings` |
+| 改硬件驱动、NVIDIA、电源与风扇策略 | [Legion 硬件](../aspects/hardware/legion-laptop/README.md) | `aspects/hardware/legion-laptop` | `legion-conservation` |
+| 改 Clash 代理、网络与防火墙接线 | [laptop-network](../aspects/network/laptop-network/README.md) | `aspects/network/laptop-network` | `laptop-network`、`mayon-clash-vm` |
 | 改自写工具（Clash、工具箱、系统总览、MCP、笔记、网络、备份、Bilibili、语音、截图） | [tools](tools.md) | `packages/mayon-tui`、`packages/bilitui`、`packages/mayon-voice`、`packages/mark-shot` | `mayon-tui`、`bilitui`、`mayon-voice` |
-| 改颜色、字体、尺寸、透明度 | [visual](visual.md) | `aspects/appearance/appearance/onedark.nix` | `palette-contrast` |
-| 改顶栏、Dock、面板、通知、窗口规则 | [desktop](desktop.md) | `aspects/desktop/noctalia-shell`、`aspects/desktop/mango-session` | `desktop-composition`、`unified-noctalia-session` |
+| 改颜色、字体、尺寸、透明度 | [visual](visual.md) | `aspects/appearance/appearance/onedark.nix` | `palette-contrast`、`palette-invariants`、`gtk-qt-theme` |
+| 改顶栏、面板、通知、OSD、窗口规则 | [desktop](desktop.md) | `aspects/desktop/noctalia-shell`、`aspects/desktop/mango-session` | `desktop-composition`、`unified-noctalia-session`、`noctalia-config-schema`、`hideclients-plugin` |
 | 改 Neovim | [neovim](neovim.md)、[keymap](keymap.md) | `aspects/dev/neovim` | `neovim` |
 | 改 shell、别名、tmux、yazi、终端外观 | [shell](../aspects/cli/shell/README.md)、[terminal](../aspects/cli/terminal/README.md) | `aspects/cli` | `command-line-runtime` |
-| 增删软件 | [apps](apps.md) | `aspects/apps` | — |
+| 增删软件 | [apps](apps.md) | `aspects/apps` | 各 feature `checks.nix` |
 | Obsidian 主题与笔记库 | [obsidian](obsidian.md) | `aspects/apps/documents` | `documents-visual-config` |
 | 用 dsh、Grok Bot | [dsh](dsh.md)、[grok-bot](grok-bot.md) | `aspects/dev/ai-agents` | — |
 | 规划服务器 | [server-plan](server-plan.md) | `tests/composition/remote.nix` | `remote-workspace-composition` |

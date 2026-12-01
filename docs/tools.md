@@ -76,6 +76,7 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 `seek`、`power-mayon`、`mcsrv-mayon`、`study-mayon`、`shots-mayon` 于 2026-10-31 删除，
 相关数据目录已由用户清理。截图由上游 [mark-shot](https://github.com/jswysnemc/mark-shot) `v0.2.6` 源码加本仓库补丁（[packages/mark-shot](../packages/mark-shot/README.md)）提供，含滚动截图。
 `musicfox` 决定继续使用上游，不自写。代码可从 Git 历史 `47fcebe` 找回。
+`mayon-ai`（本地 llama.cpp 聊天 TUI）与 `aspects/dev/local-inference`（CUDA llama.cpp）于 2026-12-01 按用户要求移除，模型与实验数据已清理；语音输入 ASR 不在此列，继续保留。
 
 ## 统一约定（新增工具必须遵守）
 
@@ -126,10 +127,13 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 | `mayon-nix --json` | 669.5 ms | 356.2 ms | 两个独立 `nix path-info` 探测并行，不再前后串行 |
 | `mayon-doctor --json` | 13.8 ms | 5.8 ms | 9 项只读检查并行，报告顺序保持固定 |
 | mayon-voice daemon 空闲 | 49 次/s 自愿上下文切换 | 0 次/s | 空闲时用 `poll(2)` 等 socket，不再 20 ms 轮询 |
-| mayon-voice 首次识别（私有 runtime，停止录音→完成，2.2 s 录音） | 738 ms | 42 ms | 录音开始即预加载模型；结束录音轮询从 10 ms 收到 2 ms |
+| mayon-voice 首次识别（私有 runtime，停止录音→完成，2.2 s 录音） | 738 ms | 42 ms | 录音开始就向 worker 发 `warm`，Python/依赖/模型加载约 685 ms 与录音并行 |
+| mayon-voice 停止录音→完成（模型已加载） | 48 ms | 42 ms | 预加载后首次与后续一致，停止后只剩解码 |
+| `mayon-voice stop` 命令响应 | 10.4 ms | 3.4 ms | 结束录音时对 `pw-record` 退出的轮询从 10 ms 收紧到 2 ms |
 
 mayon-voice 的采样来自私有 runtime 的独立 daemon：10 秒窗口读 `/proc/<pid>/status` 的
-`voluntary_ctxt_switches`，CPU tick 从 1 降到 0；录音/识别期间的检查间隔与行为不变。
+`voluntary_ctxt_switches`，CPU tick 从 1 降到 0；空闲时用 `poll(2)` 等 control socket，
+命令到达立即唤醒，录音/识别期间仍按 20 ms 检查录音子进程和完成通道。
 
 ## 验证
 

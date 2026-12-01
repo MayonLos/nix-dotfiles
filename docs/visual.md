@@ -2,7 +2,7 @@
 summary: One Dark 配色令牌、用色规则、字体和桌面现行尺寸
 read_when: 调整任何界面的颜色、字体、圆角、间距、透明度或动效
 code: [aspects/appearance/appearance/onedark.nix, aspects/desktop/mango-session/mango.nix, aspects/desktop/noctalia-shell/noctalia.nix, aspects/desktop/noctalia-shell/services.nix, aspects/desktop/session-support/gtk.nix, packages/mayon-tui/crates/ui]
-checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session, mayon-tui, bilitui]
+checks: [palette-contrast, palette-invariants, gtk-qt-theme, unified-noctalia-session, mayon-tui, bilitui]
 ---
 
 # 视觉规范
@@ -63,7 +63,7 @@ checks: [palette-contrast, gtk-qt-theme, unified-noctalia-session, mayon-tui, bi
 | 搜索 | Noctalia launcher 面板居中，不画应用图标；`Alt+Space` | `noctalia-shell/noctalia.nix` |
 | 通知 | Noctalia 通知卡片：右上、`background_opacity` 0.97、1 px 边框、无模糊、不显示倒计时进度线（否则整条边框会被强调色覆盖）；可见条数由屏幕空间决定（未设 `max_visible`） | `noctalia-shell/noctalia.nix` |
 | OSD | Noctalia 音量/亮度/麦克风胶囊：底部居中（`bottom_center`，`offset_y` 48），避开右上通知；锁定键提示由合成器 IPC 转发 | `noctalia-shell/noctalia.nix` |
-| 壁纸 | Noctalia 绘制当前壁纸，背景色 bg；默认图由 appearance 提供。壁纸面板浏览 `~/Pictures/Wallpapers`：`managed/` 为 18 张内置图，`local/` 归用户 | `noctalia-shell/noctalia.nix` |
+| 壁纸 | Noctalia 绘制当前壁纸，背景色 bg；默认图由 appearance 提供。壁纸面板浏览 `~/Pictures/Wallpapers`：`managed/` 为 18 张内置图（16 张 PNG 合计 65.6 MiB），`local/` 归用户 | `noctalia-shell/noctalia.nix` |
 | 锁屏 | Noctalia 锁屏覆盖层，认证走登录 PAM 栈 | `noctalia-shell/services.nix` |
 
 ## TUI（mayon-ui）

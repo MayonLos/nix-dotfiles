@@ -234,6 +234,8 @@ inventory/
 外观数据被 ≥2 个消费者正确渲染且单写入者；语言贡献只被选中的编辑器消费；移除功能后无残留声明且用户状态保留；客户端不启动 daemon。
 tests 只能经 §5.1 公开入口组合功能。
 
+`tests/checks/` 另有三个求值期契约检查，直接读取已求值的真实主机配置、不实例化 fixture host：`mango-bind-contract` 审计渲染后的全部 `bind`/`bindr`/key mode/`mousebind`/`gesturebind` 表（动作名、修饰键、`setkeymode` 目标、重复 chord、跨模式冲突、spawn 路径与逗号），取代旧的 `keybind-audit`；`unit-contract` 校验 Home Manager user unit 的依赖引用、`ExecStart` 绝对路径、socket/timer 目标以及 activation DAG 的悬空依赖与环；`palette-invariants` 校验 palette 角色格式与唯一性、字体和光标元数据、ANSI 16 色顺序，以及 kitty/tmux/GTK/mpv 生成配置只使用 palette 颜色。三者都先在内置负例上证明每条规则能报错。
+
 ### 10.3 `checks.architecture` [硬]
 
 **求值期执行**（`builtins.readDir` + `readFile` + 检查，失败即 `throw`），保证 `nix flake check --no-build` 也会触发；扫描范围为 Git 跟踪源码，排除 `.work/`、`result*`。
@@ -245,7 +247,7 @@ tests 只能经 §5.1 公开入口组合功能。
 5. 应有 README 的功能缺 README。
 6. `lib/` 文件零消费者。
 
-扫描器自带**会失败的 fixture**，证明每条规则确实能报错。
+扫描器自带**会失败的 fixture**，证明每条规则确实能报错。为控制求值成本，每个源文件只剥离一次注释与字符串供各规则复用，palette 颜色扫描合并为每文件一次小写化加一次正则遍历。
 
 ### 10.4 质量门 [硬]
 
@@ -254,7 +256,7 @@ statix 只检查不自动修复 aspect 文件。
 
 ### 10.5 性能预算 [建议]
 
-toplevel 求值 ≤ 20s（`NIX_SHOW_STATS=1`，记录 Nix 版本、lock、缓存状态、3 次样本）；新增 nixpkgs 实例或重型输入需附剖析。
+toplevel 求值 ≤ 20s（`NIX_SHOW_STATS=1`，记录 Nix 版本、lock、缓存状态、3 次样本）。`nix flake check --no-build` 全量 checks 求值约 31–34 s（2026-12-01 实测；冷 eval cache 时更慢，重构扫描器与 checks 组装前为 41.4 s），其中 `checks.architecture` 全仓扫描约 1.6 s（此前约 10 s）；剩余成本主要在 checks 组装与组合 fixture 求值。新增 nixpkgs 实例或重型输入需附剖析。
 
 ## 11. 重构规程（纯重构必须遵守）[硬]
 
