@@ -59,6 +59,10 @@ in
     assert nixos.nix.settings.max-jobs == 2;
     assert nixos.nix.settings.cores == 8;
     assert builtins.elem "legion_laptop" nixos.boot.kernelModules;
+    # No menu wait: systemd-boot boots the default entry immediately and the
+    # menu is reachable by holding Space. ~1 s of the measured loader phase was
+    # this timeout.
+    assert nixos.boot.loader.timeout == 0;
     pkgs.runCommand "legion-conservation-check" { } ''
       mkdir -p "$TMPDIR/sys/device"
       substitute ${tool}/bin/legion-conservation "$TMPDIR/tool" \
