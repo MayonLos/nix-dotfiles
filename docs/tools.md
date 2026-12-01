@@ -119,6 +119,17 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 
 一个 Kitty 窗口约 150 MB，这才是开销大头；工具箱让这几个工具共用一个窗口。
 
+2026-12-01，同一台机器，release 构建，`hyperfine` 直接测二进制启动（含所需探测）：
+
+| 命令 | 改动前 | 改动后 | 原因 |
+|---|---|---|---|
+| `mayon-nix --json` | 669.5 ms | 356.2 ms | 两个独立 `nix path-info` 探测并行，不再前后串行 |
+| `mayon-doctor --json` | 13.8 ms | 5.8 ms | 9 项只读检查并行，报告顺序保持固定 |
+| mayon-voice daemon 空闲 | 49 次/s 自愿上下文切换 | 0 次/s | 空闲时用 `poll(2)` 等 socket，不再 20 ms 轮询 |
+
+mayon-voice 的采样来自私有 runtime 的独立 daemon：10 秒窗口读 `/proc/<pid>/status` 的
+`voluntary_ctxt_switches`，CPU tick 从 1 降到 0；录音/识别期间的检查间隔与行为不变。
+
 ## 验证
 
 ```sh
