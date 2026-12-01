@@ -9,51 +9,116 @@ use anyhow::{bail, Context, Result};
 use api::Api;
 use std::{path::PathBuf, time::Duration};
 
-#[tokio::main(worker_threads = 2)]
-async fn main() {
-    if let Err(error) = run().await {
-        eprintln!("bilitui: {error}");
-        std::process::exit(1);
+fn main() {
+    // Help and offline conversion must not pay for a Tokio runtime: parsing
+    // arguments is synchronous, and the runtime is only needed for the network
+    // and terminal paths. `--help` therefore finishes in the process spawn
+    // time instead of also starting worker threads.
+    let command = match parse_args() {
+        Ok(command) => command,
+        Err(error) => {
+            eprintln!("bilitui: {error}");
+            std::process::exit(1);
+        }
+    };
+    match command {
+        Command::Help => print_help(),
+        Command::ConvertDanmaku { input, output } => {
+            if let Err(error) = convert_danmaku(&input, &output) {
+                eprintln!("bilitui: {error}");
+                std::process::exit(1);
+            }
+        }
+        Command::Run(options) => {
+            let runtime = match tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .build()
+            {
+                Ok(runtime) => runtime,
+                Err(error) => {
+                    eprintln!("bilitui: 无法创建异步运行时：{error}");
+                    std::process::exit(1);
+                }
+            };
+            if let Err(error) = runtime.block_on(run(options)) {
+                eprintln!("bilitui: {error}");
+                std::process::exit(1);
+            }
+        }
     }
 }
-async fn run() -> Result<()> {
-    let mut args = std::env::args().skip(1);
-    let mut demo = false;
-    let mut demo_cover = None;
-    let mut fixture = None;
-    let mut probe = None;
-    let mut probe_play = None;
+
+enum Command {
+    Help,
+    ConvertDanmaku { input: PathBuf, output: PathBuf },
+    Run(Options),
+}
+
+#[derive(Default)]
+struct Options {
+    demo: bool,
+    demo_cover: Option<PathBuf>,
+    fixture: Option<PathBuf>,
+    probe: Option<PathBuf>,
+    probe_play: Option<PathBuf>,
+}
+
+fn print_help() {
+    println!("bilitui-mayon — 终端浏览 B 站、mpv 播放与下载\n\n无参数：交互界面（L 扫码登录，可游客浏览）\n--demo                     离线视觉样例，不读 cookie、不联网\n--demo-cover PATH          离线样例封面 PNG/JPEG\n--fixture PATH             离线载入公开热门 JSON（隐含 --demo）\n--probe-public DIR         少量匿名公开只读请求并录制 fixture；mpv --vo=null 验证\n\n配置：~/.config/bilitui/config.toml\n状态：~/.local/share/bilitui/（cookie 0600）\n下载：~/Videos/Bilibili/\n? 帮助 · 1–9 切页 · s 搜索 · / 过滤 · q 退出");
+}
+
+fn parse_args() -> Result<Command> {
+    parse_args_from(std::env::args().skip(1))
+}
+
+fn parse_args_from(mut args: impl Iterator<Item = String>) -> Result<Command> {
+    let mut options = Options::default();
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--help" | "-h" => {
-                println!("bilitui-mayon — 终端浏览 B 站、mpv 播放与下载\n\n无参数：交互界面（L 扫码登录，可游客浏览）\n--demo                     离线视觉样例，不读 cookie、不联网\n--demo-cover PATH          离线样例封面 PNG/JPEG\n--fixture PATH             离线载入公开热门 JSON（隐含 --demo）\n--probe-public DIR         少量匿名公开只读请求并录制 fixture；mpv --vo=null 验证\n\n配置：~/.config/bilitui/config.toml\n状态：~/.local/share/bilitui/（cookie 0600）\n下载：~/Videos/Bilibili/\n? 帮助 · 1–9 切页 · s 搜索 · / 过滤 · q 退出");
-                return Ok(());
-            }
+            "--help" | "-h" => return Ok(Command::Help),
             "--convert-danmaku" => {
                 let input = PathBuf::from(args.next().context("缺少 XML 路径")?);
                 let output = PathBuf::from(args.next().context("缺少 ASS 路径")?);
-                let ass = danmaku::convert(
-                    &std::fs::read_to_string(input)?,
-                    &danmaku::Options::default(),
-                )?;
-                std::fs::write(output, ass)?;
-                return Ok(());
+                return Ok(Command::ConvertDanmaku { input, output });
             }
-            "--demo" => demo = true,
+            "--demo" => options.demo = true,
             "--demo-cover" => {
-                demo_cover = Some(PathBuf::from(args.next().context("缺少封面路径")?))
+                options.demo_cover = Some(PathBuf::from(args.next().context("缺少封面路径")?))
             }
             "--fixture" => {
-                fixture = Some(PathBuf::from(args.next().context("缺少 fixture 路径")?));
-                demo = true;
+                options.fixture = Some(PathBuf::from(args.next().context("缺少 fixture 路径")?));
+                options.demo = true;
             }
             "--probe-playurl" => {
-                probe_play = Some(PathBuf::from(args.next().context("缺少录制目录")?))
+                options.probe_play = Some(PathBuf::from(args.next().context("缺少录制目录")?))
             }
-            "--probe-public" => probe = Some(PathBuf::from(args.next().context("缺少输出目录")?)),
+            "--probe-public" => {
+                options.probe = Some(PathBuf::from(args.next().context("缺少输出目录")?))
+            }
             _ => bail!("未知参数，使用 --help 查看用法"),
         }
     }
+    Ok(Command::Run(options))
+}
+
+fn convert_danmaku(input: &std::path::Path, output: &std::path::Path) -> Result<()> {
+    let ass = danmaku::convert(
+        &std::fs::read_to_string(input)?,
+        &danmaku::Options::default(),
+    )?;
+    std::fs::write(output, ass)?;
+    Ok(())
+}
+
+async fn run(options: Options) -> Result<()> {
+    let Options {
+        demo,
+        demo_cover,
+        fixture,
+        probe,
+        probe_play,
+    } = options;
     if let Some(directory) = probe_play {
         let api = Api::new(String::new())?;
         let video = model::Video::parse(&serde_json::from_slice::<serde_json::Value>(
@@ -86,16 +151,11 @@ async fn run() -> Result<()> {
     if let Some(directory) = probe {
         return public_probe(directory).await;
     }
-    let mut api = Api::new(if demo {
+    let api = Api::new(if demo {
         String::new()
     } else {
         store::read_cookie()?
     })?;
-    if !demo {
-        if let Err(e) = api.initialize().await {
-            eprintln!("设备标识暂不可用：{e}");
-        }
-    }
     let cover = demo_cover.map(std::fs::read).transpose()?;
     let config = if demo {
         store::Config::default()
@@ -106,6 +166,9 @@ async fn run() -> Result<()> {
     if let Some(path) = fixture {
         app.fixture(serde_json::from_slice(&std::fs::read(path)?)?);
     }
+    // The anonymous device id is fetched inside App::run after the first frame;
+    // waiting for it here would keep the alternate screen empty for a full
+    // network round trip (up to the 20 s request timeout on a dead network).
     app.run().await
 }
 async fn record(directory: &std::path::Path, name: &str, value: &serde_json::Value) -> Result<()> {
@@ -216,4 +279,62 @@ async fn public_probe(directory: PathBuf) -> Result<()> {
     tokio::fs::write(directory.join("public-report.txt"), &text).await?;
     print!("{text}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn command(args: &[&str]) -> Result<Command> {
+        parse_args_from(args.iter().map(|arg| (*arg).to_string()))
+    }
+
+    #[test]
+    fn offline_commands_are_recognized_before_any_runtime_work() {
+        // These two branches return before `main` builds a Tokio runtime; the
+        // parser must keep returning them immediately, even with trailing
+        // arguments, so `--help` stays a pure process-spawn path.
+        assert!(matches!(command(&["--help"]), Ok(Command::Help)));
+        assert!(matches!(
+            command(&["--demo", "-h", "--unknown"]),
+            Ok(Command::Help)
+        ));
+        match command(&["--convert-danmaku", "in.xml", "out.ass", "--demo"]) {
+            Ok(Command::ConvertDanmaku { input, output }) => {
+                assert_eq!(input, PathBuf::from("in.xml"));
+                assert_eq!(output, PathBuf::from("out.ass"));
+            }
+            _ => panic!("conversion arguments not parsed"),
+        }
+        assert!(command(&["--convert-danmaku", "in.xml"]).is_err());
+    }
+
+    #[test]
+    fn run_options_keep_demo_fixture_and_probe_flags() {
+        match command(&[
+            "--fixture",
+            "fixture.json",
+            "--demo-cover",
+            "cover.png",
+            "--probe-public",
+            "out",
+        ]) {
+            Ok(Command::Run(options)) => {
+                assert!(options.demo, "--fixture implies the offline demo");
+                assert_eq!(
+                    options.fixture.as_deref(),
+                    Some(std::path::Path::new("fixture.json"))
+                );
+                assert_eq!(
+                    options.demo_cover.as_deref(),
+                    Some(std::path::Path::new("cover.png"))
+                );
+                assert_eq!(options.probe.as_deref(), Some(std::path::Path::new("out")));
+                assert!(options.probe_play.is_none());
+            }
+            _ => panic!("run options not parsed"),
+        }
+        assert!(command(&["--bogus"]).is_err());
+        assert!(command(&["--demo-cover"]).is_err());
+    }
 }

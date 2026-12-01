@@ -29,6 +29,7 @@ use ratatui::{
 };
 use serde_json::Value;
 use std::{
+    cell::RefCell,
     collections::HashMap,
     io::{self, Cursor as IoCursor, Write},
     time::Duration,
@@ -118,14 +119,30 @@ struct CoverImage {
 }
 impl CoverImage {
     fn new(url: String, png: Vec<u8>) -> Self {
-        #[cfg(test)]
-        COVER_ENCODES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let encoded = base64::engine::general_purpose::STANDARD.encode(&png);
         Self { url, encoded }
     }
 }
-#[cfg(test)]
-static COVER_ENCODES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Memoized result of the current filter over one row snapshot. `filtered()`
+/// is called several times per frame (hint, selection, detail, rows) and every
+/// call used to reformat every row and re-run the matcher, so a cached snapshot
+/// keyed by filter text and row version avoids that repeated work.
+#[derive(Default)]
+struct FilterCache {
+    filter: String,
+    version: u64,
+    indices: Vec<usize>,
+}
+
+/// Identity and geometry of the Kitty placement currently on screen. The
+/// base64 payload of a cover is hundreds of kilobytes, so it is uploaded again
+/// only when the image or its rectangle actually changed instead of after every
+/// dirty frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PaintedCover {
+    url: String,
+    rect: Rect,
+}
 pub struct App {
     api: Api,
     config: Config,
@@ -142,6 +159,11 @@ pub struct App {
     filter_before: TextInput,
     filtering: bool,
     search: SearchCache,
+    /// Bumped whenever `list`/`queue` content changes so match caches expire.
+    list_version: u64,
+    queue_version: u64,
+    list_filter: RefCell<FilterCache>,
+    queue_filter: RefCell<FilterCache>,
     loaded_page: (usize, u64),
     query: String,
     up_search: bool,
@@ -168,6 +190,7 @@ pub struct App {
     image: Option<CoverImage>,
     image_requested: String,
     image_rect: Option<Rect>,
+    painted_cover: Option<PaintedCover>,
     list_rect: Rect,
     /// Data-row region of the last drawn list card, used for mouse hit testing.
     list_body: Rect,
@@ -233,6 +256,10 @@ impl App {
             filter_before: TextInput::default(),
             filtering: false,
             search: SearchCache::default(),
+            list_version: 1,
+            queue_version: 1,
+            list_filter: RefCell::new(FilterCache::default()),
+            queue_filter: RefCell::new(FilterCache::default()),
             loaded_page: (0, 1),
             query: String::new(),
             up_search: false,
@@ -263,6 +290,7 @@ impl App {
             image,
             image_requested: String::new(),
             image_rect: None,
+            painted_cover: None,
             list_rect: Rect::default(),
             list_body: Rect::default(),
             list_offset: 0,
@@ -277,7 +305,7 @@ impl App {
         }
     }
     pub fn fixture(&mut self, value: Value) {
-        self.list = model::videos(&value["list"]);
+        self.set_list(model::videos(&value["list"]));
         self.heading = "热门 · 匿名公开录制".into();
         if let Some(image) = &mut self.image {
             image.url = self
@@ -326,41 +354,125 @@ impl App {
         }));
     }
     fn current(&self) -> Option<Video> {
-        let video = self.filtered().get(self.selected).cloned().cloned()?;
+        let indices = self.filtered_indices();
+        let video = self.list.get(*indices.get(self.selected)?)?;
         if let Some(detail) = &self.detail {
             if detail.bvid == video.bvid {
                 return Some(detail.clone());
             }
         }
-        Some(video)
+        Some(video.clone())
     }
-    fn filtered(&self) -> Vec<&Video> {
+    /// Replaces the row snapshot and drops stale filter matches.
+    fn set_list(&mut self, list: Vec<Video>) {
+        self.list = list;
+        self.list_version = self.list_version.wrapping_add(1);
+    }
+    fn clear_list(&mut self) {
+        self.list.clear();
+        self.list_version = self.list_version.wrapping_add(1);
+    }
+    fn push_queue_item(&mut self, item: QueueItem) {
+        self.queue.push(item);
+        self.queue_version = self.queue_version.wrapping_add(1);
+    }
+    fn set_queue_progress(&mut self, id: usize, state: String, bytes: u64) {
+        if let Some(item) = self.queue.get_mut(id) {
+            item.state = state;
+            if bytes > 0 {
+                item.bytes = bytes;
+            }
+        }
+        // The state text participates in filtering, so refresh cached matches.
+        self.queue_version = self.queue_version.wrapping_add(1);
+    }
+    fn refresh_list_filter(&self) {
+        if self.filter.is_empty() {
+            return;
+        }
+        let mut cache = self.list_filter.borrow_mut();
+        if cache.version == self.list_version && cache.filter == self.filter.as_str() {
+            return;
+        }
         let matcher = Matcher::new(&self.filter);
-        let mut matches: Vec<_> = self
+        let mut scored: Vec<(u32, usize)> = self
             .list
             .iter()
-            .filter_map(|v| {
+            .enumerate()
+            .filter_map(|(index, video)| {
                 self.search
-                    .find(&matcher, &format!("{} {} {}", v.title, v.up, v.bvid))
-                    .map(|hit| (hit.score, v))
+                    .find(
+                        &matcher,
+                        &format!("{} {} {}", video.title, video.up, video.bvid),
+                    )
+                    .map(|hit| (hit.score, index))
             })
             .collect();
-        if !self.filter.is_empty() {
-            matches.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
+        scored.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
+        cache.indices.clear();
+        cache
+            .indices
+            .extend(scored.into_iter().map(|(_, index)| index));
+        cache.filter.clear();
+        cache.filter.push_str(self.filter.as_str());
+        cache.version = self.list_version;
+    }
+    fn refresh_queue_filter(&self) {
+        if self.filter.is_empty() {
+            return;
         }
-        matches.into_iter().map(|(_, video)| video).collect()
+        let mut cache = self.queue_filter.borrow_mut();
+        if cache.version == self.queue_version && cache.filter == self.filter.as_str() {
+            return;
+        }
+        let matcher = Matcher::new(&self.filter);
+        cache.indices.clear();
+        for (index, item) in self.queue.iter().enumerate() {
+            if self
+                .search
+                .matches(&matcher, &format!("{} {}", item.title, item.state))
+            {
+                cache.indices.push(index);
+            }
+        }
+        cache.filter.clear();
+        cache.filter.push_str(self.filter.as_str());
+        cache.version = self.queue_version;
+    }
+    fn filtered_indices(&self) -> Vec<usize> {
+        if self.filter.is_empty() {
+            return (0..self.list.len()).collect();
+        }
+        self.refresh_list_filter();
+        self.list_filter.borrow().indices.clone()
+    }
+    fn filtered_len(&self) -> usize {
+        if self.filter.is_empty() {
+            return self.list.len();
+        }
+        self.refresh_list_filter();
+        self.list_filter.borrow().indices.len()
+    }
+    #[cfg(test)]
+    fn filtered(&self) -> Vec<&Video> {
+        self.filtered_indices()
+            .into_iter()
+            .filter_map(|index| self.list.get(index))
+            .collect()
     }
     fn filtered_queue(&self) -> Vec<usize> {
-        let matcher = Matcher::new(&self.filter);
-        self.queue
-            .iter()
-            .enumerate()
-            .filter(|(_, q)| {
-                self.search
-                    .matches(&matcher, &format!("{} {}", q.title, q.state))
-            })
-            .map(|(i, _)| i)
-            .collect()
+        if self.filter.is_empty() {
+            return (0..self.queue.len()).collect();
+        }
+        self.refresh_queue_filter();
+        self.queue_filter.borrow().indices.clone()
+    }
+    fn filtered_queue_len(&self) -> usize {
+        if self.filter.is_empty() {
+            return self.queue.len();
+        }
+        self.refresh_queue_filter();
+        self.queue_filter.borrow().indices.len()
     }
     fn selected_key(&self) -> Option<String> {
         if self.page == 8 {
@@ -368,20 +480,29 @@ impl App {
                 .get(self.selected)
                 .map(|id| format!("download:{id}"))
         } else {
-            self.filtered().get(self.selected).map(|v| video_key(v))
+            let indices = self.filtered_indices();
+            indices
+                .get(self.selected)
+                .map(|&i| video_key(&self.list[i]))
         }
     }
     fn keep_selection(&mut self, key: Option<String>) {
         self.selected = if self.page == 8 {
             key.and_then(|key| {
-                self.filtered_queue()
+                let indices = self.filtered_queue();
+                indices
                     .iter()
                     .position(|id| format!("download:{id}") == key)
             })
             .unwrap_or(0)
         } else {
-            key.and_then(|key| self.filtered().iter().position(|v| video_key(v) == key))
-                .unwrap_or(0)
+            key.and_then(|key| {
+                let indices = self.filtered_indices();
+                indices
+                    .iter()
+                    .position(|&i| video_key(&self.list[i]) == key)
+            })
+            .unwrap_or(0)
         };
         self.detail = self
             .detail
@@ -392,7 +513,7 @@ impl App {
         let keep = (self.loaded_page == (self.page, self.pn))
             .then(|| self.selected_key())
             .flatten();
-        self.list = list;
+        self.set_list(list);
         self.heading = title;
         self.loaded_page = (self.page, self.pn);
         self.keep_selection(keep);
@@ -429,7 +550,7 @@ impl App {
         }
         if [3, 5, 6, 7].contains(&self.page) && !self.require_login() {
             self.cancel_read();
-            self.list.clear();
+            self.clear_list();
             return;
         }
         if self.page == 8 {
@@ -462,9 +583,9 @@ impl App {
     }
     fn select(&mut self, delta: isize) {
         let len = if self.page == 8 {
-            self.filtered_queue().len()
+            self.filtered_queue_len()
         } else {
-            self.filtered().len()
+            self.filtered_len()
         };
         if len > 0 {
             self.selected = (self.selected as isize + delta).clamp(0, len as isize - 1) as usize;
@@ -580,7 +701,7 @@ impl App {
         };
         for (video, cid) in entries.into_iter().take(500) {
             let id = self.queue.len();
-            self.queue.push(QueueItem {
+            self.push_queue_item(QueueItem {
                 title: format!(
                     "{} · CID{cid}{}",
                     video.title,
@@ -894,9 +1015,9 @@ impl App {
             }
             KeyCode::End => {
                 self.selected = if self.page == 8 {
-                    self.filtered_queue().len()
+                    self.filtered_queue_len()
                 } else {
-                    self.filtered().len()
+                    self.filtered_len()
                 }
                 .saturating_sub(1);
                 self.detail = None;
@@ -942,7 +1063,7 @@ impl App {
             KeyCode::Char('g') => {
                 if let Some(v) = self.current() {
                     if !v.collection.is_empty() {
-                        self.list = v.collection;
+                        self.set_list(v.collection);
                         self.selected = 0;
                         self.detail = None;
                         self.heading = "合集".into();
@@ -950,7 +1071,7 @@ impl App {
                 }
             }
             KeyCode::Char('r') if !self.related.is_empty() => {
-                self.list = self.related.clone();
+                self.set_list(self.related.clone());
                 self.detail = None;
                 self.selected = 0;
                 self.heading = "相关推荐".into();
@@ -1088,16 +1209,18 @@ impl App {
                         self.modal = Some(Modal::Favourite(folders, 0, video));
                     }
                 } else {
-                    self.list = folders
-                        .into_iter()
-                        .map(|f| Video {
-                            bvid: format!("folder:{}", f.id),
-                            title: f.title,
-                            views: f.count,
-                            up: "收藏夹 · Enter 打开".into(),
-                            ..Default::default()
-                        })
-                        .collect();
+                    self.set_list(
+                        folders
+                            .into_iter()
+                            .map(|f| Video {
+                                bvid: format!("folder:{}", f.id),
+                                title: f.title,
+                                views: f.count,
+                                up: "收藏夹 · Enter 打开".into(),
+                                ..Default::default()
+                            })
+                            .collect(),
+                    );
                     self.heading = "收藏夹".into();
                     self.selected = 0;
                 }
@@ -1212,12 +1335,7 @@ impl App {
             dirty |= self.apply_message(message);
         }
         while let Ok(progress) = self.progress.try_recv() {
-            if let Some(item) = self.queue.get_mut(progress.id) {
-                item.state = progress.state;
-                if progress.bytes > 0 {
-                    item.bytes = progress.bytes;
-                }
-            }
+            self.set_queue_progress(progress.id, progress.state, progress.bytes);
             dirty = true;
         }
         while let Ok(s) = self.play_notice.try_recv() {
@@ -1291,6 +1409,9 @@ impl App {
             self.cancel_read();
             self.loading = false;
             self.polling = false;
+            // The window lost the image when it lost focus; repaint it when the
+            // window comes back instead of trusting the stale placement.
+            self.painted_cover = None;
             if let Some(job) = self.cover_job.take() {
                 if !job.is_finished() {
                     job.abort();
@@ -1323,7 +1444,11 @@ impl App {
             Event::Key(key) if key.kind != KeyEventKind::Release && self.key(key)? => {
                 return Ok(true);
             }
-            Event::Resize(_, _) => {}
+            Event::Resize(_, _) => {
+                // Kitty does not guarantee that a placement survives a resize;
+                // re-upload it on the next frame.
+                self.painted_cover = None;
+            }
             Event::Paste(text) => self.paste(&text),
             Event::Mouse(mouse) if self.modal.is_none() => match mouse.kind {
                 MouseEventKind::ScrollDown => self.select(1),
@@ -1347,9 +1472,9 @@ impl App {
                         self.selected = self.list_offset
                             + usize::from(mouse.row.saturating_sub(self.list_body.y));
                         let len = if self.page == 8 {
-                            self.filtered_queue().len()
+                            self.filtered_queue_len()
                         } else {
-                            self.filtered().len()
+                            self.filtered_len()
                         };
                         self.selected = self.selected.min(len.saturating_sub(1));
                         self.detail = None;
@@ -1386,6 +1511,16 @@ impl App {
         // background (the same one every other Mayon TUI uses) shows through.
         // Setting OSC 11 here would paint the whole page an opaque BG rectangle
         // and make Bilibili the only tool with a visible colour block.
+        if !self.demo {
+            // Paint the waiting shell before fetching the anonymous device id.
+            // The id is only needed for API requests, so a slow (or dead)
+            // /x/frontend/finger/spi round trip must not keep the alternate
+            // screen empty; the first frame is drawn before that request.
+            terminal.draw(|frame| self.draw(frame))?;
+            if let Err(error) = self.api.initialize().await {
+                self.notice = format!("设备标识暂不可用：{error}");
+            }
+        }
         self.refresh();
         let mut dirty = true;
         let mut events = event::EventStream::new();
@@ -1430,7 +1565,7 @@ impl App {
                 }
                 Some(message)=self.rx.recv()=>{dirty|=self.apply_message(message);}
                 Some(progress)=self.progress.recv()=>{
-                    if let Some(item)=self.queue.get_mut(progress.id) {item.state=progress.state;if progress.bytes>0 {item.bytes=progress.bytes;}}
+                    self.set_queue_progress(progress.id, progress.state, progress.bytes);
                     dirty=true;
                 }
                 Some(notice)=self.play_notice.recv()=>{self.notice=notice;dirty=true;}
@@ -1566,13 +1701,28 @@ impl App {
             "↑/↓ 选择  Enter 确认  Esc 取消"
         } else if self.page == 8 {
             "↑/↓ 选择  / 过滤  1–9 切页  ? 帮助  q 退出"
-        } else if self.filtered().is_empty() {
+        } else if self.filtered_len() == 0 {
             "/ 过滤  s 搜索  R 刷新  L 登录  ? 帮助  q 退出"
         } else if self.demo {
             "Enter 详情  / 过滤  s 搜索  ↑/↓ 选择  ? 帮助  q 退出"
         } else {
             "Enter 详情  p 播放  s 搜索  / 过滤  v 下载  ? 帮助  q 退出"
         }
+    }
+
+    /// Start index and length of the data-row window that can be shown. The
+    /// previous frame's data-row height is the window size, so a 500-entry
+    /// download queue or a long season only rebuilds the ~20 visible rows per
+    /// frame. The first frame has no height yet and builds everything once.
+    fn row_window(&self, shown: usize, visible: usize) -> (usize, usize) {
+        if visible == 0 || shown <= visible {
+            return (0, shown);
+        }
+        let start = self
+            .selected
+            .saturating_sub(visible - 1)
+            .min(shown - visible);
+        (start, visible)
     }
 
     fn draw_list(&mut self, frame: &mut Frame, area: Rect) {
@@ -1613,27 +1763,28 @@ impl App {
         } else {
             vec![Constraint::Min(14), Constraint::Length(12)]
         };
-        let (rows, shown, total) = {
-            let list = self.filtered();
-            let matcher = Matcher::new(&self.filter);
-            let rows = list
-                .iter()
-                .map(|video| {
-                    let mut row = vec![
-                        self.search.highlight(&matcher, &video.title),
-                        self.search.highlight(&matcher, &video.up),
-                    ];
-                    if medium {
-                        row.push(ui::numeric(model::count(video.views)));
-                    }
-                    if full {
-                        row.push(ui::numeric(video.duration.clone()));
-                    }
-                    row
-                })
-                .collect::<Vec<_>>();
-            (rows, list.len(), self.list.len())
-        };
+        let indices = self.filtered_indices();
+        let shown = indices.len();
+        let total = self.list.len();
+        let (start, window) = self.row_window(shown, usize::from(self.list_body.height));
+        let matcher = Matcher::new(&self.filter);
+        let rows = indices[start..start + window]
+            .iter()
+            .map(|&index| {
+                let video = &self.list[index];
+                let mut row = vec![
+                    self.search.highlight(&matcher, &video.title),
+                    self.search.highlight(&matcher, &video.up),
+                ];
+                if medium {
+                    row.push(ui::numeric(model::count(video.views)));
+                }
+                if full {
+                    row.push(ui::numeric(video.duration.clone()));
+                }
+                row
+            })
+            .collect::<Vec<_>>();
         let mut title = self.heading.clone();
         if !self.filter.is_empty() {
             title.push_str(&format!(" · /{}", self.filter));
@@ -1647,7 +1798,7 @@ impl App {
         let title = text::clip(&title, area.width.saturating_sub(4) as usize);
         let table = DataTable::new(&title, &headers, &widths, rows)
             .count(Some(ui::muted(format!("{shown}/{total}"))))
-            .selected((shown > 0).then(|| self.selected.min(shown - 1)))
+            .selected((shown > 0).then(|| self.selected.min(shown - 1).saturating_sub(start)))
             // Single list panel: keep the bright blue selection but draw no
             // frame, so the page reads as a frameless list plus a detail column.
             .outline(false);
@@ -1659,7 +1810,7 @@ impl App {
             area.width.saturating_sub(4),
             geometry.body.height,
         );
-        self.list_offset = geometry.offset;
+        self.list_offset = start + geometry.offset;
         if shown == 0 {
             let (state, details) = if self.loading {
                 (
@@ -1722,10 +1873,13 @@ impl App {
                 Constraint::Length(10),
             ]
         };
-        let (rows, shown, total) = {
-            let ids = self.filtered_queue();
-            let matcher = Matcher::new(&self.filter);
-            let rows = ids
+        let ids = self.filtered_queue();
+        let shown = ids.len();
+        let total = self.queue.len();
+        let (start, window) = self.row_window(shown, usize::from(self.list_body.height));
+        let matcher = Matcher::new(&self.filter);
+        let rows = {
+            ids[start..start + window]
                 .iter()
                 .map(|index| {
                     let item = &self.queue[*index];
@@ -1742,8 +1896,7 @@ impl App {
                         ui::numeric(format!("{:.1} MiB", item.bytes as f64 / 1048576.)),
                     ]
                 })
-                .collect::<Vec<_>>();
-            (rows, ids.len(), self.queue.len())
+                .collect::<Vec<_>>()
         };
         let mut title = "下载队列".to_owned();
         if !self.filter.is_empty() {
@@ -1752,7 +1905,7 @@ impl App {
         let title = text::clip(&title, area.width.saturating_sub(4) as usize);
         let table = DataTable::new(&title, &headers, &widths, rows)
             .count(Some(ui::muted(format!("{shown}/{total}"))))
-            .selected((shown > 0).then_some(self.selected.min(shown.saturating_sub(1))))
+            .selected((shown > 0).then(|| self.selected.min(shown - 1).saturating_sub(start)))
             .outline(false);
         let geometry = table.draw(frame, area);
         self.list_rect = area;
@@ -1762,7 +1915,7 @@ impl App {
             area.width.saturating_sub(4),
             geometry.body.height,
         );
-        self.list_offset = geometry.offset;
+        self.list_offset = start + geometry.offset;
         if shown == 0 {
             let inner = Rect::new(
                 area.x + 2,
@@ -2196,37 +2349,64 @@ impl App {
         }
     }
 
-    fn paint_cover(&self) -> Result<()> {
-        delete_image()?;
-        if self.modal.is_some() {
-            return Ok(());
-        }
-        let (Some(rect), Some(image)) = (self.image_rect, self.image.as_ref()) else {
-            return Ok(());
-        };
+    /// Uploads the selected cover when the placement on screen no longer
+    /// matches the frame. Returns whether anything was written to the terminal.
+    fn paint_cover(&mut self) -> Result<()> {
         let mut stdout = io::stdout().lock();
-        write!(stdout, "\x1b7\x1b[{};{}H", rect.y + 1, rect.x + 1)?;
-        let chunks = image.encoded.as_bytes().chunks(4096);
-        let total = chunks.len();
-        for (i, chunk) in chunks.enumerate() {
-            if i == 0 {
-                write!(
-                    stdout,
-                    "\x1b_Ga=T,f=100,i=42,c={},r={},q=2,m={};",
-                    rect.width,
-                    rect.height,
-                    usize::from(i + 1 < total)
-                )?;
-            } else {
-                write!(stdout, "\x1b_Gm={};", usize::from(i + 1 < total))?;
-            }
-            stdout.write_all(chunk)?;
-            stdout.write_all(b"\x1b\\")?;
-        }
-        stdout.write_all(b"\x1b8")?;
-        stdout.flush()?;
-        Ok(())
+        self.paint_cover_to(&mut stdout).map(drop)
     }
+
+    fn paint_cover_to(&mut self, out: &mut impl Write) -> Result<bool> {
+        let target = match (self.modal.is_some(), self.image_rect, self.image.as_ref()) {
+            (false, Some(rect), Some(image)) => Some((image.url.as_str(), &image.encoded, rect)),
+            _ => None,
+        };
+        let Some((url, encoded, rect)) = target else {
+            return if self.painted_cover.take().is_some() {
+                delete_image_to(out)?;
+                Ok(true)
+            } else {
+                Ok(false)
+            };
+        };
+        if self
+            .painted_cover
+            .as_ref()
+            .is_some_and(|painted| painted.rect == rect && painted.url == url)
+        {
+            return Ok(false);
+        }
+        delete_image_to(out)?;
+        write_kitty_image(out, rect, encoded)?;
+        self.painted_cover = Some(PaintedCover {
+            url: url.to_owned(),
+            rect,
+        });
+        Ok(true)
+    }
+}
+fn write_kitty_image(out: &mut impl Write, rect: Rect, encoded: &str) -> Result<()> {
+    write!(out, "\x1b7\x1b[{};{}H", rect.y + 1, rect.x + 1)?;
+    let chunks = encoded.as_bytes().chunks(4096);
+    let total = chunks.len();
+    for (i, chunk) in chunks.enumerate() {
+        if i == 0 {
+            write!(
+                out,
+                "\x1b_Ga=T,f=100,i=42,c={},r={},q=2,m={};",
+                rect.width,
+                rect.height,
+                usize::from(i + 1 < total)
+            )?;
+        } else {
+            write!(out, "\x1b_Gm={};", usize::from(i + 1 < total))?;
+        }
+        out.write_all(chunk)?;
+        out.write_all(b"\x1b\\")?;
+    }
+    out.write_all(b"\x1b8")?;
+    out.flush()?;
+    Ok(())
 }
 fn video_key(video: &Video) -> String {
     if video.bvid.is_empty() {
@@ -2236,8 +2416,12 @@ fn video_key(video: &Video) -> String {
     }
 }
 fn delete_image() -> Result<()> {
-    print!("\x1b_Ga=d,d=I,i=42,q=2\x1b\\");
-    io::stdout().flush()?;
+    let mut stdout = io::stdout().lock();
+    delete_image_to(&mut stdout)
+}
+fn delete_image_to(out: &mut impl Write) -> Result<()> {
+    out.write_all(b"\x1b_Ga=d,d=I,i=42,q=2\x1b\\")?;
+    out.flush()?;
     Ok(())
 }
 fn encode_image(bytes: &[u8]) -> Result<Vec<u8>> {
@@ -2640,7 +2824,7 @@ mod tests {
     #[test]
     fn refresh_and_filtered_mouse_rows_keep_video_ids_and_highlight_han() {
         let mut app = app();
-        app.list = vec![
+        app.set_list(vec![
             Video {
                 bvid: "a".into(),
                 title: "北京 Apple".into(),
@@ -2651,7 +2835,7 @@ mod tests {
                 title: "香港 Apple".into(),
                 ..Default::default()
             },
-        ];
+        ]);
         app.selected = 1;
         app.filter.set("apple");
         let mut reversed = app.list.clone();
@@ -2693,6 +2877,110 @@ mod tests {
         .unwrap();
         assert_eq!(app.selected, last);
     }
+    fn buffered(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
+        terminal.draw(|frame| app.draw(frame)).unwrap();
+        terminal.backend().buffer().clone()
+    }
+
+    #[test]
+    fn filter_cache_expires_when_rows_or_progress_change() {
+        let mut app = app();
+        app.set_list(vec![
+            Video {
+                bvid: "a".into(),
+                title: "北京 Apple".into(),
+                ..Default::default()
+            },
+            Video {
+                bvid: "b".into(),
+                title: "香港 Nix".into(),
+                ..Default::default()
+            },
+        ]);
+        app.filter.set("apple");
+        assert_eq!(app.filtered_len(), 1);
+        assert_eq!(app.selected_key().as_deref(), Some("a"));
+        // Replacing the list with the same number of rows must drop the cached
+        // matches instead of showing the previous snapshot.
+        app.set_list(vec![
+            Video {
+                bvid: "c".into(),
+                title: "上海 Nix".into(),
+                ..Default::default()
+            },
+            Video {
+                bvid: "d".into(),
+                title: "广州 Nix".into(),
+                ..Default::default()
+            },
+        ]);
+        assert_eq!(app.filtered_len(), 0);
+        app.filter.set("nix");
+        assert_eq!(app.filtered_len(), 2);
+        // Progress states are matched text too; updating one expires the queue
+        // cache for the download page.
+        app.page = 8;
+        app.push_queue_item(QueueItem {
+            title: "下载项".into(),
+            state: "下载中".into(),
+            bytes: 0,
+        });
+        app.filter.set("失败");
+        assert_eq!(app.filtered_queue_len(), 0);
+        app.set_queue_progress(0, "失败：网络中断".into(), 0);
+        assert_eq!(app.filtered_queue_len(), 1);
+    }
+
+    #[test]
+    fn windowed_rows_match_a_full_draw_and_keep_absolute_offsets() {
+        let mut app = app();
+        app.set_list(
+            (0..200)
+                .map(|index| Video {
+                    bvid: format!("BVwindow{index:05}"),
+                    title: format!("第{index}个视频：窗口化渲染"),
+                    up: format!("UP{index}"),
+                    duration: "10:00".into(),
+                    ..Default::default()
+                })
+                .collect(),
+        );
+        // The first draw has no row-window height yet and builds every row;
+        // the redraw only builds the visible window and must be identical.
+        let full = buffered(&mut app, 120, 30);
+        let windowed = buffered(&mut app, 120, 30);
+        assert_eq!(full.content, windowed.content);
+        let text: String = windowed.content.iter().map(|cell| cell.symbol()).collect();
+        assert!(text.contains("200/200"));
+        // Jump to the end: the window starts near the end, the selected row is
+        // still visible, and the mouse offset stays absolute.
+        app.key(key(KeyCode::End)).unwrap();
+        let _ = buffered(&mut app, 120, 30);
+        let scrolled = buffered(&mut app, 120, 30);
+        let again = buffered(&mut app, 120, 30);
+        assert_eq!(scrolled.content, again.content);
+        let text: String = scrolled
+            .content
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect::<String>()
+            .replace(' ', "");
+        assert!(text.contains("第199个视频"));
+        assert!(!text.contains("第0个视频"));
+        assert!(app.list_offset > 0 && app.list_offset < 200);
+        let offset = app.list_offset;
+        app.handle_event(Event::Mouse(event::MouseEvent {
+            kind: MouseEventKind::Down(event::MouseButton::Left),
+            column: 2,
+            row: app.list_body.y,
+            modifiers: KeyModifiers::NONE,
+        }))
+        .unwrap();
+        assert_eq!(app.selected, offset);
+    }
+
     #[test]
     fn remote_search_waits_for_enter_and_all_inputs_use_character_editing() {
         let mut app = app();
@@ -2717,7 +3005,7 @@ mod tests {
     #[test]
     fn api_errors_remain_visible_with_a_red_title_and_retry_instruction() {
         let mut app = app();
-        app.list.clear();
+        app.clear_list();
         app.apply_message(Message::Error(
             "请求参数不正确（错误码 -400）：接口原因".into(),
         ));
@@ -2814,24 +3102,56 @@ mod tests {
             .all(|l| l.chars().count() == art.lines().next().unwrap().chars().count()));
     }
     #[test]
-    fn cover_base64_is_encoded_once_and_reused_across_frames() {
+    fn cover_upload_is_cached_until_the_placement_changes() {
         let mut app = app();
-        let before = COVER_ENCODES.load(std::sync::atomic::Ordering::Relaxed);
         app.image = Some(CoverImage::new(
             "cover".into(),
             vec![0x89, b'P', b'N', b'G'],
         ));
-        assert_eq!(
-            app.image.as_ref().unwrap().encoded,
-            base64::engine::general_purpose::STANDARD.encode([0x89u8, b'P', b'N', b'G'])
+        app.image_rect = Some(ratatui::layout::Rect::new(4, 2, 20, 6));
+        let mut out = Vec::new();
+        assert!(app.paint_cover_to(&mut out).unwrap());
+        // Delete the previous placement, then position and upload the new one.
+        assert!(out.windows(8).any(|window| window == b"\x1b7\x1b[3;5H"));
+        assert!(out.windows(6).any(|window| window == b"\x1b_Ga=T"));
+        let upload = out.len();
+        // A dirty frame that keeps the same cover and rect must not write the
+        // multi-hundred-kilobyte payload again.
+        out.clear();
+        assert!(!app.paint_cover_to(&mut out).unwrap());
+        assert!(out.is_empty());
+        // Moving or replacing the cover re-uploads it exactly once.
+        app.image_rect = Some(ratatui::layout::Rect::new(6, 2, 20, 6));
+        assert!(app.paint_cover_to(&mut out).unwrap());
+        assert_eq!(out.len(), upload);
+        out.clear();
+        app.image = Some(CoverImage::new(
+            "other".into(),
+            vec![0x89, b'P', b'N', b'G'],
+        ));
+        assert!(app.paint_cover_to(&mut out).unwrap());
+        assert!(out.windows(6).any(|window| window == b"\x1b_Ga=T"));
+        // Hiding the cover (overlay open, narrow window) deletes the placement
+        // once and stays quiet afterwards.
+        out.clear();
+        app.modal = Some(Modal::Help);
+        app.image_rect = None;
+        assert!(app.paint_cover_to(&mut out).unwrap());
+        assert!(out.windows(4).any(|window| window == b"\x1b_Ga"));
+        out.clear();
+        assert!(!app.paint_cover_to(&mut out).unwrap());
+        assert!(out.is_empty());
+        // A fresh app with nothing painted sends nothing at all.
+        let mut quiet = App::new(
+            Api::new(String::new()).unwrap(),
+            Config::default(),
+            true,
+            None,
         );
-        app.image_rect = Some(ratatui::layout::Rect::new(0, 0, 2, 2));
-        app.paint_cover().unwrap();
-        app.paint_cover().unwrap();
-        assert_eq!(
-            COVER_ENCODES.load(std::sync::atomic::Ordering::Relaxed) - before,
-            1
-        );
+        quiet.modal = Some(Modal::Help);
+        let mut out = Vec::new();
+        assert!(!quiet.paint_cover_to(&mut out).unwrap());
+        assert!(out.is_empty());
     }
 
     #[test]
