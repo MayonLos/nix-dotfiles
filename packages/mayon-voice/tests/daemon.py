@@ -32,8 +32,17 @@ while True:
     executable('wl-copy','import sys\nfrom pathlib import Path\nPath('+repr(str(root/'clipboard'))+').write_text(sys.stdin.read())\n')
     executable('notify-send','import time\nfrom pathlib import Path\nif Path('+repr(str(root/'slow-notify'))+').exists():time.sleep(10)\n')
     executable('python3','import os,sys\nos.execv('+repr(sys.executable)+', ['+repr(sys.executable)+']+sys.argv[1:])\n')
-    (root/'engine/worker.py').write_text('import sys,json,time\nfor line in sys.stdin:\n time.sleep(.25);print(json.dumps({"text":"测试 Nix 输入。"}),flush=True)\n')
-    private_env={'HOME':temp,'XDG_RUNTIME_DIR':temp,'XDG_CONFIG_HOME':str(root/'config'),'PATH':str(root/'bin'),'MAYON_VOICE_ENGINE_DIR':str(root/'engine')}
+    (root/'engine/worker.py').write_text(
+        'import json,os,sys,time\n'
+        'warm_log=os.environ["WARM_LOG"]\n'
+        'for line in sys.stdin:\n'
+        ' request=json.loads(line)\n'
+        ' if request.get("warm"):\n'
+        '  open(warm_log,"a").write(json.dumps({"warm": True})+"\\n")\n'
+        '  print(json.dumps({"text":"","error":None,"warmed":True}),flush=True)\n'
+        '  continue\n'
+        ' time.sleep(.25);print(json.dumps({"text":"测试 Nix 输入。"}),flush=True)\n')
+    private_env={'HOME':temp,'XDG_RUNTIME_DIR':temp,'XDG_CONFIG_HOME':str(root/'config'),'PATH':str(root/'bin'),'MAYON_VOICE_ENGINE_DIR':str(root/'engine'),'WARM_LOG':str(root/'warm.log')}
     proc=subprocess.Popen([binary,'daemon'],env=private_env,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     endpoint=root/'mayon-voice/control.sock'
     def request(command):
@@ -67,6 +76,8 @@ while True:
             time.sleep(.02)
         assert state['delivery']=='fcitx',state
         assert not list(endpoint.parent.glob('capture-*.wav'))
+        warm_lines=(root/'warm.log').read_text().splitlines()
+        assert len(warm_lines)==1 and json.loads(warm_lines[0])['warm'] is True,warm_lines
         (root/'focus-changed').touch()
         assert request('start')['phase']=='recording'
         time.sleep(.1)
@@ -77,6 +88,8 @@ while True:
             time.sleep(.02)
         assert state['delivery']=='clipboard-manual-paste',state
         assert (root/'clipboard').read_text()=='测试 Nix 输入。'
+        # The engine is already loaded, so the second recording must not pre-warm again.
+        assert len((root/'warm.log').read_text().splitlines())==1
         # Polling status must not retain the model beyond the configured idle timeout.
         proc.wait(timeout=4)
         assert proc.returncode==0,proc.stderr.read().decode()

@@ -54,6 +54,26 @@ class WorkerTests(unittest.TestCase):
             self.assertIsNone(response["error"])
             self.assertIn("warnings", response)
 
+    def test_warm_loads_the_recognizer_for_resident_engines(self):
+        worker = Worker()
+        worker.configure({"engine": "sensevoice", "model_dir": "/does/not/exist"})
+        with mock.patch.object(Worker, "_model", return_value=object()) as model:
+            worker.warm()
+        model.assert_called_once_with()
+
+    def test_warm_is_a_no_op_for_whisper_cli(self):
+        worker = Worker()
+        worker.configure({"engine": "whisper-cli", "model": "/models/model.bin"})
+        with mock.patch.object(Worker, "_model") as model:
+            worker.warm()
+        model.assert_not_called()
+
+    def test_warm_reports_a_missing_model_without_downloading(self):
+        worker = Worker()
+        worker.configure({"engine": "sensevoice", "model_dir": "/does/not/exist"})
+        with self.assertRaisesRegex(VoiceError, "model directory is missing"):
+            worker.warm()
+
     def test_whisper_cpu_forces_cpu_and_cuda_requires_backend_confirmation(self):
         worker = Worker()
         worker.configure({"engine": "whisper-cli", "model": "/models/model.bin", "whisper_binary": "whisper-cli"})
@@ -88,6 +108,21 @@ class WorkerTests(unittest.TestCase):
         self.assertTrue(rows[0]["configured"])
         self.assertIn("error", rows[1])
         self.assertFalse(rows[1]["text"])
+
+    def test_jsonl_worker_answers_a_warm_request_without_loading_a_model(self):
+        script = Path(__file__).with_name("worker.py")
+        process = subprocess.run(
+            [sys.executable, str(script)],
+            input='{"config":{"engine":"whisper-cli","model":"/models/model.bin"}}\n'
+                  '{"warm":true}\n',
+            text=True,
+            capture_output=True,
+            check=True,
+            env={"PATH": "/usr/bin:/bin"},
+        )
+        rows = [json.loads(line) for line in process.stdout.splitlines()]
+        self.assertTrue(rows[1]["warmed"])
+        self.assertIsNone(rows[1]["error"])
 
 
 if __name__ == "__main__":
