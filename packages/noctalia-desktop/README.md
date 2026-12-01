@@ -18,6 +18,15 @@ pkgs.local.noctaliaDesktop = import ../packages/noctalia-desktop { pkgs = final;
 
 `greeter` and `noctalia-greeter` are the same derivation.
 
+## Upstream audit
+
+The pins track the newest stable upstream releases. On 2026-12-01 the newest
+tags and GitHub releases were still `v5.6.0` for `noctalia` and `v1.7.1` for
+`noctalia-greeter` — the commits above — and the flake's locked
+`nixpkgs-unstable` carries the same 5.6.0 / 1.7.1 versions, so no pin change
+is due. Both derivations realize from these pins (`noctalia-5.6.0`,
+`noctalia-greeter-1.7.1`) and the `nixos-btw` system closure contains them.
+
 ## Removed with the Umbriel session
 
 `umbriel`, `luciole` and `xdg-desktop-portal-umbriel` were removed on
