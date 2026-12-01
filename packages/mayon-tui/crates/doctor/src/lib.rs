@@ -146,21 +146,37 @@ impl Report {
 }
 
 pub fn collect() -> Report {
-    let battery = probe_battery();
-    let mut checks = vec![
-        check_nixos(),
-        check_systemd(),
-        check_session(),
-        check_disk(),
-        check_memory(),
-        battery,
-        check_thermal(),
-        check_load(),
-        check_journal(),
-    ];
+    // Every check is an independent read-only probe. Most of the wall time is
+    // child-process startup (`systemctl`, `df`, `journalctl`), so run them
+    // together and keep a report run close to the slowest probe instead of the
+    // sum of eight spawns.
+    let checks = std::thread::scope(|scope| {
+        let handles = [
+            scope.spawn(check_nixos),
+            scope.spawn(check_systemd),
+            scope.spawn(check_session),
+            scope.spawn(check_disk),
+            scope.spawn(check_memory),
+            scope.spawn(probe_battery),
+            scope.spawn(check_thermal),
+            scope.spawn(check_load),
+            scope.spawn(check_journal),
+        ];
+        handles
+            .into_iter()
+            .map(|handle| {
+                handle
+                    .join()
+                    .unwrap_or_else(|_| Check::new("probe", Status::Info, "probe thread panicked"))
+            })
+            .collect::<Vec<_>>()
+    });
     // Keep the stable order above; sorting by name would hide the boot/host
     // sequence the report is meant to read like.
-    checks.retain(|check| !check.detail.is_empty());
+    let checks = checks
+        .into_iter()
+        .filter(|check| !check.detail.is_empty())
+        .collect();
     Report { checks }
 }
 

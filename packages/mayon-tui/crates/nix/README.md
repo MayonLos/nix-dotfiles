@@ -19,6 +19,11 @@ bootloader variables and `flake.lock`, and the only process it ever starts is
 `nix-collect-garbage`, `switch`, `delete` or any other mutating command, and it
 writes no configuration, cache, state or lock file.
 
+The JSON report runs its two `nix path-info` probes (generation closure
+sizes and the GC-root reachable-store union) concurrently, so it costs about
+the slower probe instead of their sum. The TUI starts the same probes as
+background jobs, keeping the first frame free of `nix` startup.
+
 ## TUI
 
 | Key | Action |
