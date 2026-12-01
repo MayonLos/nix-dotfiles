@@ -367,16 +367,13 @@ dependencies = [
 name = "dockertui-mayon"
 version = "0.2.0"
 dependencies = [
- "chrono",
  "crossterm 0.29.0",
  "futures-util",
- "libc",
  "mayon-ui",
  "ratatui",
  "reqwest",
  "serde",
  "serde_json",
- "serde_yaml",
  "tokio",
  "unicode-width 0.2.0",
 ]
@@ -1039,12 +1036,8 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "crossterm 0.29.0",
- "futures-util",
  "mayon-ui",
  "ratatui",
- "serde_json",
- "tokio",
- "unicode-width 0.2.0",
 ]
 
 [[package]]
@@ -1069,16 +1062,10 @@ dependencies = [
 name = "mayon-ui"
 version = "0.2.0"
 dependencies = [
- "chrono",
  "crossterm 0.29.0",
- "futures-util",
- "libc",
  "pinyin",
  "ratatui",
- "reqwest",
- "serde",
  "serde_json",
- "serde_yaml",
  "tokio",
  "unicode-segmentation",
  "unicode-width 0.2.0",
@@ -1195,18 +1182,13 @@ checksum = "16f2611cd06a1ac239a0cea4521de9eb068a6ca110324ee00631aa68daa74fc0"
 name = "portstui-mayon"
 version = "0.2.0"
 dependencies = [
- "chrono",
  "crossterm 0.29.0",
- "futures-util",
  "libc",
  "mayon-ui",
  "ratatui",
- "reqwest",
  "serde",
  "serde_json",
- "serde_yaml",
  "tokio",
- "unicode-width 0.2.0",
 ]
 
 [[package]]

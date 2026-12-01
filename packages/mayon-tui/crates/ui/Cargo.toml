@@ -5,19 +5,12 @@ edition = "2021"
 license = "MIT"
 
 [dependencies]
-chrono = { workspace = true }
 crossterm = { workspace = true }
-futures-util = { workspace = true }
 ratatui = { workspace = true }
-reqwest = { workspace = true }
-serde = { workspace = true }
-serde_json = { workspace = true }
-serde_yaml = { workspace = true }
 tokio = { workspace = true }
 unicode-width = { workspace = true }
 unicode-segmentation = "1.12"
 pinyin = "0.10"
-libc = { workspace = true }
 
 [build-dependencies]
 serde_json = { workspace = true }
