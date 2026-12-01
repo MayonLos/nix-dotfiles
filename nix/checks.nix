@@ -73,6 +73,9 @@
           "aspects/appearance/appearance/ansi.nix"
           "aspects/appearance/appearance/resources/wallpaper"
           "aspects/dev/neovim/package.nix"
+          # Public patched-herdr factory; file-manager's Thunar action launches
+          # the same derivation the herdr feature installs.
+          "aspects/cli/herdr/package.nix"
           "aspects/desktop/session-support/qt-style.nix"
           # Noctalia shell configuration and services shared by both sessions,
           # plus the per-login benchmark collector.

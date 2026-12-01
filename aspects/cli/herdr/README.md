@@ -8,4 +8,4 @@ tmux 继续负责通用终端复用、既有 session、pane 与快捷键；herdr
 
 0.9.5 的 `src/config/{model,theme,tab_bar}.rs` 是 TOML 格式依据。上游没有标签选中下划线选项，`tab-underline.patch` 只将 `src/client/shell/tabs.rs` 焦点标签的实色 accent 填充改为 panel 背景、accent 前景和原生终端 underline；不改变命中区域与行为。升级时先核对这些源码，重新应用/审阅补丁；patch 和 postPatch 必须成功，`checks.herdr-config` 用真实二进制 `--version` 与 `config check` 校验生成配置。TUI 的线条为字符单元，没有 CSS 2px/渐变/发光；下划线由外层终端绘制。
 
-公开入口为 `default.nix`；`checks.nix` 为 `{ pkgs, home, appearance, ... }` 测试钩子。其余文件私有。构建不会启动/重启桌面 daemon，也不代替实机字形和 agent 流程验收。
+公开入口为 `default.nix`、`package.nix` 与 `checks.nix` 测试钩子（`{ pkgs, home, appearance, ... }`）。`package.nix` 是接收 `pkgs` 的包工厂，返回本功能安装的同一个打补丁 derivation；需要启动 herdr 的其他功能（file-manager 的 Thunar 动作）经它复用该构建，不再另装一份未打补丁的上游包。其余文件私有。构建不会启动/重启桌面 daemon，也不代替实机字形和 agent 流程验收。
