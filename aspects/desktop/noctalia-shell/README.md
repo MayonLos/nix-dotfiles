@@ -35,7 +35,11 @@ works for the session.
   control center or taskbar run as `systemd-run --user` services in `app.slice`.
   Without it they are plain children of `noctalia.service`, so a Home Manager
   switch that rewrites shell config restarts Noctalia and kills them.
-- `system.monitor` samples CPU/memory at 2 s, GPU at 0, and network/disk at 3 s/10 s only for status displays.
+- `system.monitor` samples only CPU and memory (2 s each). GPU, network and disk
+  are 0: a zero interval disables that metric group entirely (no sampling, no
+  wakeup), and nothing in the bar displays those stats. The Control Center
+  System tab shows those panels as unavailable, the same trade-off already
+  accepted for the GPU panels.
 - Animations follow `palette.reducedMotion`.
 - Bar remains 30px, fully transparent, One Dark palette v2; the same widgets
   serve the Mango session. The palette maps `on_surface`/`on_surface_variant` to
@@ -54,18 +58,22 @@ works for the session.
 - OSD is anchored `bottom_center` (offset 48) so it cannot cover the top-right
   notification stack. The wallpaper panel browses `~/Pictures/Wallpapers`.
 - The local `hideclients` plugin restores the pre-Noctalia minimized-window
-  counter: an eye-off glyph plus the count from `mmsg get all-monitors`
-  (`hide_clients` summed over monitors), hidden at zero in One Dark `muted`.
-  Clicking restores the latest minimized client through
-  `mmsg dispatch toggle_scratchpad`. The `mmsg` path is substituted at build
-  time instead of relying on the service PATH, and the widget stays hidden in
-  sessions without that IPC. A refused `runAsync` launch clears the in-flight
-  guard so a failed poll cannot freeze the counter.
+  counter: an eye-off glyph plus the summed `hide_clients` count, hidden at
+  zero in One Dark `muted`. It reads Mango's event stream (`mmsg watch
+  all-monitors`, which pushes a snapshot after every arrange pass) instead of
+  polling: one long-lived process replaces 86,400 spawns and JSON decodes per
+  day, and the widget's update timer is only a 30 s retry for a refused
+  stream. A shell wrapper reconnects `mmsg` if the compositor drops the IPC
+  connection. Clicking restores the latest minimized client through
+  `mmsg dispatch toggle_scratchpad`. The `mmsg`/`sleep` paths are substituted
+  at build time instead of relying on the service PATH, and the widget stays
+  hidden in sessions without that IPC.
 
 ## Checks
 
 `checks.unified-noctalia-session` reads the generated config, palette and
-templates; `checks.noctalia-config-schema` runs the pinned
+templates; `checks.clipboard-bridge` builds the bridge script (shellcheck) and
+exercises its no-op/cleanup paths; `checks.noctalia-config-schema` runs the pinned
 `noctalia config validate` over the generated TOML so unknown, renamed or
 mistyped settings fail the build, and `checks.hideclients-plugin` executes the
 templated Luau entry against mocked host globals (aggregation, hide-at-zero,

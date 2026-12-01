@@ -3,22 +3,15 @@ let
   targets = [
     "mango-session.target"
   ];
-  benchmark = pkgs.writeShellApplication {
-    name = "desktop-benchmark";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.gawk
-      pkgs.procps
-      pkgs.systemd
-    ];
-    text = builtins.readFile ./benchmark.sh;
-  };
+  benchmark = import ./package.nix { inherit pkgs; };
 in
 {
   home.packages = [ benchmark ];
 
   # One-shot collector: after a login, sample the idle desktop twice (90s and
-  # 300s) so the Mango session has a reproducible idle baseline.
+  # 300s) so the Mango session has a reproducible idle baseline. Type=exec keeps
+  # it out of the Home Manager activation path and it exits after the second
+  # sample, so it holds no timer between logins.
   systemd.user.services.desktop-benchmark = {
     Unit = {
       Description = "Collect idle desktop session benchmarks";

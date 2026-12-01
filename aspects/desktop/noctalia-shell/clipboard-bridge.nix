@@ -31,11 +31,52 @@ pkgs.writeShellApplication {
     # the "screenshot sometimes does not reach the clipboard" report.
     READ_TIMEOUT=5
 
+    # Payload temp files live in the runtime directory (tmpfs, private to the
+    # user, cleared at logout) rather than /tmp. One is created per clipboard
+    # event, so a session that dies mid-read (compositor gone, unit stopped,
+    # machine shut down) must not leave clipboard content behind in a shared
+    # directory.
+    TMP_FILE=""
+    cleanup_temp() {
+      if [ -n "$TMP_FILE" ]; then
+        rm -f "$TMP_FILE"
+        TMP_FILE=""
+      fi
+    }
+
+    # Remove anything a previous, killed bridge left behind. Called from
+    # `bridge` before any watcher exists, so there is no live owner of these
+    # files at that point.
+    cleanup_stale_temp() {
+      rm -f "$STATE_DIR"/cb-* 2>/dev/null || true
+    }
+
+    make_temp() {
+      # Deliberately not command substitution: the cleanup traps must be armed
+      # in this shell, and TMP_FILE must outlive the helper.
+      TMP_FILE="$(mktemp "$STATE_DIR/cb-XXXXXX")" || return 1
+      trap 'cleanup_temp; exit 0' INT TERM
+      trap cleanup_temp EXIT
+      return 0
+    }
+
     # Both directions share one hash file on purpose: it is what stops the
     # two watchers from bouncing the same payload back and forth forever.
     is_duplicate() {
       [ -f "$HASH_STATE" ] || return 1
       [ "$(cat "$HASH_STATE")" = "$1" ]
+    }
+
+    # The hash is recorded before taking ownership (the receiving watcher must
+    # already see it), so a handover that never happened has to take it back.
+    # Otherwise re-copying the same payload later would look like a duplicate
+    # and silently never reach the other selection.
+    drop_hash_if_matches() {
+      [ -f "$HASH_STATE" ] || return 0
+      if [ "$(cat "$HASH_STATE")" = "$1" ]; then
+        rm -f "$HASH_STATE"
+      fi
+      return 0
     }
 
     # Pick the richest type both sides can actually use. Images first —
@@ -74,14 +115,14 @@ pkgs.writeShellApplication {
       types="$(timeout "$READ_TIMEOUT" wl-paste --list-types 2>/dev/null)" || return 0
       mime="$(pick_type "$types")" || return 0
 
-      tmp="$(mktemp -t cb-wl.XXXXXX)"
-      # shellcheck disable=SC2064
-      trap "rm -f '$tmp'" RETURN
+      make_temp || return 0
+      tmp="$TMP_FILE"
 
       timeout "$READ_TIMEOUT" wl-paste --no-newline --type "$mime" >"$tmp" 2>/dev/null || return 0
       [ -s "$tmp" ] || return 0
 
-      hash="$(sha256sum "$tmp" | cut -d' ' -f1)"
+      hash="$(sha256sum "$tmp")" || return 0
+      hash="''${hash%% *}"
       is_duplicate "$hash" && return 0
 
       # X11 wants the concrete type name, not the charset-qualified one.
@@ -93,8 +134,11 @@ pkgs.writeShellApplication {
       # Recorded before the handover, not after: xclip taking ownership wakes
       # clipnotify, and the from-x11 side must already see this hash or it
       # reflects the payload straight back.
-      printf '%s' "$hash" >"$HASH_STATE"
-      xclip -selection clipboard -t "$mime" -i <"$tmp" || return 0
+      printf '%s' "$hash" >"$HASH_STATE" || return 0
+      if ! timeout "$READ_TIMEOUT" xclip -selection clipboard -t "$mime" -i <"$tmp"; then
+        drop_hash_if_matches "$hash"
+        return 0
+      fi
     }
 
     sync_from_x11() {
@@ -102,14 +146,14 @@ pkgs.writeShellApplication {
       types="$(timeout "$READ_TIMEOUT" xclip -selection clipboard -t TARGETS -o 2>/dev/null)" || return 0
       mime="$(pick_type "$types")" || return 0
 
-      tmp="$(mktemp -t cb-x11.XXXXXX)"
-      # shellcheck disable=SC2064
-      trap "rm -f '$tmp'" RETURN
+      make_temp || return 0
+      tmp="$TMP_FILE"
 
       timeout "$READ_TIMEOUT" xclip -selection clipboard -t "$mime" -o >"$tmp" 2>/dev/null || return 0
       [ -s "$tmp" ] || return 0
 
-      hash="$(sha256sum "$tmp" | cut -d' ' -f1)"
+      hash="$(sha256sum "$tmp")" || return 0
+      hash="''${hash%% *}"
       is_duplicate "$hash" && return 0
 
       case "$mime" in
@@ -117,13 +161,17 @@ pkgs.writeShellApplication {
         *) ;;
       esac
 
-      printf '%s' "$hash" >"$HASH_STATE"
-      wl-copy --type "$mime" <"$tmp"
+      printf '%s' "$hash" >"$HASH_STATE" || return 0
+      if ! timeout "$READ_TIMEOUT" wl-copy --type "$mime" <"$tmp"; then
+        drop_hash_if_matches "$hash"
+        return 0
+      fi
     }
 
     bridge() {
       [ -n "''${WAYLAND_DISPLAY:-}" ] || exit 0
       mkdir -p "$STATE_DIR"
+      cleanup_stale_temp
 
       local stopping=0
       local wl_pid=""
@@ -150,9 +198,23 @@ pkgs.writeShellApplication {
       wl_pid=$!
 
       (
+        failures=0
         while true; do
-          clipnotify >/dev/null 2>&1 || sleep 0.5
-          "$0" from-x11 || true
+          if clipnotify >/dev/null 2>&1; then
+            failures=0
+            "$0" from-x11 || true
+            continue
+          fi
+          # clipnotify failed: the X server is gone or unreachable, so a
+          # from-x11 run would only spawn a doomed xclip. Back off instead of
+          # the previous fixed 0.5 s retry, which turned an Xwayland crash into
+          # a permanent process-spawn loop for the rest of the session.
+          failures=$((failures + 1))
+          if [ "$failures" -gt 10 ]; then
+            sleep 5
+          else
+            sleep 1
+          fi
         done
       ) &
       x11_pid=$!
