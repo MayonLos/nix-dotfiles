@@ -34,9 +34,13 @@
       message = "Select an appearance for the VS Code workbench defaults";
     }
   ];
-  home.activation.seedVscodeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    ${pkgs.python3}/bin/python3 ${./seed-settings.py} ${
-      pkgs.writeText "vscode-defaults.json" (builtins.toJSON (import ./settings.nix { inherit palette; }))
-    }
-  '';
+  # Guarded so the assertion above is the error a null appearance produces;
+  # the defaults factory dereferences the palette.
+  home.activation.seedVscodeSettings = lib.mkIf (palette != null) (
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      ${pkgs.python3}/bin/python3 ${./seed-settings.py} ${
+        pkgs.writeText "vscode-defaults.json" (builtins.toJSON (import ./settings.nix { inherit palette; }))
+      }
+    ''
+  );
 }

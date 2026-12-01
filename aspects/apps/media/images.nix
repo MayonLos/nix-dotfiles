@@ -119,76 +119,80 @@ in
     # The pinned release uses INI; upstream's newer Lua configuration does not
     # apply to 4.7. Bindings used for destructive or external actions are
     # explicit, and deletion is recoverable and confirmed before it can run.
-    configFile."swayimg/config".text = lib.generators.toINI { } {
-      general = {
-        size = "1280,800";
-        overlay = "no";
-      };
-      viewer = {
-        window = "${palette.bg}ff";
-        transparency = "grid";
-        scale = "optimal";
-      };
-      gallery = {
-        size = 128;
-        padding = 12;
-        aspect = "fit";
-        window = "${palette.bg}ff";
-        background = "${palette.surface}ff";
-        select = "${palette.selection}ff";
-        border_color = "${palette.blue}ff";
-        border_width = 1;
-      };
-      list = {
-        all = "yes";
-        order = "numeric";
-        recursive = "no";
-        fsmon = "yes";
-      };
-      font = {
-        name = palette.fonts.sans;
-        size = 11;
-        color = "${palette.brightFg}ff";
-        background = "${palette.deep}ff";
-      };
-      info = {
-        show = "no";
-        # Explicitly toggled information stays until the next toggle.
-        info_timeout = 0;
-      };
-      "info.viewer" = {
-        top_left = "none";
-        top_right = "none";
-        bottom_left = "name,imagesize,scale";
-        bottom_right = "index";
-      };
-      "keys.viewer" = {
-        i = "info";
-        Left = "prev_file";
-        Right = "next_file";
-        h = "prev_file";
-        l = "next_file";
-        j = "step_down 10";
-        k = "step_up 10";
-        r = "rotate_right";
-        "Shift+r" = "rotate_left";
-        f = "zoom fit";
-        "1" = "zoom real";
-        # The package-local patch adds %q, which shell-quotes arbitrary paths.
-        Delete = "exec ${trashImage}/bin/swayimg-trash %q";
-        "Shift+Delete" = "none";
-        d = "none";
-        "Ctrl+c" = "exec ${copyImage}/bin/swayimg-copy-image %q";
-        "Ctrl+g" = "exec ${openInGimp}/bin/swayimg-open-in-gimp %q";
-        ScrollUp = "zoom +10 mouse";
-        ScrollDown = "zoom -10 mouse";
-        MouseRight = "mode gallery";
-      };
-      "keys.gallery" = {
-        i = "info";
-        Delete = "none";
-        "Shift+Delete" = "none";
-        d = "none";
+    # Without a selected appearance the viewer keeps its upstream defaults,
+    # the same fallback mpv uses.
+    configFile = lib.mkIf (palette != null) {
+      "swayimg/config".text = lib.generators.toINI { } {
+        general = {
+          size = "1280,800";
+          overlay = "no";
+        };
+        viewer = {
+          window = "${palette.bg}ff";
+          transparency = "grid";
+          scale = "optimal";
+        };
+        gallery = {
+          size = 128;
+          padding = 12;
+          aspect = "fit";
+          window = "${palette.bg}ff";
+          background = "${palette.surface}ff";
+          select = "${palette.selection}ff";
+          border_color = "${palette.blue}ff";
+          border_width = 1;
+        };
+        list = {
+          all = "yes";
+          order = "numeric";
+          recursive = "no";
+          fsmon = "yes";
+        };
+        font = {
+          name = palette.fonts.sans;
+          size = 11;
+          color = "${palette.brightFg}ff";
+          background = "${palette.deep}ff";
+        };
+        info = {
+          show = "no";
+          # Explicitly toggled information stays until the next toggle.
+          info_timeout = 0;
+        };
+        "info.viewer" = {
+          top_left = "none";
+          top_right = "none";
+          bottom_left = "name,imagesize,scale";
+          bottom_right = "index";
+        };
+        "keys.viewer" = {
+          i = "info";
+          Left = "prev_file";
+          Right = "next_file";
+          h = "prev_file";
+          l = "next_file";
+          j = "step_down 10";
+          k = "step_up 10";
+          r = "rotate_right";
+          "Shift+r" = "rotate_left";
+          f = "zoom fit";
+          "1" = "zoom real";
+          # The package-local patch adds %q, which shell-quotes arbitrary paths.
+          Delete = "exec ${trashImage}/bin/swayimg-trash %q";
+          "Shift+Delete" = "none";
+          d = "none";
+          "Ctrl+c" = "exec ${copyImage}/bin/swayimg-copy-image %q";
+          "Ctrl+g" = "exec ${openInGimp}/bin/swayimg-open-in-gimp %q";
+          ScrollUp = "zoom +10 mouse";
+          ScrollDown = "zoom -10 mouse";
+          MouseRight = "mode gallery";
+        };
+        "keys.gallery" = {
+          i = "info";
+          Delete = "none";
+          "Shift+Delete" = "none";
+          d = "none";
+        };
       };
     };
   };

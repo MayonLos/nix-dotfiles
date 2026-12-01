@@ -5,6 +5,7 @@
   ...
 }:
 let
+  enabled = host.avatar != null && host.appearance != null;
   avatar = import ./package.nix {
     inherit pkgs;
     name = host.avatar.name;
@@ -15,8 +16,26 @@ let
   usersFile = "/var/lib/AccountsService/users/${host.avatar.name}";
 in
 {
-  environment.etc."nix-dotfiles/${host.avatar.name}-avatar.png".source = avatar;
-  system.activationScripts.mayonAccountsServiceAvatar = {
+  # Host-side consumers read host.avatar and host.appearance; both are
+  # optional entity data, so fail with the missing field instead of null.
+  assertions = [
+    {
+      assertion = host.avatar != null;
+      message = "Select host.avatar data when the avatar feature is included";
+    }
+    {
+      assertion = host.appearance != null;
+      message = "Select a host appearance for the generated avatar palette";
+    }
+  ];
+
+  # Guard the outputs as well as asserting: NixOS is free to force another
+  # option before system.build.toplevel evaluates config.assertions, and the
+  # avatar data is optional on the host schema.
+  environment.etc = lib.mkIf enabled {
+    "nix-dotfiles/${host.avatar.name}-avatar.png".source = avatar;
+  };
+  system.activationScripts.mayonAccountsServiceAvatar = lib.mkIf enabled {
     deps = [
       "users"
       "etc"

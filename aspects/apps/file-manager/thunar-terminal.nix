@@ -1,20 +1,7 @@
 { config, pkgs, ... }:
 
 let
-  terminal = config.home.sessionVariables.TERMINAL;
-  terminalLauncher = pkgs.writeShellApplication {
-    name = "thunar-open-terminal";
-    runtimeInputs = [ pkgs.coreutils ];
-    text = ''
-      target="''${1:-$PWD}"
-      if [ -d "$target" ]; then
-        directory="$target"
-      else
-        directory="$(dirname -- "$target")"
-      fi
-      exec ${terminal} --directory="$directory"
-    '';
-  };
+  terminalLauncher = import ./thunar-open-terminal.nix { inherit config pkgs; };
 in
 {
   home.packages = [ terminalLauncher ];

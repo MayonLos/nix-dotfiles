@@ -1,4 +1,4 @@
-{ inputs, pkgs, ... }:
+{ pkgs, ... }:
 {
   # Grok Bot's desktop client is separate from the Grok Build CLI in ai-agents.
   home.packages = [ pkgs.local.grok-bot ];
