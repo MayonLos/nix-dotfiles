@@ -330,6 +330,11 @@ fn start_recording(c: &Config, wav: &Path) -> Result<Child> {
         .stderr(Stdio::null())
         .spawn()?)
 }
+/// Recorders normally flush and exit within a few milliseconds of SIGINT, so
+/// poll quickly: the stop command and the "识别中" transition are on the
+/// stop-to-result path. The 2 s deadline still bounds a stuck recorder and the
+/// interval is constant, so a live recorder costs only a few wakeups.
+const RECORDER_STOP_POLL: Duration = Duration::from_millis(2);
 fn stop_recording(child: &mut Child) -> Result<()> {
     unsafe {
         libc::kill(child.id() as i32, libc::SIGINT);
@@ -341,7 +346,7 @@ fn stop_recording(child: &mut Child) -> Result<()> {
             let _ = child.wait();
             return Err("录音程序未及时退出".into());
         }
-        thread::sleep(Duration::from_millis(10));
+        thread::sleep(RECORDER_STOP_POLL);
     }
     Ok(())
 }
@@ -839,6 +844,14 @@ mod tests {
     #[test]
     fn silence_is_not_delivered() {
         assert_eq!(deliver(" \n", "auto", "").unwrap(), "silence");
+    }
+    #[test]
+    fn stopping_the_recorder_returns_without_the_old_sleep_interval() {
+        let mut child = Command::new("sleep").arg("30").spawn().unwrap();
+        let started = Instant::now();
+        stop_recording(&mut child).unwrap();
+        // `sleep` exits on SIGINT; only the polling interval bounds this.
+        assert!(started.elapsed() < Duration::from_millis(500));
     }
     #[test]
     fn warm_request_uses_the_worker_warm_contract() {
