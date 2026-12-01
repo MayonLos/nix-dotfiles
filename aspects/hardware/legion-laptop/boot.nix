@@ -31,7 +31,11 @@
       options legion_laptop force=1
     '';
     loader = {
-      timeout = 1;
+      # Boot the default entry immediately; the menu stays reachable by holding
+      # Space during boot or with `systemctl reboot --boot-loader-menu=1`.
+      # systemd-boot's LoaderTimeMenuUSec put about 1.0 s of the measured
+      # 1.55-1.61 s loader phase in the old 1 s menu timeout.
+      timeout = 0;
       systemd-boot = {
         enable = true;
         configurationLimit = 30;
