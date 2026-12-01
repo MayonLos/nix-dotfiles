@@ -38,7 +38,7 @@
 
 ## 拥有文件与状态
 
-本 feature 拥有 `default.nix`、本 README、HM 生成的 `~/.newsboat/urls` 与
+本 feature 拥有 `default.nix`、本 README、HM 生成的 `~/.config/newsboat/urls` 与
 `~/.config/newsboat/config`，以及系统侧的 `trip` wrapper。它不写 activation 脚本、systemd unit
 或 MIME 项。
 

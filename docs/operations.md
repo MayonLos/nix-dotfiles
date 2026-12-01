@@ -35,7 +35,7 @@ nix eval --no-write-lock-file --raw .#checks.x86_64-linux --apply 'c: builtins.c
 
 - `nr`（`nh os switch`）或 `sudo nixos-rebuild switch --flake .#nixos-btw` 会改变运行系统，只有任务明确包含应用时才执行。需要在真实终端输入密码。
 - Home Manager 随系统一起切换，没有独立 switch。`nixos-rebuild test` 也会激活配置，不是只读检查。
-- 应用后要手动处理的：合成器、greeter、内核相关改动要重新登录或重启；会话服务（noctalia、polkit agent、clipboard-bridge、benchmark）随新 generation 重启。
+- 应用后要手动处理的：合成器、greeter、内核相关改动要重新登录或重启。`noctalia.service` 用 `X-Restart-Triggers` 在生成的配置变化时重启；polkit agent 与 clipboard bridge 只随 `mango-session.target` 启动；`desktop-benchmark` 是登录后一次性采样，切 generation 不会重跑。
 - 应用后核对两件事：`readlink /run/current-system` 是新 toplevel，且 `systemctl status home-manager-mayon.service` 为 `active (exited)`。系统 generation 提升但 HM activation 失败时，用户配置仍是旧的；失败原因与恢复见 [desktop.md 排障](desktop.md#排障)。
 - 从代理或自动化会话执行 `switch`：它会重启用户会话单元，可能中断正在运行的 GUI/代理。用 `systemd-run` 之类的分离方式执行并写日志，再从日志和上面两项核对结果，不要依赖发起的那个会话存活。Noctalia 以 `shell.launch_apps_as_systemd_services` 启动的应用有自己的 user service cgroup，shell 重启不会带走；修改前从 Noctalia 启动的旧进程仍继承 `noctalia.service` cgroup，需重启一次。
 - 回滚：启动菜单选上一代，或 `sudo nixos-rebuild switch --rollback`。之后核对 system 和 Home Manager generation。回滚不能替代应用数据备份。
@@ -83,5 +83,5 @@ mayon-doctor      # 只读体检：generation、服务、磁盘、内存、电�
 
 - **补丁型美化**（Mango 源码补丁）每个都配构建期检查，上游升级时失败而不是静默退化。
 - **独显断电**：用户常主动给 NVIDIA 断电，`nvidia-smi` 报 No devices 属正常。
-- **zsh**：交互 shell 是 zsh，`$var` 不按空格拆分、没有 `$PIPESTATUS`；`pkill -f`/`pgrep -f` 的模式会匹配自己的命令行。多 PID 操作用 bash 脚本。
+- **zsh**：交互 shell 是 zsh，`$var` 不按空格拆分；管道状态用 `$pipestatus`（没有 bash 的 `$PIPESTATUS`）；交互 shell 已显式 `setopt interactive_comments`，粘贴带行内 `#` 注释的命令不会再把注释当参数；`pkill -f`/`pgrep -f` 的模式会匹配自己的命令行。多 PID 操作用 bash 脚本。
 - **`git worktree remove --force`** 会删掉其中被忽略的 `.work/`，要保留的产物先拷出。

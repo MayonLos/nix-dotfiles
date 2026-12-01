@@ -96,6 +96,12 @@ let
       };
   zshInit = ''
 
+    # zsh parses no comments at all in interactive shells unless this option is
+    # set, so pasting a command block with an inline `#` note passed the note
+    # to the command as extra arguments. Non-interactive zsh already parses
+    # comments, so only the interactive prompt needs the fix.
+    setopt interactive_comments
+
     # fzf-tab supplies its own height after FZF_DEFAULT_OPTS; override it in
     # fzf-flags (appended last), while sharing the terminal palette with fzf.
     zstyle ':fzf-tab:*' use-fzf-default-opts yes
@@ -113,8 +119,12 @@ let
     autoload -U up-line-or-beginning-search down-line-or-beginning-search
     zle -N up-line-or-beginning-search
     zle -N down-line-or-beginning-search
-    bindkey "''${terminfo[kcuu1]}" up-line-or-beginning-search
-    bindkey "''${terminfo[kcud1]}" down-line-or-beginning-search
+    # TERM entries without terminfo (dumb, unset TERM) give empty key
+    # sequences; binding those fails noisily, so bind them only when known.
+    if [[ -n "''${terminfo[kcuu1]}" ]]; then
+      bindkey "''${terminfo[kcuu1]}" up-line-or-beginning-search
+      bindkey "''${terminfo[kcud1]}" down-line-or-beginning-search
+    fi
     bindkey "^[[A" up-line-or-beginning-search
     bindkey "^[[B" down-line-or-beginning-search
     bindkey "^[OA" up-line-or-beginning-search
@@ -149,6 +159,9 @@ in
         ls = "eza --icons=auto --group-directories-first";
         ll = "eza -l --icons=auto --git --group-directories-first --time-style=long-iso";
         la = "eza -la --icons=auto --git --group-directories-first --time-style=long-iso";
+        # Home Manager already contributes a bare `lla`; defining it here keeps
+        # every listing alias on the same icons, Git and long-ISO flags.
+        lla = "eza -la --icons=auto --git --group-directories-first --time-style=long-iso";
         lt = "eza --tree --level=2 --icons=auto --group-directories-first";
         cat = "bat";
         ".." = "cd ..";

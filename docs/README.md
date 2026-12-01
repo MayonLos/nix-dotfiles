@@ -14,14 +14,15 @@ checks: [docs]
 | 要做什么 | 先读 | 代码入口 | 检查 |
 |---|---|---|---|
 | 新增、移动功能，跨功能传数据 | [architecture](architecture.md) | `aspects/default.nix`、`bundles/default.nix` | `architecture` |
-| 验证、应用、回滚、清理 | [operations](operations.md) | `nix/checks.nix` | `treefmt` |
+| 验证、应用、回滚、清理 | [operations](operations.md) | `nix/checks.nix` | `treefmt`、`architecture` |
 | 改生成文件，查谁写入、移除后留下什么 | [config-ownership](config-ownership.md) | 表内路径 | — |
 | 新增或修改后台服务 | [service-policy](service-policy.md) | 各功能 `default.nix` | — |
 | 查、改快捷键 | [keymap](keymap.md) | `aspects/desktop/mango-session/mango/keybinds.nix` | `keys-mayon-bindings` |
-| 改自写工具（Clash、工具箱、系统总览、MCP、笔记、网络、备份、Bilibili、语音） | [tools](tools.md) | `packages/mayon-tui`、`packages/bilitui`、`packages/mayon-voice` | `mayon-tui`、`bilitui`、`mayon-voice` |
+| 改自写工具（Clash、工具箱、系统总览、MCP、笔记、网络、备份、Bilibili、语音、截图） | [tools](tools.md) | `packages/mayon-tui`、`packages/bilitui`、`packages/mayon-voice`、`packages/mark-shot` | `mayon-tui`、`bilitui`、`mayon-voice` |
 | 改颜色、字体、尺寸、透明度 | [visual](visual.md) | `aspects/appearance/appearance/onedark.nix` | `palette-contrast` |
-| 改顶栏、Dock、面板、通知、窗口规则 | [desktop](desktop.md) | `aspects/desktop/mango-session` | `desktop-composition` |
+| 改顶栏、Dock、面板、通知、窗口规则 | [desktop](desktop.md) | `aspects/desktop/noctalia-shell`、`aspects/desktop/mango-session` | `desktop-composition`、`unified-noctalia-session` |
 | 改 Neovim | [neovim](neovim.md)、[keymap](keymap.md) | `aspects/dev/neovim` | `neovim` |
+| 改 shell、别名、tmux、yazi、终端外观 | [shell](../aspects/cli/shell/README.md)、[terminal](../aspects/cli/terminal/README.md) | `aspects/cli` | `command-line-runtime` |
 | 增删软件 | [apps](apps.md) | `aspects/apps` | — |
 | Obsidian 主题与笔记库 | [obsidian](obsidian.md) | `aspects/apps/documents` | `documents-visual-config` |
 | 用 dsh、Grok Bot | [dsh](dsh.md)、[grok-bot](grok-bot.md) | `aspects/dev/ai-agents` | — |
@@ -30,7 +31,7 @@ checks: [docs]
 
 ## 关键事实
 
-- 单主机 `nixos-btw`，用户 `mayon`，Intel + NVIDIA 笔记本，单一 Mango 桌面会话（Noctalia shell），共享 Noctalia shell。Home Manager 随系统重建。
+- 单主机 `nixos-btw`，用户 `mayon`，Intel + NVIDIA 笔记本，单一 Mango 桌面会话与共享 Noctalia shell。Home Manager 随系统重建。
 - 仓库总规则在 [AGENTS.md](../AGENTS.md)。功能细节在各功能目录的 `README.md`。
 - Neovim 用户键位只在 [keymap](keymap.md#neovim-键位) 维护；结构、加载层、AI 与验证边界见 [neovim](neovim.md)。
 - 秘密只经 sops 运行时文件传递，不进 Nix 字符串、日志或 store。

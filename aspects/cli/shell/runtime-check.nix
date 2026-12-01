@@ -251,6 +251,13 @@ pkgs.runCommand "command-line-runtime"
     test -s "$KITTY_RESULT"
     zsh -n ${home.home.file."./.zshrc".source}
     ln -s ${isolatedZshrc} "$HOME/.zshrc"
+    # Interactive shells parse comments only with interactive_comments set;
+    # feed the generated rc the way a pasted line reaches the prompt.
+    printf 'print -r -- value # inline note\n' | TERM=xterm zsh -i > "$out/zsh-comment"
+    grep -Fxq value "$out/zsh-comment"
+    # A TERM without terminfo must not emit bindkey warnings.
+    TERM=dumb zsh -i -c 'exit' 2> "$out/zsh-dumb.err"
+    test ! -s "$out/zsh-dumb.err"
     TERM=xterm zsh -i -c 'bindkey "^R"' > "$out/zsh-ctrl-r"
     TERM=xterm zsh -i -c 'bindkey "^T"; bindkey "^[c"; bindkey "^[[A"' > "$out/zsh-fzf-bindings"
     grep -Fq 'atuin-search' "$out/zsh-ctrl-r"

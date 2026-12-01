@@ -26,17 +26,19 @@ secrets/                   sops 加密数据
 docs/                      现行设计、操作和归属文档
 ```
 
-Neovim Lua 配置和插件/parser 在 `aspects/dev/neovim/config/` 与同目录配方；`nix/outputs.nix` 通过公开包工厂导出 `.#neovim` 和 `.#neovim-dev`。外观数据、语言 collector、包工厂和测试钩子仅在对应功能 README 中声明为公开入口，其余功能内 Nix 文件是私有实现。
+Neovim Lua 配置和插件/parser 在 `aspects/dev/neovim/config/` 与同目录配方；`nix/outputs.nix` 通过公开包工厂导出 `.#neovim`、`.#neovim-dev` 和 `.#neovim-minimal`。外观数据、语言 collector、包工厂和测试钩子仅在对应功能 README 中声明为公开入口，其余功能内 Nix 文件是私有实现。
 
 ## 日常命令
 
 ```sh
-nr                  # nh os switch --flake .#nixos-btw；会应用配置并一并重建 Home Manager
-nc                  # nh clean all；运行前检查 generation 保留和待诊断产物
-nix fmt             # 格式化 Nix 与 Lua（treefmt）
+nr                  # nh os switch；应用配置并一并重建 Home Manager
+nc                  # nh clean all；删除旧 generation，保留参数见操作说明
+nix fmt             # 格式化 Nix、Lua 与 Rust（treefmt）
 nix develop         # 开发 shell
 nix develop .#cuda  # CUDA 开发 shell
 ```
+
+`nr`/`nc` 是 [shell 别名](aspects/cli/shell/zsh.nix)；`nh` 的 flake 路径来自 [系统维护](aspects/system/maintenance/nh.nix)，清理保留策略见 [操作说明](docs/operations.md)。
 
 求值和构建不会应用配置；`nixos-rebuild switch` 会更改运行系统。`nixos-rebuild test` 也会临时激活配置，不是只读检查。常用求值与构建命令：
 
@@ -63,7 +65,7 @@ nix run .#neovim
 NVIM_CONFIG_DIR="$PWD/aspects/dev/neovim/config" nix run .#neovim-dev
 ```
 
-普通包使用 store 配置；开发包允许显式覆盖配置目录。插件、LSP、格式化、lint 和原生配置说明见 [Neovim 重建记录](docs/neovim.md)。
+普通包使用 store 配置；开发包允许显式覆盖配置目录。插件、LSP、格式化、lint 和原生配置说明见 [Neovim 配置说明](docs/neovim.md)。
 
 ## 状态与秘密
 

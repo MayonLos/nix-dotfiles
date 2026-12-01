@@ -49,7 +49,7 @@ checks: []
 | 本机 VM | `local-virtual-machines` 选择后安装 virt-manager、配置 `qemu:///system`、授予 `libvirtd`/`kvm` 组，并由 host support 配置 QEMU/KVM、swtpm 和 SPICE USB redirection。libvirtd 通过 socket 激活；`libvirt-guests` 被禁用。 | VM 镜像、快照、存储池和 guest state 归 libvirt/用户，当前 aspect 不迁移或删除它们。新组实际权限、socket activation 和存储池仍待专项核验。 |
 | Legion 电池养护 | `legion-laptop` host 声明 `legion-conservation` 组及 ideapad_acpi sysfs 属性 udev 权限；`legion-laptop-user` 的 user class 授予所选账号并安装 `legion-conservation status|toggle`。桌面仅调用 CLI，不获取管理权限。 | `/sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode` 由内核/固件拥有；只有用户点击才写0/1，构建与激活不写养护值。移除配置保留固件现状；权限撤销需设备重建/重启、组变化需刷新登录。无额外 daemon。 |
 | 主机图形服务与权限 | `graphical-session-support-host` 拥有基础 portal、PipeWire、polkit 和字体；`interactive-session-host` 拥有 Mango 与其 wlroots 路由；`noctalia-shell/services.nix` 在 `mango-session.target` 上启动唯一的 polkit authentication agent、Noctalia 和 clipboard bridge。用户 feature 负责自己的 session service 和账号组授权。 | 安装包不等于服务运行或权限生效。需在应用后核验最终 unit target、agent 唯一性、groups、udev tags/mode 和 logind ACL；不从配置求值推断。 |
-| sops 凭据与 shell 消费 | `inventory/hosts/nixos-btw/secrets.nix` 指定 SSH host key 解密密文，deepseek/github secret owner 为 mayon；Nix access-token fragment 以运行时 SOPS template 写入，owner mayon、mode `0400` 并由 Nix 配置 `!include`。secret name 与导出变量由 `inventory/hosts/nixos-btw/users/mayon.nix` 数据提供；`aspects/cli/shell/zsh.nix` 仅在运行时读秘密路径。 | 明文不得进入 Nix 字符串、日志、生成配置或 store。密文文件仍为输入；构建不证明本机 age key、解密结果、owner/mode 或撤销行为有效，须现场核验且不得输出 secret 内容。 |
+| sops 凭据与 shell 消费 | `inventory/hosts/nixos-btw/secrets.nix` 指定 SSH host key 解密密文，deepseek、opencode-go、github secret owner 为 mayon；Nix access-token fragment 以运行时 SOPS template 写入，owner mayon、mode `0400` 并由 Nix 配置 `!include`。secret name 与导出变量由 `inventory/hosts/nixos-btw/users/mayon.nix` 数据提供；`aspects/cli/shell/zsh.nix` 仅在运行时读秘密路径。 | 明文不得进入 Nix 字符串、日志、生成配置或 store。密文文件仍为输入；构建不证明本机 age key、解密结果、owner/mode 或撤销行为有效，须现场核验且不得输出 secret 内容。 |
 
 ## 迁移与回退
 
@@ -65,7 +65,7 @@ checks: []
 
 在实际应用后，逐路径检查 Home Manager generation、symlink/普通文件、mode、owner、会话 unit 前后关系、环境变量、MIME/desktop IDs、最终组与 udev/ACL。再冷启动相关应用验证 Kitty parser、Mango config、GTK/Qt palette、Firefox managed block、Thunar 保存行为、Docker daemon/timer 和 libvirt socket/存储池。完成前保留回退副本；没有实机证据的项持续标为“待现场验证”。
 
-相关约束与流程见 [架构设计](architecture.md)、[桌面视觉设计](desktop.md)、[操作方式](keymap.md)、[服务策略](service-policy.md)、[服务器规划](server-plan.md)、[执行交接](history/README.md)（原文 `execution-handoff.md`） 和 [Den 执行记录](history/README.md)（原文 `den-execution.md`）。
+相关约束与流程见 [架构设计](architecture.md)、[桌面视觉设计](visual.md)、[按键与操作](keymap.md)、[服务策略](service-policy.md)、[服务器规划](server-plan.md)、[执行交接](history/README.md)（原文 `execution-handoff.md`） 和 [Den 执行记录](history/README.md)（原文 `den-execution.md`）。
 
 D-Bus 服务文件：FileManager1 的唯一声明改由 file-manager 的 host Thunar 包拥有，撤回 HM 的重复 Thunar 包与 per-user service。session-support 通过上游工厂生成并合并 `/etc/dbus-1` 的显式服务注册，保持 policy include 与标准用户 XDG 服务发现。上述移除仅涉及声明式服务文件，不删除 keyring、文件管理器状态、缩略图、通知历史或用户数据。
 
