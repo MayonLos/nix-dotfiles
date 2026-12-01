@@ -68,9 +68,13 @@
           "x-scheme-handler/unknown" = [ "firefox.desktop" ];
         };
         home.packages = [ firefoxWithManagedThemeAndExtensions ];
-        home.activation.seedFirefoxProfileUi = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          ${pkgs.python3}/bin/python3 ${./resources}/seed-firefox-ui.py ${firefoxChrome}
-        '';
+        # Guarded so the assertion below is the error a null appearance
+        # produces; an unguarded definition would dereference null first.
+        home.activation.seedFirefoxProfileUi = lib.mkIf (user.appearance != null) (
+          lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+            ${pkgs.python3}/bin/python3 ${./resources}/seed-firefox-ui.py ${firefoxChrome}
+          ''
+        );
         assertions = [
           {
             assertion = user.appearance != null;
