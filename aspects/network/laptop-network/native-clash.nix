@@ -34,9 +34,10 @@ in
             ["start", "stop", "restart"].indexOf(action.lookup("verb")) !== -1) {
           return polkit.Result.YES;
         }
-        // Mihomo registers its TUN as resolved's default DNS link. Without this
-        // resolved keeps asking the Wi-Fi resolver over the bound uplink, which
-        // bypasses dns-hijack and fails for blocked names.
+        // sing-tun calls these three resolve1 methods after creating the TUN
+        // link. Without the grant the unprivileged core cannot make the TUN the
+        // default DNS link, so resolved keeps asking the bound Wi-Fi resolver,
+        // bypassing dns-hijack and failing for blocked names.
         if (subject.user === ${builtins.toJSON cfg.user} &&
             subject.system_unit === "mayon-clash.service" &&
             ["org.freedesktop.resolve1.set-dns-servers",
@@ -55,6 +56,9 @@ in
       serviceConfig = {
         User = cfg.user;
         Group = account.group;
+        # Preflight stops waiting for the TUN 15 s after start; TimeoutStopSec
+        # below must stay above that so ExecStop is not SIGKILLed mid-cleanup.
+        TimeoutStopSec = 30;
         ExecStartPre = "${pkgs.mayonTui.clash}/bin/mayon-clash-preflight ${lib.escapeShellArg data} ${lib.getExe pkgs.mihomo} ${geoip} ${geosite} ${pkgs.dbip-country-lite.mmdb}";
         ExecStart = "${lib.getExe pkgs.mihomo} -d ${lib.escapeShellArg data} -f ${lib.escapeShellArg "${data}/config.yaml"}";
         # 1.19.24 registers SIGTERM after TUN setup; close TUN through its mutex
@@ -64,7 +68,6 @@ in
         RuntimeDirectoryMode = "0700";
         UMask = "0077";
         TimeoutStartSec = 60;
-        TimeoutStopSec = 30;
         AmbientCapabilities = [
           "CAP_NET_ADMIN"
           "CAP_NET_BIND_SERVICE"

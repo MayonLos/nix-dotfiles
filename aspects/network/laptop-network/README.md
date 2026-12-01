@@ -32,12 +32,22 @@ v2ray-domain-list-community、dbip-country-lite **复制**，随后属于用户�
 不设置系统代理、不向 nix-daemon 添加代理环境。native 开启 TUN 时接管网络，
 停止后回到直连；resolved 保留默认 stub listener。防火墙自 2026-11-06 起使用 nftables 后端
 （libvirt NAT 随之切换），只信任原生
-`mayon-clash` 接口。polkit 只允许该服务单元把 TUN 注册为
-resolved 的默认 DNS 链路（dns-servers/domains/default-route）；resolved 的上游查询绑定物理
-网卡，不注册就绕过 dns-hijack。真实 TUN/休眠恢复需在应用后验收。
+`mayon-clash` 接口。polkit 只允许该服务单元调用 resolved 的
+`set-dns-servers`/`set-domains`/`set-default-route`：mihomo 内置的 sing-tun 在 TUN
+链路出现后通过这些 D-Bus 方法把该链路设为默认 DNS 路由，进程以绑定用户运行、无 root；
+resolved 的链路查询默认绑定物理网卡，不注册就绕过 dns-hijack。2026-12-01 的运行日志显示
+该服务在历次启动中以 TUN 接管流量（单次 0.8–15.7 GB）、停止用时 90–230 ms 且
+`Deactivated successfully`，因此生产环境的 TUN 建立/清理与 unit 权限已得到运行证据；
+休眠/唤醒后的 DNS 与路由恢复仍待实机验收。
+
+Captive portal 没有专用登录器：NetworkManager 只做连通性检测，未声明
+`programs.captive-browser` 或 portal helper，门户页面由普通浏览器打开。portal 网络下
+TUN 与系统代理都不注入，避免登录流量被代理规则改写。
 
 本目录所有 Nix 文件私有，`checks.nix` 是显式公开测试钩子，登记于
-`nix/checks.nix`：`laptop-network` 验证生产声明，`mayon-clash-vm` 在 2048 MiB VM
+`nix/checks.nix`：`laptop-network` 验证生产声明（unit 权限/超时、preflight 接线、
+数据目录、resolved/NetworkManager/nftables 与三项 resolve1 polkit 授权），
+`mayon-clash-vm` 在 2048 MiB VM
 内检查 inactive、polkit、合成 HTTP 订阅、TUN 流量/API、socket 隔离、stop 后路由
 恢复。程序与 preflight 源码统一在 `packages/mayon-tui/`，服务仅调用公开 clash 输出的
 `bin/mayon-clash-preflight`，不跨目录引用包内私有源码。
