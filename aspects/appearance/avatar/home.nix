@@ -1,7 +1,6 @@
-{ host, user }:
+{ user }:
 {
   config,
-  hostFacts,
   lib,
   pkgs,
   ...

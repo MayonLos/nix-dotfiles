@@ -1,6 +1,5 @@
 { den, ... }:
 {
-  imports = [ ../../desktop/mango-session ];
   den.schema = {
     host.imports = [ ./contract.nix ];
     user.imports = [ ./contract.nix ];
@@ -10,7 +9,7 @@
     avatar =
       { host, user, ... }:
       {
-        homeManager = import ./home.nix { inherit host user; };
+        homeManager = import ./home.nix { inherit user; };
         provides.${host.name}.includes = [ den.aspects.avatar-host ];
       };
     avatar-host = { host, ... }: {

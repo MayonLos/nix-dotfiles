@@ -1,8 +1,4 @@
 { den, ... }: {
-  imports = [
-    ../../desktop/mango-session
-    ../../appearance/appearance
-  ];
   den.aspects = {
     vscode = { host, user, ... }: {
       homeManager.imports = [ (import ./vscode.nix { palette = user.appearance; }) ];

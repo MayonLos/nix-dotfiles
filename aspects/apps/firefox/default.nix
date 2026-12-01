@@ -1,8 +1,4 @@
 {
-  imports = [
-    ../../desktop/mango-session
-    ../../appearance/appearance
-  ];
   den.aspects.firefox = { user, ... }: {
     homeManager =
       {

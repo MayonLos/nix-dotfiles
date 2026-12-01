@@ -1,5 +1,4 @@
 _: {
-  imports = [ ../../appearance/appearance ];
   den.aspects.communication = { user, ... }: {
     homeManager = { pkgs, ... }: {
       imports = [

@@ -5,7 +5,6 @@
   description,
   service,
   target,
-  unit ? { },
 }:
 let
   targets = if builtins.isList target then target else [ target ];
@@ -15,8 +14,7 @@ in
     Description = description;
     PartOf = targets;
     After = targets;
-  }
-  // unit;
+  };
 
   Service = service;
 

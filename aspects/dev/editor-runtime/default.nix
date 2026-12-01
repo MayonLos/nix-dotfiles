@@ -1,5 +1,4 @@
-{ den, ... }: {
-  imports = [ ../../appearance/appearance ];
+_: {
   den.aspects = {
     editing-runtime-host.nixos.imports = [ ./host.nix ];
   };
