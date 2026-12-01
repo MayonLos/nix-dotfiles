@@ -118,14 +118,19 @@ struct CoverImage {
 }
 impl CoverImage {
     fn new(url: String, png: Vec<u8>) -> Self {
-        #[cfg(test)]
-        COVER_ENCODES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let encoded = base64::engine::general_purpose::STANDARD.encode(&png);
         Self { url, encoded }
     }
 }
-#[cfg(test)]
-static COVER_ENCODES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Identity and geometry of the Kitty placement currently on screen. The
+/// base64 payload of a cover is hundreds of kilobytes, so it is uploaded again
+/// only when the image or its rectangle actually changed instead of after every
+/// dirty frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PaintedCover {
+    url: String,
+    rect: Rect,
+}
 pub struct App {
     api: Api,
     config: Config,
@@ -168,6 +173,7 @@ pub struct App {
     image: Option<CoverImage>,
     image_requested: String,
     image_rect: Option<Rect>,
+    painted_cover: Option<PaintedCover>,
     list_rect: Rect,
     /// Data-row region of the last drawn list card, used for mouse hit testing.
     list_body: Rect,
@@ -263,6 +269,7 @@ impl App {
             image,
             image_requested: String::new(),
             image_rect: None,
+            painted_cover: None,
             list_rect: Rect::default(),
             list_body: Rect::default(),
             list_offset: 0,
@@ -1291,6 +1298,9 @@ impl App {
             self.cancel_read();
             self.loading = false;
             self.polling = false;
+            // The window lost the image when it lost focus; repaint it when the
+            // window comes back instead of trusting the stale placement.
+            self.painted_cover = None;
             if let Some(job) = self.cover_job.take() {
                 if !job.is_finished() {
                     job.abort();
@@ -1323,7 +1333,11 @@ impl App {
             Event::Key(key) if key.kind != KeyEventKind::Release && self.key(key)? => {
                 return Ok(true);
             }
-            Event::Resize(_, _) => {}
+            Event::Resize(_, _) => {
+                // Kitty does not guarantee that a placement survives a resize;
+                // re-upload it on the next frame.
+                self.painted_cover = None;
+            }
             Event::Paste(text) => self.paste(&text),
             Event::Mouse(mouse) if self.modal.is_none() => match mouse.kind {
                 MouseEventKind::ScrollDown => self.select(1),
@@ -2206,37 +2220,64 @@ impl App {
         }
     }
 
-    fn paint_cover(&self) -> Result<()> {
-        delete_image()?;
-        if self.modal.is_some() {
-            return Ok(());
-        }
-        let (Some(rect), Some(image)) = (self.image_rect, self.image.as_ref()) else {
-            return Ok(());
-        };
+    /// Uploads the selected cover when the placement on screen no longer
+    /// matches the frame. Returns whether anything was written to the terminal.
+    fn paint_cover(&mut self) -> Result<()> {
         let mut stdout = io::stdout().lock();
-        write!(stdout, "\x1b7\x1b[{};{}H", rect.y + 1, rect.x + 1)?;
-        let chunks = image.encoded.as_bytes().chunks(4096);
-        let total = chunks.len();
-        for (i, chunk) in chunks.enumerate() {
-            if i == 0 {
-                write!(
-                    stdout,
-                    "\x1b_Ga=T,f=100,i=42,c={},r={},q=2,m={};",
-                    rect.width,
-                    rect.height,
-                    usize::from(i + 1 < total)
-                )?;
-            } else {
-                write!(stdout, "\x1b_Gm={};", usize::from(i + 1 < total))?;
-            }
-            stdout.write_all(chunk)?;
-            stdout.write_all(b"\x1b\\")?;
-        }
-        stdout.write_all(b"\x1b8")?;
-        stdout.flush()?;
-        Ok(())
+        self.paint_cover_to(&mut stdout).map(drop)
     }
+
+    fn paint_cover_to(&mut self, out: &mut impl Write) -> Result<bool> {
+        let target = match (self.modal.is_some(), self.image_rect, self.image.as_ref()) {
+            (false, Some(rect), Some(image)) => Some((image.url.as_str(), &image.encoded, rect)),
+            _ => None,
+        };
+        let Some((url, encoded, rect)) = target else {
+            return if self.painted_cover.take().is_some() {
+                delete_image_to(out)?;
+                Ok(true)
+            } else {
+                Ok(false)
+            };
+        };
+        if self
+            .painted_cover
+            .as_ref()
+            .is_some_and(|painted| painted.rect == rect && painted.url == url)
+        {
+            return Ok(false);
+        }
+        delete_image_to(out)?;
+        write_kitty_image(out, rect, encoded)?;
+        self.painted_cover = Some(PaintedCover {
+            url: url.to_owned(),
+            rect,
+        });
+        Ok(true)
+    }
+}
+fn write_kitty_image(out: &mut impl Write, rect: Rect, encoded: &str) -> Result<()> {
+    write!(out, "\x1b7\x1b[{};{}H", rect.y + 1, rect.x + 1)?;
+    let chunks = encoded.as_bytes().chunks(4096);
+    let total = chunks.len();
+    for (i, chunk) in chunks.enumerate() {
+        if i == 0 {
+            write!(
+                out,
+                "\x1b_Ga=T,f=100,i=42,c={},r={},q=2,m={};",
+                rect.width,
+                rect.height,
+                usize::from(i + 1 < total)
+            )?;
+        } else {
+            write!(out, "\x1b_Gm={};", usize::from(i + 1 < total))?;
+        }
+        out.write_all(chunk)?;
+        out.write_all(b"\x1b\\")?;
+    }
+    out.write_all(b"\x1b8")?;
+    out.flush()?;
+    Ok(())
 }
 fn video_key(video: &Video) -> String {
     if video.bvid.is_empty() {
@@ -2246,8 +2287,12 @@ fn video_key(video: &Video) -> String {
     }
 }
 fn delete_image() -> Result<()> {
-    print!("\x1b_Ga=d,d=I,i=42,q=2\x1b\\");
-    io::stdout().flush()?;
+    let mut stdout = io::stdout().lock();
+    delete_image_to(&mut stdout)
+}
+fn delete_image_to(out: &mut impl Write) -> Result<()> {
+    out.write_all(b"\x1b_Ga=d,d=I,i=42,q=2\x1b\\")?;
+    out.flush()?;
     Ok(())
 }
 fn encode_image(bytes: &[u8]) -> Result<Vec<u8>> {
@@ -2824,24 +2869,56 @@ mod tests {
             .all(|l| l.chars().count() == art.lines().next().unwrap().chars().count()));
     }
     #[test]
-    fn cover_base64_is_encoded_once_and_reused_across_frames() {
+    fn cover_upload_is_cached_until_the_placement_changes() {
         let mut app = app();
-        let before = COVER_ENCODES.load(std::sync::atomic::Ordering::Relaxed);
         app.image = Some(CoverImage::new(
             "cover".into(),
             vec![0x89, b'P', b'N', b'G'],
         ));
-        assert_eq!(
-            app.image.as_ref().unwrap().encoded,
-            base64::engine::general_purpose::STANDARD.encode([0x89u8, b'P', b'N', b'G'])
+        app.image_rect = Some(ratatui::layout::Rect::new(4, 2, 20, 6));
+        let mut out = Vec::new();
+        assert!(app.paint_cover_to(&mut out).unwrap());
+        // Delete the previous placement, then position and upload the new one.
+        assert!(out.windows(8).any(|window| window == b"\x1b7\x1b[3;5H"));
+        assert!(out.windows(6).any(|window| window == b"\x1b_Ga=T"));
+        let upload = out.len();
+        // A dirty frame that keeps the same cover and rect must not write the
+        // multi-hundred-kilobyte payload again.
+        out.clear();
+        assert!(!app.paint_cover_to(&mut out).unwrap());
+        assert!(out.is_empty());
+        // Moving or replacing the cover re-uploads it exactly once.
+        app.image_rect = Some(ratatui::layout::Rect::new(6, 2, 20, 6));
+        assert!(app.paint_cover_to(&mut out).unwrap());
+        assert_eq!(out.len(), upload);
+        out.clear();
+        app.image = Some(CoverImage::new(
+            "other".into(),
+            vec![0x89, b'P', b'N', b'G'],
+        ));
+        assert!(app.paint_cover_to(&mut out).unwrap());
+        assert!(out.windows(6).any(|window| window == b"\x1b_Ga=T"));
+        // Hiding the cover (overlay open, narrow window) deletes the placement
+        // once and stays quiet afterwards.
+        out.clear();
+        app.modal = Some(Modal::Help);
+        app.image_rect = None;
+        assert!(app.paint_cover_to(&mut out).unwrap());
+        assert!(out.windows(4).any(|window| window == b"\x1b_Ga"));
+        out.clear();
+        assert!(!app.paint_cover_to(&mut out).unwrap());
+        assert!(out.is_empty());
+        // A fresh app with nothing painted sends nothing at all.
+        let mut quiet = App::new(
+            Api::new(String::new()).unwrap(),
+            Config::default(),
+            true,
+            None,
         );
-        app.image_rect = Some(ratatui::layout::Rect::new(0, 0, 2, 2));
-        app.paint_cover().unwrap();
-        app.paint_cover().unwrap();
-        assert_eq!(
-            COVER_ENCODES.load(std::sync::atomic::Ordering::Relaxed) - before,
-            1
-        );
+        quiet.modal = Some(Modal::Help);
+        let mut out = Vec::new();
+        assert!(!quiet.paint_cover_to(&mut out).unwrap());
+        assert!(out.is_empty());
     }
 
     #[test]
