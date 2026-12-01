@@ -57,11 +57,11 @@ docs/                     # 现行文档；history/README.md 按月追加
 | `system/` | nix 设置与维护、locale、sudo/安全策略、账号公共策略 |
 | `hardware/` | 机型驱动与策略（legion-laptop：NVIDIA PRIME、电源、启动、gamemode GPU、mpv 硬解等，由 facts 参数化） |
 | `appearance/` | 外观契约、主题数据（onedark、ansi、壁纸、头像生成） |
-| `desktop/` | `session-support`（输入法、GTK/Qt、字体、portal、音频 socket、session targets）、`mango-session`（Mango+顶栏+通知/OSD+壁纸+锁屏+剪贴板+截图）、`greeter` |
+| `desktop/` | `session-support`（输入法、GTK/Qt/KDE、字体、portal、音频 socket、session targets）、`mango-session`（Mango 合成器、快捷键、窗口规则、截图/OCR、host Mango/portal）、`noctalia-shell`（共享 shell 配置与 Noctalia/polkit/clipboard bridge 服务）、`noctalia-benchmark`（登录后采样）、`greeter` |
 | `cli/` | shell、terminal、git、tmux、yazi、系统信息、CLI 工具 |
-| `dev/` | 编辑器（neovim、vscode、jetbrains）、languages（契约+各语言）、embedded、containers、virtual-machines、ai-agents |
-| `apps/` | firefox、communication、documents、media、file-manager、gaming |
-| `network/` | 网络管理、代理、远程访问/SSH 策略 |
+| `dev/` | 编辑器（neovim、vscode、jetbrains、editor-runtime）、languages（契约+各语言）、embedded、containers、virtual-machines、ai-agents |
+| `apps/` | firefox、communication、documents、media、file-manager、gaming、science、voice-input |
+| `network/` | 网络管理/代理（laptop-network）、port-tools、packet-capture、remote-access |
 | `workspace/` | workspace-task、project-workbench（CLI 与桌面共用） |
 
 桌面不再细拆成每个维度一个功能：拆分会制造只有一个消费者的伪契约。只有出现真实复用或替换需求时才拆。
@@ -84,7 +84,7 @@ README.md       # [硬] 有契约、有主机侧内容、拥有用户状态或�
 
 ### 3.3 class 文件写法 [硬]
 
-Den 只对**函数值**注入上下文，路径字面量原样交给模块系统（`nix/lib/aspects/fx/class-module.nix`）。因此：
+Den 只对**函数值**注入上下文，路径字面量原样交给模块系统（锁定 Den 源码的 `nix/lib/aspects/fx/class-module.nix`）。因此：
 
 - 需要 `host`/`user` 的 class 文件写成偏应用：`homeManager = import ./home.nix { inherit host user; };`
   或直接以函数值赋给 class；**禁止** `homeManager.imports = [ ./home.nix ]` 依赖 `host`/`user` 参数。
@@ -106,7 +106,7 @@ Den 只对**函数值**注入上下文，路径字面量原样交给模块系统
 
 ### 4.2 quirk 规则 [硬]
 
-- 每个 quirk 只有一个声明者（在其契约所属功能的 `default.nix` 注册），名称不得与 class 同名（Den `modules/options.nix` 会 throw）。
+- 每个 quirk 只有一个声明者（在其契约所属功能的 `default.nix` 注册），名称不得与 class 同名（锁定 Den 源码 `modules/options.nix` 会 throw）。
 - Den 不校验 quirk payload 类型：**消费者必须经契约的 collector/validator（`lib.evalModules` 或断言）校验**后使用。
 - user 作用域的 quirk 不会自动进入 host；需要跨作用域时显式使用 pipe，并在契约中写明方向。
 - 未选择的功能不贡献数据；收到数据不隐式安装或启用任何功能。
@@ -148,9 +148,11 @@ Den 只对**函数值**注入上下文，路径字面量原样交给模块系统
 | 契约 | 归属 | 形态 | 提供者 → 消费者 |
 |---|---|---|---|
 | appearance | `appearance/appearance` | schema（host、user） | 绑定选择 onedark → 所有外观适配 |
+| avatar | `appearance/avatar` | schema（host、user） | 绑定身份 → 生成头像、AccountsService 与 `.face` 消费者 |
 | default-tools | `system/default-tools` | schema（user） | 绑定 → 快捷键、MIME、启动器 |
 | workspace-projects | `workspace/project-workbench` | schema（user） | 绑定 → 项目工作台 |
 | facts | `hardware/` 下契约 | schema（host） | inventory facts → hardware、desktop、greeter |
+| flake-path / secret exports | `system/maintenance`、`cli/shell` | schema（host、user） | 绑定 → `nh` 清理、neovim 开发入口、交互 shell 运行时导出 |
 | languages | `dev/languages` | quirk `editorLanguages` + collector | 各语言 → neovim（已实现）；vscode（计划） |
 | session-targets | `desktop/session-support` | 公开模块选项 `nixDotfiles.graphicalSessionTargets` | 会话 → 输入法、Xresources、音频 socket 等 |
 
@@ -247,7 +249,7 @@ tests 只能经 §5.1 公开入口组合功能。
 
 ### 10.4 质量门 [硬]
 
-treefmt（nixfmt、stylua）；**deadnix 必须带 `--no-lambda-pattern-names`**（Den 按参数形状分派，自动删除未用 lambda 参数会静默改变语义）；
+treefmt 运行 nixfmt、stylua、rustfmt，并把 deadnix 和 statix 接成检查门；**deadnix 必须带 `--no-lambda-pattern-names`**（Den 按参数形状分派，自动删除未用 lambda 参数会静默改变语义）；
 statix 只检查不自动修复 aspect 文件。
 
 ### 10.5 性能预算 [建议]

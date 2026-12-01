@@ -27,12 +27,12 @@ checks: []
 | 本地容器 | [local-containers](../aspects/dev/containers/default.nix) 与 container-client 分开。host 复用官方 rootless support，但关闭全局 daemon wants 和全局 socket 环境；所选 HM binding 提供完整 daemon unit 与 shell/environment.d 的 DOCKER_HOST。 | 所选账号使用 `docker.socket` → `docker-proxy.service` → 私有 socket 的 rootless daemon，daemon 不再有登录 wants，保留官方 `Restart=always`/2 秒和限制。默认不 idle stop；容器 restart policy 在 daemon 首次按需启动时恢复，而非登录立即恢复。未新增 linger，最后注销后不能承诺容器继续。安装 CLI 不启 daemon。 |
 | Docker prune | 只由 local-containers binding 声明每周、Persistent timer，拉起 oneshot `docker --host unix://%t/docker.sock builder prune -f --filter until=168h`。 | 2026-10-20 起自动清理限于一周未使用的构建缓存，停止容器、镜像与卷不属于该命令清理范围；保留原计时器名称和每周调度。没有手动执行 prune；清理不替代备份。 |
 | 本地虚拟机 | [local-virtual-machines](../aspects/dev/virtual-machines/default.nix) 授予所选 binding 的 libvirtd/kvm，host 配置 QEMU KVM、runAsRoot=false、swtpm、SPICE USB。virt-manager 客户端可单选。 | `libvirtd.service` 的开机 wants 明确清空，保留 Unix sockets；不由 multi-user wants 在开机拉起。`libvirt-guests` 保持关闭，不设置或改变 domain autostart。镜像、TPM 和 guest 生命周期属用户数据。 |
-| AI / 应用 | [AI workbench](../aspects/dev/ai-agents/default.nix) 和其他应用 feature 安装 CLI/desktop entry；认证与可变设置留给应用。 | 不新增开机 daemon。工具启动后自身的按需子进程不等同 Nix 服务；模型、OAuth、Codex/OpenCode 配置与历史保留。 |
+| AI / 应用 | [AI workbench](../aspects/dev/ai-agents/default.nix) 和其他应用 feature 安装 CLI/desktop entry；认证与可变设置留给应用。 | 不新增开机 daemon。工具启动后自身的按需子进程不等同 Nix 服务；模型、OAuth 和各工具自身的配置、历史属用户数据。 |
 | 维护 | system-maintenance 提供 Nix optimise 和既有 NH 清理调度；真实 repo path 属于当前 host。 | 保留既有 generation 保留规则；不在回退验收前手动 GC 或清理备份、构建产物。 |
 
 ## 环境、文件与授权
 
-Mango 和会话服务只消费 [白名单投影](../aspects/desktop/mango-session/session-environment.nix) 的安全静态值；动态 DISPLAY/WAYLAND 由 Mango 导入。AI workbench 将两个 ACP adapter 的静态可执行路径同源声明为 shell 与 systemd 会话变量，Mango 通过该白名单转交给桌面启动的编辑器。不是所有 `home.sessionVariables` 都进入 user manager，更不将 secret 复制进去。Docker 的动态运行时 socket 值由所选账号 environment.d 提供，首次应用需完整重登录以刷新旧 manager。
+Mango 和会话服务只消费 [白名单投影](../aspects/desktop/mango-session/session-environment.nix) 的安全静态值；动态 DISPLAY/WAYLAND 由 Mango 导入。AI workbench 只安装 CLI/桌面入口，不向 shell 或 systemd 会话注入编辑器变量。不是所有 `home.sessionVariables` 都进入 user manager，更不将 secret 复制进去。Docker 的动态运行时 socket 值由所选账号 environment.d 提供，首次应用需完整重登录以刷新旧 manager。
 
 [写入归属](config-ownership.md) 规定声明文件、应用 mutable 设置、历史/缓存/模型与 runtime secret 的边界。GTK/Qt 静态文件、Firefox managed block、Kitty/Mango 单 renderer 及逐字段 patch 的实际效果仍需应用后验证。用户组按 binding，host udev/portal/PAM 是共享支持；USB `uaccess` 按活动 seat，并不提供按 Den binding 的 USB 隔离。
 
@@ -43,7 +43,7 @@ Mango 和会话服务只消费 [白名单投影](../aspects/desktop/mango-sessio
 应用后按实际 generation 记录以下项目，未完成者不得标成通过：
 
 1. Mango 冷登录/退出 target 顺序、退出后共享服务清理、unit PartOf/After/WantedBy、manager 安全环境与 D-Bus 单 agent。
-2. 旧 cliphist/llama 等组件的停用与用户历史保留；新服务故障恢复和已启动应用存活。
+2. 已移除组件不遗留 unit、socket 或声明，用户历史保留；会话服务故障恢复与已启动应用存活。
 3. GTK/Qt/Firefox 生成文件、Kitty/Mango 单 renderer、壁纸渲染与锁屏解锁；IME、截图、剪贴板与屏幕共享。
 4. Docker timer 仅预期用户运行、socket 环境正确、prune 范围；libvirt socket 连接、各 URI 的 domain XML/autostart 只读核对。
 5. 音频/蓝牙/USB/外屏、greeter、游戏、休眠/唤醒和低电量 hook（放电跨越 5% 时 suspend）的真实行为。

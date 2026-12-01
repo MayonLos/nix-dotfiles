@@ -15,9 +15,6 @@ checks: []
 |---|---|---|
 | 已装 | Zotero Connector / uBlock Origin | 2026-11-27 起由 Firefox 策略 `force_installed` 强制安装（首次启动联网下载签名 XPI）；对应旧“缺失推荐”两条已落地。 |
 | 已定归档 | File Roller | GTK4 归档 GUI，Thunar TAP 固定其可执行路径；替换旧 Xarchiver。 |
-| 已移除 | Okular | 用户决定不安装；PDF 默认 Zathura，PDF 批注使用 Zotero 内置阅读器。 |
-| 已修改 | `cliphist` | 移除：剪贴板历史改由 Noctalia 提供；X11↔Wayland 桥保留在共享 `clipboard-bridge.service`。 |
-| 已修改 | `pamixer` | 移除无消费者的安装声明；音量键走 Noctalia OSD。 |
 | 已修改 | `pavucontrol` | 由 `session-support` 安装，可从启动器打开并按浮窗规则显示；用于精细调节。音量键负责日常调节，顶栏不放音量图标。 |
 | 已修改 | Discord → Vesktop | 用户确认替换；使用 stable 包及系统 Vencord，Wayland/PipeWire 接线已构建，实际分享待验。 |
 | 按需 | 跨设备同步、远程开发 | 有第二台设备/服务器后，再选 Syncthing、Remote-SSH、Tailscale；不提前把所有服务打开。 |
@@ -77,7 +74,7 @@ checks: []
 | Obsidian | 保留 | 本地 Markdown 知识库、链接和检索有明确角色；无需为减少应用数量直接并入单文档编辑器。 |
 | Typora | 已移除声明 | 用户确认删除包与受管主题；Markdown 默认跟随 default-tools 的 GUI 文本编辑器，CLI 编辑仍遵循 default-tools。Typora 配置、文档与历史保留。 |
 | Zathura | 保留 | 键盘式 PDF 阅读与 SyncTeX；PDF 批注使用 Zotero 内置阅读器。若另有手写批注需求，再评估 Xournal++，不安装 Okular。 |
-| Quill | 保留 | 面板快记、todo 与主笔记库分工。先明确哪些内容应长期进入 Obsidian，避免同一事项在两处维护。 |
+| Quill | 已移除 | 快记/todo 面板原为 Noctalia 社区插件；现行 shell 只启用仓库自有插件（`nix-dotfiles/hideclients`），插件运行数据未删除。长期笔记与待办以 Obsidian 为准，避免两处维护。 |
 | Musicfox | 保留 | 网易云终端入口；不承担通用本地音乐库，无需因为已有 mpv 就删除。 |
 | Audacity | 保留 | 多轨录音、降噪与波形剪辑；FFmpeg 仍是转码后端，`wl-screenrec` 只负责录制。 |
 | FFmpeg | 保留 | 视频/音频转换、截取和工作流后端；OBS 自带库不等于 shell 有可用命令。 |
@@ -126,21 +123,19 @@ checks: []
 
 ## AI 应用与编辑器集成
 
-入口：[AI agents](../aspects/dev/ai-agents/ai-agents.nix)、[Grok Bot](../aspects/dev/ai-agents/grok-bot.nix)、[DSH 包装](../aspects/dev/ai-agents/dsh-desktop.nix)、[CodeCompanion](../aspects/dev/neovim/config/lua/mayon/plugins/ai.lua)。2026-10-20 用户决定删除 OpenCode；Grok Build、DeepSeek Harness、Grok Bot 和 CodeCompanion 继续保留。2026-11-06 用户决定删除 Codex 与 `codex-acp`。配置更新已于 2026-10-20 应用，Home Manager 返回 success，OpenCode 命令已从新环境移除。
-
-2026-10-22：新增 Claude Code 2.1.299，主机 toplevel 与 treefmt 检查构建通过，系统 switch 成功；新 shell 的 `claude --version` 验证通过。程序由 Nix 管理，未修改既有登录、设置或会话，也未发起模型请求。
+入口：[AI agents](../aspects/dev/ai-agents/ai-agents.nix)、[Grok Bot](../aspects/dev/ai-agents/grok-bot.nix)、[DSH 包装](../aspects/dev/ai-agents/dsh-desktop.nix)、[CodeCompanion](../aspects/dev/neovim/config/lua/mayon/plugins/ai.lua)。当前安装 Grok Build（`grok`/`agent`）、DeepSeek Harness（`dsh` 与 `dsh-desktop`）、Grok Bot、Google Antigravity（`antigravity`/`agy`）和 CodeCompanion；OpenCode（2026-10-20）、Codex 与 `codex-acp`（2026-11-06）、Claude Code（2026-11-15）、MCPHub 已按用户决定移除，Quill 面板随 2026-10-30 的 Noctalia 社区插件清理移除。决策与执行记录见[历史索引](history/README.md)。
 
 | 项目 | 当前定位与建议 | 代价或边界 |
 |---|---|---|
 | Codex | 用户于 2026-11-06 决定删除 | CLI、`codex-acp`、CodeCompanion adapter 与 `NVIM_CODEX_ACP` 会话变量已从配置移除；`~/.codex` 此前已由用户删除。 |
-| Claude Code | 用户决定删除 | `claude`、`claude-agent-acp`、状态栏脚本、`NVIM_CLAUDE_ACP` 与 Neovim 的 Claude 面板已从配置移除。 |
+| Claude Code | 用户于 2026-11-15 决定删除 | `claude`、`claude-agent-acp`、状态栏脚本、`NVIM_CLAUDE_ACP` 与 Neovim 的 Claude 面板已从配置移除。 |
 | Grok Build | 保留为本地 TUI/脚本式编码工具 | 可承担备用或交叉核验任务；不要和 Grok Bot 云端电脑混为一项。 |
 | Google Antigravity | 保留 | `pkgs.local.antigravity-hub` 提供桌面命令 `antigravity`，`pkgs.local.antigravity-cli` 提供命令 `agy`。两者都是 `llm-agents` 的原始 derivation，登录态不进 Nix。 |
-| OpenCode | 用户于 2026-10-20 决定删除 | 包、命令兼容 wrapper、CodeCompanion CLI 入口和 Quill 的 CLI 调用已从配置移除；Quill AI 改为直接调用 Go。已应用并核验运行时覆盖，保留其他应用及用户数据。 |
+| OpenCode | 用户于 2026-10-20 决定删除 | 包、命令兼容 wrapper 与 CodeCompanion CLI 入口已从配置移除；保留其他应用及用户数据。 |
 | DeepSeek Harness 桌面入口 | 保留为实验性图形入口 | 当前是官方 Web UI + Chromium 应用窗口和私有后端，不是官方 Linux Electron 安装包。预览版变化与自维护包装有成本，不引入同名第三方桌面客户端。 |
 | Grok Bot | 保留，承担云端持续任务/流程 | 云端电脑可在本机关闭后继续工作；资格/账户和网络依赖不同于本地 CLI。不是本地终端复用器。当前 Electron workaround 另见使用文档，不能随意删除。 |
 | CodeCompanion | 保留 | Nvim 内联/聊天/选区上下文有独立价值；聊天默认 DeepSeek，不再注册 ACP adapter。原生 Lua 配置保留现有历史和快捷键；插件由 `aspects/dev/neovim/plugins.nix` 固定提供。 |
-| MCPHub | 用户最新确认删除 | 编辑器面板、CodeCompanion 扩展、专用输入与二次 nixpkgs 接线移除；各 agent 的独立 MCP 设置保留。 |
+| MCPHub | 用户确认删除 | 编辑器面板、CodeCompanion 扩展、专用输入与二次 nixpkgs 接线移除；各 agent 的独立 MCP 设置保留。 |
 
 当前保留的本地编码入口是 DSH headless、Grok Build 与 Antigravity（桌面 `antigravity`、命令行 `agy`），图形和云端入口按需打开。进程数、模型费用和实际速度取决于使用方式，单纯安装多个 CLI 不等于全部常驻。各工具的账号/密钥及运行时状态不强制合并进 Nix。
 
