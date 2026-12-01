@@ -1,4 +1,4 @@
-# Private rule table. Pinned Mango 0.19.4: option_defs.c / client_set_rules().
+# Private rule table. Pinned Mango 0.19.7: option_defs.c / client_set_rules().
 # Later matches override properties; app_id AND title must match. Titles are
 # matched at map time, NOT on later title changes. Only Mango rule fields here.
 {

@@ -156,7 +156,7 @@ in
       focus_on_activate = 0;
       warp_cursor = 1;
 
-      # Pinned Mango 0.19.4 has no ext-background-effect-v1, so blur is
+      # Pinned Mango 0.19.7 has no ext-background-effect-v1, so blur is
       # per-surface: the window rules below opt kitty and scratchpads in, and
       # the layer rules disable it for the transparent bar and opaque popups.
       blur = 1;
@@ -392,7 +392,7 @@ in
 
       # Single rule owner. Keep app destinations opt-in to preserve current tags.
       window_rule = import ./mango/window-rules.nix { inherit lib; };
-      # Pinned Mango 0.19.4 supports 0/1/2; 2 gates tearing to fullscreen.
+      # Pinned Mango 0.19.7 supports 0/1/2; 2 gates tearing to fullscreen.
       # The rule table opts normal clients out and games in.
       allow_tearing = 2;
 
@@ -407,7 +407,7 @@ in
       gesturebind = gestures;
 
       # Binds that stay live in EVERY key_mode. Three facts forced this block
-      # into existence, all read off the pinned 0.19.4 source:
+      # into existence, all read off the pinned 0.19.7 source:
       #
       #   1. A bind fires only when its mode matches. The mode test in
       #      src/input/keyboard.c (`keyboard_check_keybinding`) accepts
