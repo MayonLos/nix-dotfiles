@@ -2,7 +2,7 @@
 summary: Mango 会话与共享 Noctalia shell 的桌面组成、服务与外观分工
 read_when: 修改顶栏、通知、OSD、壁纸、锁屏、启动器、窗口规则、会话选择或应用主题接线
 code: [aspects/desktop/mango-session, aspects/desktop/noctalia-shell, aspects/desktop/noctalia-benchmark, aspects/desktop/session-support, aspects/desktop/greeter]
-checks: [desktop-composition, mango-blur-sampling, unified-noctalia-session, greeter-tech, gtk-qt-theme]
+checks: [desktop-composition, mango-blur-sampling, unified-noctalia-session, greeter-tech, gtk-qt-theme, hideclients-plugin, noctalia-config-schema, clipboard-bridge]
 ---
 
 # 桌面
@@ -15,7 +15,7 @@ checks: [desktop-composition, mango-blur-sampling, unified-noctalia-session, gre
 - **启动器与面板**：`Alt+Space` 打开 Noctalia launcher；`Super+V` 打开剪贴板历史面板；`Super+W` 打开壁纸面板（浏览 `~/Pictures/Wallpapers`，`managed/` 为内置 18 张、`local/` 为用户图）；`Super+Shift+Escape` 打开会话面板（Mango 的 `Super+Esc` 留给按键模式退出）。没有 Dock、Launchpad 或第二套启动器。
 - **通知与 OSD**：Noctalia 统一绘制通知、音量/亮度/麦克风 OSD 和键盘锁定提示；OSD 在底部居中（`bottom_center`，`offset_y` 48），通知保持右上。音量、亮度、麦克风与媒体键都通过 Noctalia IPC 转发，不再有 swayosd 或直接调用 playerctl 的媒体键。
 - **壁纸与锁屏**：Noctalia 绘制壁纸，壁纸面板只浏览 `~/Pictures/Wallpapers`（HM 只维护 `managed/` 链接，`local/` 用户数据不动）；`Super+Alt+L` 调用 Noctalia 锁屏，通过登录 PAM 栈认证。没有 swaybg/sweetbgd/Matuwall/swaylock/swayidle。
-- **优化配置**：`shell.offline_mode = true`（关闭 palette/天气/定位的周期 HTTP）、关闭 weather/calendar/community templates/screen time、剪贴板历史上限 50、动画跟随 `palette.reducedMotion`；`system.monitor` 只保留顶栏实际显示的 CPU/内存采样，其余采样组为 0。`hideclients` 插件用一条常驻 `mmsg watch all-monitors` 事件流代替 1 s 轮询：Mango 每次 arrange 都会推送包含 `hide_clients` 的监控快照，空闲时不再产生进程和 JSON 解码。生成配置由 `noctalia-config-schema` 检查调用锁定的 `noctalia config validate` 按 shell 自身 schema 校验；离线校验加载不到本地插件，只放行它对应的 `widget.hideclients` 类型警告。
+- **优化配置**：`shell.offline_mode = true`（关闭 palette/天气/定位的周期 HTTP）、关闭 weather/calendar/community templates/screen time、剪贴板历史上限 50、动画跟随 `palette.reducedMotion`；`system.monitor` 只保留顶栏实际显示的 CPU/内存采样，其余采样组为 0。`hideclients` 插件用一条常驻 `mmsg watch all-monitors` 事件流代替 1 s 轮询：Mango 每次 arrange 都会推送包含 `hide_clients` 的监控快照，空闲时不再产生进程和 JSON 解码；掉线由包装循环每 2 s 重连，30 s 的 update 定时器只重试被拒绝的流。生成配置由 `noctalia-config-schema` 检查调用锁定的 `noctalia config validate` 按 shell 自身 schema 校验；离线校验加载不到本地插件，只放行它对应的 `widget.hideclients` 类型警告。
 
 ## 会话
 
