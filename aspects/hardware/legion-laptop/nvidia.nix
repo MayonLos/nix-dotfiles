@@ -16,6 +16,12 @@
     nvidia = {
       modesetting.enable = true;
       powerManagement.enable = true;
+      # nixpkgs only emits an explicit NVreg_DynamicPowerManagement=0x02 when
+      # this is true. The locked 595 open modules default the parameter to 3
+      # and already runtime-suspend this offload GPU (/proc/driver/nvidia/params
+      # and /sys/bus/pci/devices/0000:01:00.0/power/runtime_status); false keeps
+      # the driver default instead of overriding it, pending external-monitor,
+      # CUDA, gaming and suspend/resume validation on real hardware.
       powerManagement.finegrained = false;
       open = true;
       nvidiaSettings = true;
@@ -23,6 +29,13 @@
       # nvidia-persistenced makes shutdown take the proper driver teardown path,
       # avoiding the nv_drm_master_drop -> ReleaseOwnership NULL deref.
       nvidiaPersistenced = true;
+      # The RTX 4060 in this laptop reports NVPCF Dynamic Boost support
+      # (/proc/driver/nvidia/gpus/*/power: "Notebook Dynamic Boost: Supported"),
+      # so nvidia-powerd may shift package power between CPU and GPU while the
+      # GPU is loaded on AC. Upstream enables this by default on supported
+      # laptops (Ubuntu 25.04+); it is inert on battery and when the platform
+      # lacks NVPCF. Runtime validation still needs real hardware.
+      dynamicBoost.enable = true;
 
       prime = {
         offload = {
