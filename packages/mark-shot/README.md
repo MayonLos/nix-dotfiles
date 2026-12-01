@@ -93,6 +93,15 @@ MS_E2E_OUT=/tmp/mark-shot-e2e /nix/store/<hash>-mark-shot-e2e/bin/mark-shot-e2e 
 闭包内含新 mark-shot。main 工作树里其它任务的 `packages/mayon-tui/**` 未完成改动会让
 `bilitui` 检查失败（与 mark-shot 无关），合并前需等那些改动收口后重跑 toplevel。
 
+2026-12-01 上游复核：GitHub release/tag 与 `git ls-remote` 都显示最新稳定 release 仍是
+`v0.2.6`（tag commit `b5716094`，与当前 pin 相同），`main` HEAD 也没有前进；5 个本地补丁在
+干净 v0.2.6 源码上按序 `git apply -p1` 全部零冲突，因此版本、`cargoHash`、媒体库版本与补丁集
+保持不变。构建证据：当前 pin 的 `mark-shot-0.2.6`
+（`/nix/store/7xc59124hyz0kgdhmx6xgm3v1n1llln4-mark-shot-0.2.6`），`nixos-btw` toplevel
+`/nix/store/kbmksv3mvslqz9kmbbzfd8bz5f0f4hl8-nixos-system-nixos-btw-26.05.20261122.0dc498b`
+闭包含该包；`desktop-composition`、`unified-noctalia-session`、`greeter-tech`、
+`noctalia-config-schema`、`hideclients-plugin` 与 `treefmt` 检查均构建通过。
+
 ## 升级上游
 
 1. 改 `default.nix` 的 `version`、`revision`、`hash`（`nix flake prefetch --json github:jswysnemc/mark-shot/<tag>`
