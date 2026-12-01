@@ -4,7 +4,9 @@
 -- stays the single source for cmd/filetypes/root_markers.
 local M = {}
 
-local servers = vim.deepcopy(require("mayon.generated.languages").servers)
+local generated = require("mayon.generated.languages")
+local servers = vim.deepcopy(generated.servers)
+local optional_servers = generated.optional_servers
 local finalizers = {}
 
 -- Servers with editor-side behaviour beyond the language contribution. The
@@ -39,19 +41,6 @@ for name, finalize in pairs(finalizers) do
 	end
 end
 
-local optional_servers = {
-	rust_analyzer = {
-		cmd = { "rust-analyzer" },
-		filetypes = { "rust" },
-		root_markers = { "Cargo.toml", ".git" },
-	},
-	gopls = {
-		cmd = { "gopls" },
-		filetypes = { "go", "gomod", "gowork", "gotmpl" },
-		root_markers = { "go.work", "go.mod", ".git" },
-	},
-}
-
 function M.available_optional(executable)
 	local available = {}
 	for name, config in pairs(optional_servers) do
@@ -63,6 +52,9 @@ function M.available_optional(executable)
 end
 
 function M.setup()
+	-- Also registered before the first buffer by mayon.config.options; keeping
+	-- it here makes the mapping active for callers that initialize the LSP
+	-- graph directly (tests, ad-hoc :lua) without the startup filetype hooks.
 	vim.filetype.add({ extension = { mdx = "markdown" } })
 	for name, config in pairs(servers) do
 		vim.lsp.config(name, config)

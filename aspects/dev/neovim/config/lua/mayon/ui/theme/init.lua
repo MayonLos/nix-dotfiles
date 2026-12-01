@@ -117,6 +117,20 @@ local function overrides()
 	end
 end
 
+-- The packaged editor applies the build-time highlight cache, which was
+-- compiled while this same override pass ran. The ColorScheme event that
+-- `:colorscheme onedark` fires from M.setup() would therefore re-derive
+-- identical groups; skipping that one event keeps startup to a single pass.
+-- Later ColorScheme events (user :colorscheme, plugin refreshes) still apply.
+local cached_apply_pending = false
+local function on_colorscheme()
+	if cached_apply_pending then
+		cached_apply_pending = false
+		return
+	end
+	overrides()
+end
+
 local function configure()
 	if configured then
 		return
@@ -161,7 +175,7 @@ local function configure()
 	})
 	vim.api.nvim_create_autocmd("ColorScheme", {
 		group = vim.api.nvim_create_augroup("MayonTheme", { clear = true }),
-		callback = overrides,
+		callback = on_colorscheme,
 	})
 end
 
@@ -178,6 +192,9 @@ function M.apply()
 		for name, value in pairs(cached) do
 			vim.api.nvim_set_hl(0, name, value)
 		end
+		-- The cache already contains the override groups; tell the pending
+		-- ColorScheme event below to skip the duplicate pass.
+		cached_apply_pending = true
 	else
 		-- Development configs can change the adapter without rebuilding its cache.
 		require("onedark").colorscheme()

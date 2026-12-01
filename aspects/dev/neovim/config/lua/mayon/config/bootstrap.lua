@@ -136,12 +136,8 @@ function M.setup()
 	require("mayon.config.keymaps").setup()
 	require("mayon.config.autocmds").setup()
 	require("mayon.ui.extras").setup()
-	vim.api.nvim_create_autocmd("FileType", {
-		once = true,
-		callback = function()
-			vim.cmd.packadd("matchit")
-		end,
-	})
+	-- matchit is already loaded by $VIMRUNTIME/plugin/matchit.vim before user
+	-- config runs; no FileType packadd is needed to make it available.
 	-- The dashboard's first frame needs only this rail. Load the full editing
 	-- statusline after that frame, or synchronously when a document is opened.
 	vim.o.statusline = "%#MayonModeNumber# ● %*N · dashboard%=%#StatusLine#q Quit "

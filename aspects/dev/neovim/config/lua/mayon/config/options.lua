@@ -11,6 +11,9 @@ function M.setup()
 	for _, provider in ipairs({ "python3", "ruby", "node", "perl" }) do
 		vim.g["loaded_" .. provider .. "_provider"] = 0
 	end
+	-- No rplugin host exists (providers above are off), so the manifest scan
+	-- and its generated rplugin.vim are dead startup work.
+	vim.g.loaded_remote_plugins = 1
 	local options = {
 		clipboard = "unnamedplus",
 		-- UI2 hides its command surface while idle and opens it for input/messages.

@@ -209,8 +209,10 @@ vim.fn.maparg("<leader>pl", "n", false, true).callback()
 assert(vim.g.mayon_lazy_session_restored == 1, "lazy session mapping did not restore the last session")
 assert(package.loaded["mayon.features.sessions"], "session implementation must load at the restore entry point")
 vim.fn.delete(session_fixture)
-vim.bo.filetype = "text"
-assert(package.loaded["vim.lsp"], "LSP core should load on the first FileType")
+-- The LSP graph starts with the first document whose filetype has a configured
+-- server; a plain text buffer keeps it lazy (see plugins/languages.lua).
+vim.bo.filetype = "lua"
+assert(package.loaded["vim.lsp"], "LSP core should load on the first language document")
 assert(not vim.lsp.inlay_hint.is_enabled({ bufnr = 0 }), "inlay hints should start disabled")
 require("lz.n").trigger_load("nvim-treesitter")
 assert(not package.loaded["blink.cmp"] and not package.loaded.copilot)
