@@ -8,6 +8,15 @@
 let
   terminal = config.home.sessionVariables.TERMINAL;
   terminalLauncher = import ./thunar-open-terminal.nix { inherit config pkgs; };
+  # The CLI features own the user-facing builds: shell installs the patched
+  # lazygit, cli/herdr the tab-underline herdr, and neovim puts the same
+  # derivations on the editor PATH. Reuse them here instead of adding a second,
+  # unpatched copy to the system closure. lazygit still falls back to the
+  # upstream package when the shell feature is not composed; the herdr factory
+  # is a pure override of the locked upstream derivation, so importing it is
+  # the same build the herdr feature installs.
+  lazygit = lib.attrByPath [ "programs" "lazygit" "package" ] pkgs.lazygit config;
+  herdr = import ../../cli/herdr/package.nix { inherit pkgs; };
   neovimAction = pkgs.writeShellApplication {
     name = "thunar-open-neovim";
     runtimeInputs = [ pkgs.coreutils ];
@@ -22,22 +31,22 @@ let
     name = "thunar-open-herdr";
     runtimeInputs = [
       pkgs.kitty
-      pkgs.local.herdr
+      herdr
     ];
     text = ''
       [ "$#" -eq 1 ] && [ -d "$1" ] || exit 2
-      exec ${pkgs.kitty}/bin/kitty --directory="$1" --class=mayon-herdr --title=herdr ${pkgs.local.herdr}/bin/herdr
+      exec ${pkgs.kitty}/bin/kitty --directory="$1" --class=mayon-herdr --title=herdr ${herdr}/bin/herdr
     '';
   };
   lazygitAction = pkgs.writeShellApplication {
     name = "thunar-open-lazygit";
     runtimeInputs = [
       pkgs.kitty
-      pkgs.lazygit
+      lazygit
     ];
     text = ''
       [ "$#" -eq 1 ] && [ -d "$1" ] || exit 2
-      exec ${pkgs.kitty}/bin/kitty --directory="$1" -e ${pkgs.lazygit}/bin/lazygit
+      exec ${pkgs.kitty}/bin/kitty --directory="$1" -e ${lazygit}/bin/lazygit
     '';
   };
   failFunction = appName: message: ''

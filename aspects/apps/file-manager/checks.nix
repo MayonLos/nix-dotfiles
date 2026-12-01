@@ -6,6 +6,11 @@
 }:
 let
   fileManager = import ./packages.nix { inherit pkgs; };
+  # The Thunar herdr/lazygit actions reuse the CLI features' builds. Importing
+  # the public herdr factory must yield exactly the derivation the feature
+  # installs, and the shell must supply the patched lazygit.
+  cliHerdr = import ../../cli/herdr/package.nix { inherit pkgs; };
+  cliLazygit = home.programs.lazygit.package;
   actions = home.home.file.".config/Thunar/uca.xml".text;
   actionsFile = pkgs.writeText "thunar-uca.xml" actions;
   templateActivation = pkgs.writeText "thunar-template-activation.sh" ''
@@ -29,6 +34,13 @@ assert !(home.xdg.dataFile ? "dbus-1/services/org.freedesktop.FileManager1.servi
 # The feature README lists both as installed outputs; keep that promise.
 assert builtins.elem pkgs.file-roller home.home.packages;
 assert builtins.elem pkgs.meld home.home.packages;
+# Dedupe contract: the herdr feature must install the same patched derivation
+# the Thunar action launches, and the shell must supply the patched lazygit.
+# The upstream variants returning through either consumer would mean a second
+# closure copy and fail here.
+assert builtins.any (package: package.outPath == cliHerdr.outPath) home.home.packages;
+assert cliHerdr.outPath != pkgs.local.herdr.outPath;
+assert cliLazygit.outPath != pkgs.lazygit.outPath;
 {
 
   file-manager-actions =
@@ -79,8 +91,8 @@ assert builtins.elem pkgs.meld home.home.packages;
             "${pkgs.python3}/bin/python3"
             "${pkgs.libnotify}/bin/notify-send"
             "${pkgs.kitty}/bin/kitty"
-            "${pkgs.local.herdr}/bin/herdr"
-            "${pkgs.lazygit}/bin/lazygit"
+            "${cliHerdr}/bin/herdr"
+            "${cliLazygit}/bin/lazygit"
             "${pkgs.file-roller}/bin/file-roller"
           ]
         }""".splitlines():

@@ -3,7 +3,13 @@
   den.aspects = {
     neovim = { user, host, ... }: {
       homeManager =
-        { pkgs, editorLanguages, ... }:
+        {
+          pkgs,
+          config,
+          lib,
+          editorLanguages,
+          ...
+        }:
         let
           editor = import ./package.nix {
             inherit pkgs;
@@ -13,6 +19,14 @@
               host = host.name;
             };
             contributions = editorLanguages;
+            # The CLI features install the user's patched lazygit and tmux. Reuse
+            # those exact derivations on the editor PATH so the wrapper does not
+            # add a second, unpatched copy to the composed closure. The defaults
+            # keep `nix/outputs.nix` and the feature checks standalone.
+            tools = {
+              lazygit = lib.attrByPath [ "programs" "lazygit" "package" ] pkgs.lazygit config;
+              tmux = lib.attrByPath [ "programs" "tmux" "package" ] pkgs.tmux config;
+            };
           };
         in
         {

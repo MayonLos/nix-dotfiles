@@ -1,4 +1,9 @@
-{ pkgs, appearance, ... }:
+{
+  pkgs,
+  appearance,
+  home,
+  ...
+}:
 let
   inherit (pkgs) lib;
   contributions =
@@ -717,6 +722,14 @@ let
   };
   allChecks = domainChecks // infrastructureChecks;
 in
+# Dedupe contract from the README "PATH tools" section: the composed editor
+# passes the CLI features' patched lazygit/tmux into the factory, so the system
+# closure must not also carry the upstream packages. A fallback to either
+# upstream build here means the wrapper would reintroduce a second copy.
+assert home.programs.lazygit.package.outPath != pkgs.lazygit.outPath;
+assert home.programs.tmux.package.outPath != pkgs.tmux.outPath;
+# yazi is already single-source: keep that true if the shell ever patches it.
+assert home.programs.yazi.package.outPath == pkgs.yazi.outPath;
 lib.mapAttrs' (name: check: lib.nameValuePair "neovim-${name}" check) allChecks
 // {
   # Keep the historical aggregate name: docs front matter and local commands
