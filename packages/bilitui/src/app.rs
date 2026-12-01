@@ -1386,6 +1386,16 @@ impl App {
         // background (the same one every other Mayon TUI uses) shows through.
         // Setting OSC 11 here would paint the whole page an opaque BG rectangle
         // and make Bilibili the only tool with a visible colour block.
+        if !self.demo {
+            // Paint the waiting shell before fetching the anonymous device id.
+            // The id is only needed for API requests, so a slow (or dead)
+            // /x/frontend/finger/spi round trip must not keep the alternate
+            // screen empty; the first frame is drawn before that request.
+            terminal.draw(|frame| self.draw(frame))?;
+            if let Err(error) = self.api.initialize().await {
+                self.notice = format!("设备标识暂不可用：{error}");
+            }
+        }
         self.refresh();
         let mut dirty = true;
         let mut events = event::EventStream::new();
