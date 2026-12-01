@@ -193,7 +193,12 @@ let
 
   runtimeCheck = pkgs.writeText "editing-composition.lua" ''
     local ok, err = xpcall(function()
-    local generated = require("mayon.generated").languages
+    -- The wrapper's VIMINIT must load the same config Home Manager links at
+    -- ~/.config/nvim; an empty XDG_CONFIG_HOME is the point of this harness.
+    assert(vim.g.mayon_config_loaded, "wrapper did not load the production Neovim config")
+    -- Nix-owned data is split per first consumer (generated.nix); the language
+    -- segment is loaded directly, matching every runtime caller.
+    local generated = require("mayon.generated.languages")
     local servers = require("mayon.lsp.servers").servers
     if vim.env.EXPECT_CPP == "1" then
       assert(vim.tbl_count(servers) == 1 and servers.clangd, "C/C++ selection must enable only clangd")
@@ -206,6 +211,7 @@ let
       assert(vim.fn.exepath("clangd") == vim.env.CLANGD_SPY, "clangd lookup must follow the project PATH")
     else
       assert(vim.tbl_isempty(servers), "editor without language selections must have no LSP servers")
+      assert(not package.loaded["vim.lsp"], "editor without language selections must defer the LSP graph")
       assert(vim.tbl_isempty(generated.formatters), "editor without language selections must have no formatters")
       assert(vim.tbl_isempty(generated.linters), "editor without language selections must have no linters")
       assert(not generated.servers.jdtls and not generated.servers.jdt_language_server, "Java server leaked")
@@ -217,6 +223,7 @@ let
 
   clangdIntegrationCheck = pkgs.writeText "editing-clangd-integration.lua" ''
     local ok, err = xpcall(function()
+      assert(vim.g.mayon_config_loaded, "wrapper did not load the production Neovim config")
       assert(not package.loaded["vim.lsp"], "empty startup must defer LSP")
       vim.cmd.edit(vim.env.CONTRACT_PROJECT .. "/main.cpp")
       assert(vim.bo.filetype == "cpp", "C++ filetype detection is missing")
@@ -244,7 +251,31 @@ let
       local contents = response.result.contents
       assert(contents and (type(contents) == "string" or vim.tbl_isempty(contents) == false),
         "clangd hover response has no content")
-      assert(vim.fn.writefile({ vim.json.encode(response.result) }, vim.env.CONTRACT_RESULT) == 0,
+      -- vim.json.encode walks Lua tables in iteration order, which changes
+      -- between processes. Canonicalize the keys so this artifact is stable
+      -- and the runCommand output stays deterministic.
+      local function canonical(value)
+        if type(value) ~= "table" then
+          return vim.json.encode(value)
+        end
+        local keys = vim.tbl_keys(value)
+        local is_list = #keys > 0
+        for key in pairs(value) do
+          if type(key) ~= "number" then is_list = false end
+        end
+        if is_list then
+          local items = {}
+          for _, item in ipairs(value) do items[#items + 1] = canonical(item) end
+          return "[" .. table.concat(items, ",") .. "]"
+        end
+        table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+        local fields = {}
+        for _, key in ipairs(keys) do
+          fields[#fields + 1] = vim.json.encode(tostring(key)) .. ":" .. canonical(value[key])
+        end
+        return "{" .. table.concat(fields, ",") .. "}"
+      end
+      assert(vim.fn.writefile({ canonical(response.result) }, vim.env.CONTRACT_RESULT) == 0,
         "could not write the clangd hover artifact")
     end, debug.traceback)
     if not ok then io.stderr:write(err .. "\n"); vim.cmd("cquit 1") end
