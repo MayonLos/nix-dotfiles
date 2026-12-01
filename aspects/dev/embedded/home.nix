@@ -6,9 +6,9 @@
   # they work on firmware sources unchanged because clangd reads a
   # compile_commands.json rather than a toolchain.
   #
-  # cmake, ninja, pkg-config and host gdb are declared by the
-  # embedded-workbench aspect in default.nix, outside this firmware-specific
-  # package list.
+  # cmake, ninja, pkg-config and host gdb come from the shared cpp-build-tools
+  # aspect selected by embedded-workbench (also used by cpp-support), outside
+  # this firmware-specific package list.
   home.packages = with pkgs; [
     # The cross compiler, as ARM ships it: arm-none-eabi-{gcc,g++,objcopy,size,
     # gdb,...}. Not `pkgsCross.arm-embedded`, which would build the whole
