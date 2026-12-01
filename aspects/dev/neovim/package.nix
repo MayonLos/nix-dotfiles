@@ -6,6 +6,11 @@
   # full keeps the debug stack; minimal drops its tool closure and lets the
   # debug feature report the missing tools instead of failing (see README).
   profile ? "full",
+  # Composed callers pass the CLI features' builds for tools they already
+  # install (patched lazygit/tmux). The wrapper then shares those derivations
+  # instead of adding a second, unpatched copy to the system closure. Standalone
+  # factory calls keep the upstream package set defaults.
+  tools ? { },
 }:
 
 let
@@ -75,16 +80,20 @@ let
   # runtime and nothing spawns `lsof`. The sqlite CLI stays: CodeCompanion's
   # health probe reports it when absent (it reads Copilot tokens from the
   # database) and that WARNING is not worth accepting as the permanent baseline.
+  toolPackages = {
+    lazygit = tools.lazygit or pkgs.lazygit;
+    tmux = tools.tmux or pkgs.tmux;
+  };
   editorTools = with pkgs; [
     file # CodeCompanion attachment MIME detection
     curl # CodeCompanion/minuet HTTP transport and nvim-treesitter health
     tree-sitter # nvim-treesitter health requirement (no install API is exposed)
     fd # Snacks picker file/explorer source
     ripgrep # Snacks grep, :Urls and project text search
-    lazygit # <leader>gg through Snacks.lazygit
+    toolPackages.lazygit # <leader>gg through Snacks.lazygit
     yazi # yazi.nvim file manager
     trash-cli # fileops rename/delete trash path
-    tmux # smart-splits multiplexer integration
+    toolPackages.tmux # smart-splits multiplexer integration
     procps # nvim-dap process picker (ps)
     wl-clipboard # Wayland clipboard provider and img-clip paste
     sqlite # CodeCompanion health-probed optional Copilot token reader
