@@ -16,6 +16,8 @@ let
           ../../aspects/cli/mayon-tools
           ../../aspects/dev/embedded
           ../../aspects/cli/shell
+          # embedded-workbench includes cpp-build-tools, owned by this feature.
+          ../../aspects/dev/languages
         ];
 
         den = {

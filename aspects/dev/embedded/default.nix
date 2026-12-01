@@ -1,17 +1,14 @@
 { den, ... }:
 {
   den.aspects.embedded-workbench = { host, ... }: {
-    includes = [ den.aspects.mayon-tools ];
-    homeManager = { pkgs, ... }: {
+    includes = [
+      den.aspects.mayon-tools
+      # cmake, ninja, pkg-config and host gdb are shared with cpp-support
+      # rather than declared twice.
+      den.aspects.cpp-build-tools
+    ];
+    homeManager = { ... }: {
       imports = [ ./home.nix ];
-      # Declare these common build tools explicitly rather than taking the
-      # whole host LLVM set.
-      home.packages = with pkgs; [
-        cmake
-        ninja
-        pkg-config
-        gdb
-      ];
     };
     user.extraGroups = [ "dialout" ];
     provides.${host.name}.includes = [ den.aspects.embedded-workbench-host ];

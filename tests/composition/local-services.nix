@@ -14,6 +14,8 @@ let
           ../../aspects/dev/containers
           ../../aspects/dev/virtual-machines
           ../../aspects/dev/embedded
+          # embedded-workbench includes cpp-build-tools, owned by this feature.
+          ../../aspects/dev/languages
         ];
 
         den = {
