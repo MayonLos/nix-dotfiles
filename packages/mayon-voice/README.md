@@ -24,6 +24,8 @@ mayon-voice llm-check    # 本地 LLM 后处理诊断（可选；不写配置）
 `start`/`stop` 幂等；识别期间不允许开始第二次录音。`toggle` 在 500ms 内重复收到时忽略并刷新防抖窗口，长按持续重复不会反复开启/结束；显式 `start` / `stop` 不经过防抖。识别期间的再次操作只发送一次“正在识别”提示，完成后重置。录音最长默认 120 秒（可设 1–600），
 单次识别最长等待 120 秒，超时释放引擎并报错。默认输入设备由 PipeWire 选择，16kHz/mono/PCM16；`input_device` 可设 PipeWire target 名称。
 worker 用 WebRTC VAD 丢弃静音，SenseVoice/Paraformer 模型首次识别加载、后续复用，空闲 600 秒退出并释放模型。
+daemon 空闲时用 `poll(2)` 等待 control socket（不再每 20 ms 轮询），命令到达立即唤醒；
+只有录音/识别期间才按 20 ms 检查录音子进程和完成通道。
 Whisper CLI 是兼容路径，每次识别新建进程并加载模型，不常驻复用；其 warm 指标最多
 表示系统页缓存已热，不能与 sherpa 的驻留模型等同。
 非流式模型的首字与整句同时返回，必须把首字延迟按“停止录音至整句返回”理解，

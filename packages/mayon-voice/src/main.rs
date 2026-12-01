@@ -348,6 +348,27 @@ impl Drop for SocketCleanup {
         }
     }
 }
+/// Wait for a control connection without polling. The loop still needs a timed
+/// wait to check the recording child and the idle deadline, but `poll(2)` lets
+/// the socket wake it immediately for a command; a fixed `sleep` would add
+/// latency to every command and 50 wakeups per second while the daemon idles.
+fn wait_for_connection(socket: &UnixListener, timeout: Duration) -> io::Result<()> {
+    let mut descriptor = libc::pollfd {
+        fd: socket.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    let milliseconds = timeout.as_millis().min(i32::MAX as u128) as i32;
+    if unsafe { libc::poll(&mut descriptor, 1, milliseconds) } < 0 {
+        let error = io::Error::last_os_error();
+        // A signal (SIGTERM/SIGINT sets STOP) interrupts the wait; the loop
+        // checks the stop flag before waiting again.
+        if error.kind() != io::ErrorKind::Interrupted {
+            return Err(error);
+        }
+    }
+    Ok(())
+}
 fn listener() -> Result<(UnixListener, SocketCleanup)> {
     // systemd hands the sole ListenStream descriptor to this process as fd 3.
     if env::var("LISTEN_PID")
@@ -557,13 +578,23 @@ fn daemon() -> Result<()> {
             Err(e) => return Err(e.into()),
         }
         // Only idle time counts; the worker bounds a hung recognition separately.
-        if status.phase == "idle"
-            && capture.is_none()
-            && last.elapsed() >= Duration::from_secs(config.idle_seconds)
-        {
+        let idle = status.phase == "idle" && capture.is_none();
+        let idle_timeout = Duration::from_secs(config.idle_seconds);
+        if idle && last.elapsed() >= idle_timeout {
             break;
         }
-        thread::sleep(Duration::from_millis(20));
+        let wait = if idle {
+            // Nothing can produce a result while idle, so the next command or
+            // the idle deadline is the only thing to wait for.
+            idle_timeout
+                .saturating_sub(last.elapsed())
+                .max(Duration::from_millis(1))
+        } else {
+            // Recording and transcription need a bounded poll for the recorder
+            // child and the completion channel; commands still wake it at once.
+            Duration::from_millis(20)
+        };
+        wait_for_connection(&socket, wait)?;
     }
     notifications::shutdown();
     drop(capture);
@@ -700,6 +731,30 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wait_for_connection_times_out_and_wakes_for_a_command() {
+        let path =
+            std::env::temp_dir().join(format!("mayon-voice-wait-{}-test.sock", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let listener = UnixListener::bind(&path).unwrap();
+        // No client: the wait must return when the timeout expires, not block.
+        let started = Instant::now();
+        wait_for_connection(&listener, Duration::from_millis(20)).unwrap();
+        assert!(started.elapsed() >= Duration::from_millis(15));
+        assert!(started.elapsed() < Duration::from_secs(2));
+        // A pending connection wakes the wait immediately.
+        let trigger = path.clone();
+        let client = thread::spawn(move || {
+            let _stream = std::os::unix::net::UnixStream::connect(&trigger).unwrap();
+        });
+        let started = Instant::now();
+        wait_for_connection(&listener, Duration::from_secs(5)).unwrap();
+        assert!(started.elapsed() < Duration::from_secs(2));
+        client.join().unwrap();
+        let _ = std::fs::remove_file(&path);
+    }
+
     #[test]
     fn toggle_bursts_slide_the_debounce_window_without_flipping_recording() {
         let start = Instant::now();
