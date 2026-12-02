@@ -50,6 +50,8 @@ let
         muted = "bright-black";
         warning = "yellow";
         error = "red";
+        accent = "magenta";
+        nix = "cyan";
       }
     else
       {
@@ -59,6 +61,8 @@ let
         inherit (palette) muted;
         warning = palette.yellow;
         error = palette.red;
+        accent = palette.purple;
+        nix = palette.cyan;
       };
   fzfPalette =
     if palette == null then
@@ -71,12 +75,17 @@ let
         hl = "blue";
         "hl+" = "blue";
         border = "bright-black";
+        label = "blue";
         prompt = "blue";
         pointer = "blue";
         marker = "blue";
         spinner = "cyan";
         header = "bright-black";
         info = "bright-black";
+        separator = "bright-black";
+        scrollbar = "bright-black";
+        "preview-border" = "bright-black";
+        "preview-label" = "blue";
       }
     else
       {
@@ -84,16 +93,22 @@ let
         bg = "-1";
         gutter = "-1";
         "fg+" = palette.brightFg;
-        "bg+" = "-1";
+        # A quiet selection surface instead of reversing the entire row.
+        "bg+" = palette.selection;
         hl = palette.blue;
         "hl+" = palette.blue;
         inherit (palette) border;
+        label = palette.blue;
         prompt = palette.blue;
         pointer = palette.blue;
         marker = palette.blue;
         spinner = palette.cyan;
         header = palette.fg;
         info = palette.fg;
+        separator = palette.border;
+        scrollbar = palette.border;
+        "preview-border" = palette.border;
+        "preview-label" = palette.blue;
       };
   zshInit = ''
 
@@ -107,14 +122,12 @@ let
     # fzf-flags (appended last), while sharing the terminal palette with fzf.
     zstyle ':fzf-tab:*' use-fzf-default-opts yes
     zstyle ':fzf-tab:*' fzf-flags \
-      '--height=~40%' '--border=none' '--layout=reverse' \
-      '--padding=0' '--info=inline-right' '--no-scrollbar' '--gutter= ' '--prompt=❯ ' '--pointer=▌'
+      '--height=~45%' '--border=rounded' '--border-label= completions ' '--layout=reverse' \
+      '--padding=0' '--info=inline-right' '--separator=─' '--no-scrollbar' \
+      '--gutter= ' '--prompt=❯ ' '--pointer=▌'
     zstyle ':fzf-tab:*' switch-group '[' ']'
     zstyle ':completion:*' menu no
     zstyle ':completion:*:descriptions' format '[%d]'
-    ${lib.optionalString (
-      palette != null
-    ) "export ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=${palette.muted}'"}
 
     zmodload zsh/terminfo 2>/dev/null
     autoload -U up-line-or-beginning-search down-line-or-beginning-search
@@ -239,10 +252,62 @@ in
     zsh = {
       enable = true;
       enableCompletion = true;
-      autosuggestion.enable = true;
+      autosuggestion = {
+        enable = true;
+      }
+      // lib.optionalAttrs (palette != null) {
+        # Keep the ghost text on the same muted role as comments.
+        highlight = "fg=${palette.muted}";
+      };
       syntaxHighlighting = {
         enable = true;
         package = compiledSyntaxHighlighting;
+        # Bracket pairs colored by nesting depth; Home Manager always keeps the
+        # main highlighter first.
+        highlighters = [ "brackets" ];
+      }
+      // lib.optionalAttrs (palette != null) {
+        # ZLE accepts 24-bit styles, so the truecolor One Dark roles apply
+        # directly instead of losing detail through the 8 ANSI names.
+        styles = {
+          "unknown-token" = "fg=${palette.red},bold";
+          "reserved-word" = "fg=${palette.purple}";
+          alias = "fg=${palette.green}";
+          "suffix-alias" = "fg=${palette.green}";
+          "global-alias" = "fg=${palette.green}";
+          builtin = "fg=${palette.cyan}";
+          function = "fg=${palette.blue}";
+          command = "fg=${palette.brightFg}";
+          precommand = "fg=${palette.green}";
+          commandseparator = "fg=${palette.muted}";
+          autodirectory = "fg=${palette.blue},underline";
+          path = "fg=${palette.blue}";
+          globbing = "fg=${palette.cyan}";
+          "history-expansion" = "fg=${palette.purple}";
+          "single-hyphen-option" = "fg=${palette.orange}";
+          "double-hyphen-option" = "fg=${palette.orange}";
+          assign = "fg=${palette.fg}";
+          comment = "fg=${palette.muted},italic";
+          "single-quoted-argument" = "fg=${palette.green}";
+          "double-quoted-argument" = "fg=${palette.green}";
+          "dollar-quoted-argument" = "fg=${palette.orange}";
+          "back-quoted-argument" = "fg=${palette.green}";
+          "back-quoted-argument-delimiter" = "fg=${palette.purple}";
+          "dollar-double-quoted-argument" = "fg=${palette.green}";
+          "back-double-quoted-argument" = "fg=${palette.cyan}";
+          "back-dollar-quoted-argument" = "fg=${palette.cyan}";
+          "rc-quote" = "fg=${palette.cyan}";
+          redirection = "fg=${palette.purple}";
+          "process-substitution-delimiter" = "fg=${palette.purple}";
+          "command-substitution-delimiter" = "fg=${palette.purple}";
+          "bracket-error" = "fg=${palette.red},bold";
+          "bracket-level-1" = "fg=${palette.blue},bold";
+          "bracket-level-2" = "fg=${palette.green},bold";
+          "bracket-level-3" = "fg=${palette.purple},bold";
+          "bracket-level-4" = "fg=${palette.yellow},bold";
+          "bracket-level-5" = "fg=${palette.cyan},bold";
+          arg0 = "fg=${palette.cyan}";
+        };
       };
 
       # One guarded compinit runs in this file (see completionInit in the let
@@ -314,7 +379,11 @@ in
       enableZshIntegration = false;
       settings = {
         add_newline = false;
-        format = "\${custom.root}$hostname$directory$git_branch$git_status$status$character";
+        # Two lines: context (root/host, clock, repository state, Nix shell)
+        # stays on the first line, while the status marker and the prompt
+        # character stay next to the cursor. Startup cost is per-prompt
+        # rendering only; the integration itself remains precompiled.
+        format = "\${custom.root}$hostname$time$directory$git_branch$git_status$git_state$nix_shell$line_break$status$character";
         right_format = "$cmd_duration";
 
         directory = {
@@ -341,7 +410,25 @@ in
           format = "[· $duration]($style)";
           style = promptColors.muted;
         };
-        nix_shell.disabled = true;
+        # Only visible while rebasing, merging, cherry-picking or reverting, so
+        # the state stays in context without costing space in normal use.
+        git_state = {
+          format = "[$state]($style) ";
+          style = promptColors.accent;
+        };
+        # Nix shells and devenv are this repository's main workflow: show the
+        # indicator and impure/pure state in the cyan role.
+        nix_shell = {
+          format = "via [$symbol$state]($style) ";
+          symbol = "❄ ";
+          style = promptColors.nix;
+        };
+        time = {
+          disabled = false;
+          format = "[$time]($style) ";
+          time_format = "%H:%M";
+          style = promptColors.muted;
+        };
         python.disabled = true;
         nodejs.disabled = true;
         rust.disabled = true;
@@ -361,7 +448,7 @@ in
           # The root-only custom module marks an actual root shell.
           disabled = true;
         };
-        line_break.disabled = true;
+        line_break.disabled = false;
 
         hostname = {
           ssh_only = true;
@@ -420,28 +507,39 @@ in
       enable = true;
       enableZshIntegration = false;
       defaultOptions = [
-        "--height=~40%"
+        "--height=~45%"
         "--layout=reverse"
-        "--border=none"
+        # A rounded frame with a label separates the finder from the shell
+        # output; the same frame and palette are reused by fzf-tab below.
+        "--border=rounded"
+        "--border-label=' fzf '"
         "--padding=0"
         "--info=inline-right"
-        "--no-scrollbar"
+        "--separator='─'"
+        "--scrollbar='▐'"
+        "--pointer=▌"
         "--gutter=' '"
         "--prompt='❯ '"
-        "--pointer=▌"
         "--marker=✓"
       ];
-      historyWidgetOptions = [ "--prompt='History ❯ '" ];
+      historyWidgetOptions = [
+        "--prompt='History ❯ '"
+        "--border-label=' history '"
+      ];
       fileWidgetOptions = [
         "--prompt='Files ❯ '"
+        "--border-label=' files '"
         "--preview='bat --color=always --style=plain -- {}'"
-        "--preview-window=right,45%,border-left,hidden"
+        "--preview-window=right,50%,border-rounded,hidden"
+        "--preview-label=' preview '"
         "--bind=ctrl-/:toggle-preview"
       ];
       changeDirWidgetOptions = [
         "--prompt='Directories ❯ '"
+        "--border-label=' directories '"
         "--preview='eza --color=always --icons --group-directories-first -- {}'"
-        "--preview-window=right,45%,border-left,hidden"
+        "--preview-window=right,50%,border-rounded,hidden"
+        "--preview-label=' preview '"
         "--bind=ctrl-/:toggle-preview"
       ];
       # Hex colors make the selected state match the shared palette exactly;

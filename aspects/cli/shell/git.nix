@@ -133,8 +133,13 @@ in
         line-numbers-right-style = if palette == null then "blue" else palette.blue;
         line-numbers-zero-style = if palette == null then "brightblack" else palette.fg;
         hunk-header-style = "file line-number syntax";
-        hunk-header-decoration-style = "none";
-        file-decoration-style = "none";
+        # Boxed file headers and underlined hunk headers give the diff a clear
+        # structure without changing line rendering; keep them in palette roles.
+        file-style = if palette == null then "bold blue" else "bold ${palette.blue}";
+        file-decoration-style = if palette == null then "blue box" else "${palette.blue} box";
+        hunk-header-decoration-style = if palette == null then "magenta ul" else "${palette.purple} ul";
+        # Kitty renders OSC 8 links; the plain text is unchanged elsewhere.
+        hyperlinks = true;
       }
       // (
         if diff == null then

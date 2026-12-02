@@ -15,6 +15,14 @@ let
     palette = colors;
   };
 
+  # man(1) pipes the formatted page to $MANPAGER. MANROFFOPT=-c makes groff
+  # emit bold/underline overstrikes instead of SGR colors; col -b strips them
+  # so bat receives plain text and can color it with the same One Dark theme
+  # as file previews. Without col, bat would print the control bytes verbatim.
+  manpager = pkgs.writeShellScriptBin "manpager" ''
+    ${lib.getBin pkgs.util-linux}/bin/col -bx | ${config.programs.bat.package}/bin/bat --language man --style=plain --paging=always
+  '';
+
   glowStyle = (pkgs.formats.json { }).generate "onedark-glow.json" {
     document = {
       block_prefix = "\n";
@@ -120,7 +128,15 @@ in
 
     # The same immutable, precompiled cache serves bat and delta. No activation
     # script writes a user cache; updates happen only when the Nix input changes.
-    sessionVariables = lib.optionalAttrs (palette != null) {
+    sessionVariables = {
+      # Color man pages through bat; MANROFFOPT is consumed by man-db.
+      MANPAGER = "${manpager}/bin/manpager";
+      MANROFFOPT = "-c";
+      # Every other pager (git log through delta, journalctl, ...) stays
+      # colored, exits on short output and shows the long prompt.
+      LESS = "-R -F -i -M";
+    }
+    // lib.optionalAttrs (palette != null) {
       # CLI owns the selected theme; session support supplies only a fallback.
       BAT_THEME = batTheme.name;
       BAT_CACHE_PATH = "${batTheme.cache}";
