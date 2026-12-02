@@ -133,11 +133,16 @@ fn card_impl(
             .width
             .saturating_sub(if count_cells == 0 { 0 } else { count_width + 1 });
     if !title.is_empty() && title_width > 0 {
+        // Focused section titles gain weight as well as brightness: the section
+        // owns the keyboard, and the bold step keeps that hierarchy readable
+        // without adding a second accent color or a filled header.
+        let style = if focused {
+            Style::default().fg(BRIGHTFG).add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(FG)
+        };
         frame.render_widget(
-            Paragraph::new(Span::styled(
-                clip(title, title_width as usize),
-                Style::default().fg(if focused { BRIGHTFG } else { FG }),
-            )),
+            Paragraph::new(Span::styled(clip(title, title_width as usize), style)),
             Rect::new(title_row.x, title_row.y, title_width, 1),
         );
     }
@@ -753,11 +758,14 @@ mod tests {
         assert_eq!(buffer[(22, 0)].symbol(), " ");
         assert_eq!(buffer[(22, 7)].symbol(), " ");
         assert_ne!(buffer[(22, 0)].symbol(), "╭");
-        // Title on the first inner row, rule on the second.
+        // Title on the first inner row, rule on the second. Only the focused
+        // section title gains the bold step; the unfocused one stays regular.
         assert_eq!(buffer[(2, 1)].symbol(), "代");
         assert_eq!(buffer[(2, 1)].fg, BRIGHTFG);
+        assert!(buffer[(2, 1)].modifier.contains(Modifier::BOLD));
         assert_eq!(buffer[(24, 1)].symbol(), "最");
         assert_eq!(buffer[(24, 1)].fg, FG);
+        assert!(!buffer[(24, 1)].modifier.contains(Modifier::BOLD));
         assert_eq!(buffer[(1, 2)].symbol(), "─");
         assert_eq!(buffer[(20, 2)].fg, SELECTION);
         assert_canvas_background(buffer);

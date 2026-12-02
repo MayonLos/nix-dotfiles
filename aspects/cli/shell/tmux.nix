@@ -31,10 +31,13 @@ let
     set -g status-style "bg=default,fg=${colors.brightFg}"
 
     set -g status-left-length 24
-    set -g status-left " #[fg=${colors.blue},bold]#S #[fg=${colors.border}]│ #[default]"
+    set -g status-left " #[fg=${colors.blue}]▎ #[fg=${colors.brightFg},bold]#S #[fg=${colors.border}]│ #[default]"
 
-    setw -g window-status-separator "#[fg=${colors.border}]  #[default]"
-    setw -g window-status-format "#[fg=${colors.fg}]#I #W#[default]"
+    # Inactive windows step down to secondary ink; only the current window keeps
+    # the bright underlined label. The border-colored divider keeps the strip
+    # aligned with the TUI rules instead of running words together.
+    setw -g window-status-separator "#[fg=${colors.border}] │ #[default]"
+    setw -g window-status-format "#[fg=${colors.muted}]#I#[default] #[fg=${colors.fg}]#W#[default]"
     setw -g window-status-current-format "#[fg=${colors.brightFg},us=${colors.blue},bold,underscore]#I #W#[nounderscore,nobold,us=default]#[default]"
 
     # Keep style attributes separate inside conditionals: raw commas delimit
@@ -44,6 +47,11 @@ let
 
     set -g pane-border-style        "fg=${colors.surface}"
     set -g pane-active-border-style "fg=${colors.blue}"
+    # Heavy stroke keeps the quiet surface-colored frame legible; the active
+    # pane keeps the shared focus blue.
+    set -g pane-border-lines heavy
+    set -g pane-border-indicators colour
+    set -g clock-mode-colour "${colors.blue}"
     set -g message-style            "bg=${colors.surface},fg=${colors.brightFg}"
     set -g mode-style               "bg=${colors.selection},fg=${colors.brightFg}"
 

@@ -53,7 +53,10 @@ in
     tab_bar_min_tabs 2
     tab_bar_style custom
     tab_bar_edge top
-    tab_separator "   "
+    tab_bar_align left
+    # The custom renderer draws one low-contrast divider between tabs; spaces
+    # are stripped by Kitty before the item reaches draw_tab.
+    tab_separator " │ "
     tab_title_template "{title}"
     active_tab_foreground ${palette.brightFg}
     active_tab_background ${palette.deep}

@@ -23,10 +23,13 @@ let
     key = label;
     keyColor = colors.fg;
   };
+  # Section labels carry the same short blue rail as the Rust TUI titles; the
+  # rule keeps the previous 32-column total (2 marker cells + name + space +
+  # rule), so keys and sections stay aligned.
   section = name: {
     type = "custom";
-    format = "{#${colors.blue}}${name}{#${colors.border}} ${
-      builtins.concatStringsSep "" (builtins.genList (_: "─") (32 - builtins.stringLength name))
+    format = "{#${colors.blue}}▎ ${name}{#${colors.border}} ${
+      builtins.concatStringsSep "" (builtins.genList (_: "─") (29 - builtins.stringLength name))
     }{#}";
   };
 in

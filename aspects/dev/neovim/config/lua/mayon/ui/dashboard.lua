@@ -18,6 +18,7 @@ local function highlights()
 		MayonDashboardBlue = { fg = p.blue, bg = p.bg },
 		MayonDashboardKey = { fg = p.muted, bg = p.bg },
 		MayonDashboardTitle = { fg = p.blue, bg = p.bg, bold = true },
+		MayonDashboardRule = { fg = p.selection, bg = p.bg },
 		MayonDashboardRail = { fg = p.blue, bg = p.selection },
 		MayonDashboardSelection = { fg = p.brightFg, bg = p.selection },
 		SnacksDashboardNormal = { fg = p.brightFg, bg = p.bg },
@@ -237,6 +238,9 @@ function M.config()
 							},
 						},
 					},
+					-- Section rule under the title, matching the shared TUI shell
+					-- hierarchy (title row, thin SELECTION rule, content below).
+					{ text = { { string.rep("─", content_width), hl = "MayonDashboardRule" } } },
 					{ text = "" },
 					heading("Recent Projects"),
 				}

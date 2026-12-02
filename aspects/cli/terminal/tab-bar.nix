@@ -11,11 +11,18 @@
   )
 
   BLUE = "${palette.blue}"
+  BORDER = "${palette.border}"
+
+
+  def rgb(value):
+      return as_rgb(int(value[1:], 16))
 
 
   def draw_tab(draw_data, screen, tab, before, max_tab_length, index, is_last, extra_data):
       # Kitty's built-in tab styles cannot underline the selected tab. Keep its
-      # normal title rendering and apply an underline SGR only to the active tab.
+      # normal title rendering and apply an underline SGR only to the active tab;
+      # the active title also gains weight so the blue underline is not the only
+      # focus cue on a dim tab bar.
       screen.cursor.bg = as_rgb(draw_data.tab_bg(tab))
       if draw_data.leading_spaces:
           screen.draw(" " * draw_data.leading_spaces)
@@ -64,7 +71,9 @@
               title = truncate_line(title, title_width)
           elif title_width <= 0:
               title = ""
+          screen.cursor.bold = tab.is_active
           draw_attributed_string(title, screen)
+          screen.cursor.bold = False
 
           if tab.is_active:
               screen.apply_sgr("24;59")
@@ -78,8 +87,10 @@
 
       screen.cursor.bold = False
       screen.cursor.bg = as_rgb(draw_data.tab_bg(tab))
-      if not is_last:
-          screen.cursor.fg = as_rgb(int(draw_data.inactive_fg))
+      # The tab separator is chrome, not text: keep it on the border token so it
+      # never competes with the tab titles.
+      if not is_last and draw_data.sep:
+          screen.cursor.fg = rgb(BORDER)
           screen.draw(draw_data.sep)
       screen.cursor.bg = as_rgb(draw_data.tab_bg(tab))
       return screen.cursor.x

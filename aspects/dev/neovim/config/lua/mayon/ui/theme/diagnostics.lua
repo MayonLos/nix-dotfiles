@@ -29,6 +29,20 @@ function M.apply(ctx)
 		-- Floating prose stays neutral; the prefix carries the severity color.
 		set("DiagnosticFloating" .. severity, { fg = c.brightFg, bg = c.bg })
 	end
+	-- Virtual text/lines (enabled on demand by the user, not this theme) mirror
+	-- the undercurl tint so severity stays a quiet marker instead of a
+	-- saturated sentence; the body words remain neutral in the float.
+	for severity, color in pairs({ Error = c.red, Warn = c.yellow, Info = c.cyan, Hint = c.muted, Ok = c.green }) do
+		set("DiagnosticVirtualText" .. severity, {
+			fg = blend(color, c.bg, 0.62),
+			bg = "NONE",
+			italic = true,
+		})
+		set("DiagnosticVirtualLines" .. severity, {
+			fg = blend(color, c.bg, 0.62),
+			bg = "NONE",
+		})
+	end
 	set("DiagnosticError", { fg = c.red })
 	set("DiagnosticWarn", { fg = c.yellow })
 	set("DiagnosticInfo", { fg = c.cyan })
