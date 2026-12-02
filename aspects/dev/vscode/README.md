@@ -14,8 +14,11 @@ The selected user's `appearance` is required. `settings.nix` derives workbench
 colors, token overrides and editor/terminal fonts from that shared palette:
 One Dark Pro syntax, Maple Mono NF CN at 15 px, deep editor/terminal surfaces,
 neutral status bar (orange only while debugging), a blue active tab top border,
-and thin sidebar/panel borders. Minimap, welcome editor and extension
-recommendation notifications default to off. The activity bar stays on the
+and thin sidebar/panel borders. Minimap, welcome editor, breadcrumbs, sticky scroll and extension
+recommendation notifications default to off; smooth caret/scroll and a 1.6
+editor line height complete the calmer One Dark workbench, and the extra
+`workbench.colorCustomizations` keep scrollbars, overview rulers, find/hover
+surfaces and gutter states within the palette roles. The activity bar stays on the
 left; the secondary sidebar defaults to hidden. Existing view visibility state
 still wins. Completion, diff and the terminal use native VS Code components.
 

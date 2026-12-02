@@ -27,16 +27,16 @@ checks: []
 
 | 应用 | 判断 | 更优解、收益和代价 |
 |---|---|---|
-| Firefox | 保留 | 已有 Dark Reader、受管深色主题和界面接线。后续统一 One Dark；没有证据支持为优化而换浏览器。迁移会重做扩展、登录和界面。 |
+| Firefox | 保留，完整 One Dark chrome | 受管深色策略与界面接线保留；`userChrome.css` 通过 Firefox 160 design-system token bridge 统一 toolbox/标签/侧栏/地址栏/菜单/下载/扩展面板，`userContent.css` 覆盖 about:preferences/addons/config/logins/downloads/profiles/support 等内页（网站保留自身颜色）。没有证据支持为优化而换浏览器；迁移会重做扩展、登录和界面。 |
 | Google Chrome | 用户决定删除 | 包、`chrome` feature 与 Mango 规则中的 `google-chrome` 已从配置移除。Firefox 仍是默认浏览器。 |
 | QQ | 保留当前包与 wrapper | PipeWire、Wayland、输入法及桌面入口已有处理。官方 Linux 包仍维护，但换包装不等于解决当前 Nix 兼容问题。 |
 | 微信 Linux | 已替换 UOS | 使用 unstable 官方版 4.1.13.26；按锁定 AppImage/FHS wrapper 保留官方后端探测，登录、中文输入及剪贴板待实机回归。旧数据保留。 |
 | Vesktop | 已替换 Discord；已接入 One Dark | 用户确认使用系统 Vencord；锁定包包含 PipeWire/venmic，Wayland wrapper 跟随会话环境。One Dark 通过 Vencord QuickCSS 的受管标记块注入（`aspects/apps/communication/vesktop.nix`，仅写已有 `~/.config/vesktop/settings/quickCss.css`，尊重显式 `useQuickCss: false`，不创建 profile、不改 `settings.json`）；Discord 新版 token 仍随上游变化，未映射的 token 保留 Discord 深色默认值。实际音频与屏幕分享仍待验证，Discord 数据保留。 |
 | 原生 mayon-clash | 保留 | Mihomo service + TUN 覆盖整机应用，TUI 管理订阅、节点和设置。 |
-| Thunar | 保留 | GUI 拖放、GVFS、缩略图及自定义菜单有独立价值。换 Dolphin 要迁移菜单、快捷键、终端及 MIME，未发现足够收益。 |
+| Thunar | 保留；已补 One Dark 紧凑界面 | GUI 拖放、GVFS、缩略图及自定义菜单有独立价值；`finder.css` 统一 34px 工具栏/28px 按钮、13px 行、侧栏蓝色左标记选中、紧凑表头/状态栏与更细滚动条。换 Dolphin 要迁移菜单、快捷键、终端及 MIME，未发现足够收益。 |
 | Yazi | 保留 | 终端文件管理、Git/文档预览和 Kitty 图像与 Thunar 互补。换 lf/ranger 要重写插件与预览，不是现成精简。 |
 | Swayimg | 保留，完善现有配置 | 锁定版本是 **4.7、INI 配置**，已有 gallery、动画及多格式支持。不要直接套主线新版 Lua；可在当前版本内调整缩放、背景、导航和 MIME。 |
-| mpv | 保留 | 现有 Anime4K、Vulkan、NVDEC、字幕和播放脚本值得保留。更有价值的是按内容/电池状态使用不同播放 profile，避免始终启用高成本 shader；收益需实测。 |
+| mpv | 保留，One Dark uosc 深化 | 现有 Anime4K、Vulkan、NVDEC、字幕和播放脚本值得保留；uosc 菜单/悬停栏改为 surface 浮层（1px 中性描边、10px 圆角），面板底色与选中标记来自 palette。更有价值的是按内容/电池状态使用不同播放 profile，避免始终启用高成本 shader；收益需实测。 |
 | mark-shot | 保留，上游源码 + 仓库补丁 | 框选、注释、置顶、滚动截图和录制。上游 `v0.2.6` tag 源码加 `packages/mark-shot/patches/`（Mango 窗口矩形、物理像素网格、配置容错、One Dark、OCR runtime 校验缓存），窗口吸附读 `mmsg`。`Print` 标注，`Shift+Print` 为 `mark-shot --scroll`。 |
 | Tesseract OCR | 保留 | 现有中英 OCR 是独立功能；截图工具不能自动替代语言数据与识别流程。 |
 | 桌面剪贴板历史 | Noctalia 剪贴板面板 | `Super+V` 打开 Noctalia 历史；旧 cliphist 数据库不删除、不迁移。 |
@@ -68,12 +68,12 @@ checks: []
 | Inkscape | 保留 | 矢量示意图、流程图和插图；与 GIMP 的位图编辑、Blender 的 3D 分工。没有矢量工作流时再考虑删除。 |
 | OBS Studio | 保留，比较捕获源 | 已配 wlrobs 与 obs-vkcapture。可在 Mango 上比较原生 PipeWire 与 wlrobs 的画面、帧率和卡顿，再决定是否移除插件；游戏捕获也需单独验证。 |
 | Kdenlive | 2026-11-27 删除 | 清理审计无使用证据：recently-used 0 次、配置停在 2026-10-18、无 MIME 关联；只撤回包声明，项目文件保留，需要时间线剪辑时重装即可。只做裁剪/转码时 FFmpeg 够用。 |
-| Thunderbird | 保留 | 邮件、日历、联系人集中入口；网页邮箱会改变离线和多账户流程，没有明确替换收益。 |
-| LibreOffice | 保留，统一处理 Office 格式 | DOC/DOCX、XLS/XLSX、PPT/PPTX 与 ODT/ODS/ODP 均由 LibreOffice 默认打开，分别使用 Writer、Calc、Impress。界面经 qt6ct 继承共享 One Dark palette；图标与 Application Colors 属用户档案（`registrymodifications.xcu` 由 LibreOffice 在退出时整体重写），未用 Nix 托管，需要时在「工具 → 选项 → LibreOffice → 视图 → 图标样式」手动选择 `Colibre Dark`/`Sifr Dark`。复杂文档仍应使用真实文件检查排版，不凭格式支持宣称兼容性普遍更好。 |
+| Thunderbird | 保留，完整 One Dark chrome | 邮件、日历、联系人集中入口不变；`thunderbird-userChrome.css` 把 TB160 Bolt token 映射到 One Dark，统一主窗口/消息列表/线程/文件夹树/菜单/附件区，未读/标记等状态色保持语义。网页邮箱会改变离线和多账户流程，没有明确替换收益。 |
+| LibreOffice | 保留，统一处理 Office 格式 | DOC/DOCX、XLS/XLSX、PPT/PPTX 与 ODT/ODS/ODP 均由 LibreOffice 默认打开，分别使用 Writer、Calc、Impress。界面经 qt6ct 继承共享 One Dark palette；wrapper 默认 `VCL_ICONS_FOR_DARK_THEME=1`，深色 chrome 下应用图标可读。LibreOffice 主题（Dark/Automatic）与图标样式下拉仍在用户档案 `registrymodifications.xcu`（退出时整体重写），需要时在「工具 → 选项 → LibreOffice → 外观」手动选择。复杂文档仍应使用真实文件检查排版，不凭格式支持宣称兼容性普遍更好。 |
 | Zotero | 保留；已补 Connector 与 One Dark 界面 | 文献库和论文注释已有一体化流程；Connector 已随 Firefox 策略安装。Zotero 9 内嵌 Firefox ESR，现有 profile 通过受管 `chrome/userChrome.css` + `user.js` 默认块获得 One Dark chrome（`aspects/apps/documents/zotero.nix`；不改 `prefs.js`、不建 profile，显式用户 prefs 优先）。内置 PDF 阅读器仍是独立深色主题设置，不在 userChrome 覆盖范围。不要用普通文件同步器同步正在使用的数据目录。 |
-| Obsidian | 保留 | 本地 Markdown 知识库、链接和检索有明确角色；无需为减少应用数量直接并入单文档编辑器。 |
+| Obsidian | 保留，One Dark 阅读面 | 本地 Markdown 知识库、链接和检索有明确角色；受管 snippet 把标签页/侧栏/代码块/引用/callout/表格/滚动条/选中映射到 One Dark，`appearance.json` 按既有 seed 机制启用，不改用户主题/插件。无需为减少应用数量直接并入单文档编辑器。 |
 | Typora | 已移除声明 | 用户确认删除包与受管主题；Markdown 默认跟随 default-tools 的 GUI 文本编辑器，CLI 编辑仍遵循 default-tools。Typora 配置、文档与历史保留。 |
-| Zathura | 保留 | 键盘式 PDF 阅读与 SyncTeX；PDF 批注使用 Zotero 内置阅读器。若另有手写批注需求，再评估 Xournal++，不安装 Okular。 |
+| Zathura | 保留，One Dark 加载/签名细节 | 键盘式 PDF 阅读与 SyncTeX；加载页用 deep/fg，签名徽章用 palette green/red，状态栏按 F4 切换；PDF 批注使用 Zotero 内置阅读器。若另有手写批注需求，再评估 Xournal++，不安装 Okular。 |
 | Quill | 已移除 | 快记/todo 面板原为 Noctalia 社区插件；现行 shell 只启用仓库自有插件（`nix-dotfiles/hideclients`），插件运行数据未删除。长期笔记与待办以 Obsidian 为准，避免两处维护。 |
 | Musicfox | 保留 | 网易云终端入口；不承担通用本地音乐库，无需因为已有 mpv 就删除。 |
 | Audacity | 保留 | 多轨录音、降噪与波形剪辑；FFmpeg 仍是转码后端，`wl-screenrec` 只负责录制。 |
@@ -100,6 +100,7 @@ checks: []
 | PyCharm | 保留；可选合并入口 | IDEA 官方有 Python 插件。只有现有许可、插件和 Python 工作流都满足时，才值得试把 PyCharm 项目放入 IDEA；会改变独立设置与窗口习惯。用户已确认常用，保留。 |
 | CLion | 2026-11-27 删除 | 清理审计显示 2026-08-07 后未启动、无 `CLionProjects`、shell 历史无真实使用；同时撤回 nixpkgs CVE-2026-111497 的临时放行。C/C++ 仍可用 IDEA + VSCode + clangd/CMake/GDB，需要时按原配置恢复。 |
 | VSCode FHS | 保留 | 为扩展附带的二进制和 USB/调试库提供兼容环境。改普通包会重新承担逐个扩展追依赖的工作。Remote-SSH 是否已手动安装需核对。 |
+| VSCode 视觉 | 保留，克制紧凑 | One Dark Pro 上增加 88 项 `workbench.colorCustomizations`（滚动条/概览尺/查找/括号/悬停/菜单/状态栏等），关闭面包屑与 sticky scroll，平滑光标/滚动、行高 1.6、Maple Mono；`seed-settings.py` 只补缺失键，保留用户显式设置。 |
 | Neovim | 已迁移到原生 Lua + Nix 包 | `aspects/dev/neovim/config/` 承载配置，`aspects/dev/neovim/` 固定插件/parser 和 wrapper；保留插件由 Nix 提供，不使用在线插件管理器。专项包检查已通过；见[迁移计划](history/README.md)（原文 `neovim-migration-plan.md`）了解尚待核验项目。没有性能比较结论。 |
 | colorizer | 已改原生 | 移除外部插件，使用内建 LSP documentColor 和 `<leader>uc` 当前 buffer 开关；不再独立扫描无相关 LSP 的文件/Tailwind 类名，没有新写 CSS 解析器。 |
 | vim-matchup | 已改原生 | 移除外部插件，使用内建 matchit/matchparen；不保留 matchup 离屏 popup、专有 surround/transmute，独立 nvim-surround 保留。 |
