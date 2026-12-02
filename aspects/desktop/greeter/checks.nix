@@ -47,6 +47,11 @@ if backend == "gtkgreet" then
       grep -Fq 'output eDP-1 scale 1.5' ${swayFile}
       grep -Fq -- '-l -s /etc/greetd/gtkgreet.css -c ${session}' ${swayFile}
       grep -Fq 'background-size: cover' ${cssFile}
+      grep -Fq 'linear-gradient(to bottom' ${cssFile}
+      grep -Fq 'font-size: 64px' ${cssFile}
+      grep -Fq 'inset 0 1px 0' ${cssFile}
+      grep -Fq 'transition: background-color' ${cssFile}
+      grep -Fq 'button.suggested-action:hover' ${cssFile}
       grep -Fq '${appearance.fonts.sans}' ${cssFile}
       grep -Fq '${appearance.bg}' ${cssFile}
       wallpaper=$(sed -n 's/.*url("file:\/\/\(\/nix\/store\/[^"]*\)").*/\1/p' ${cssFile})
@@ -84,6 +89,13 @@ else
       grep -Fq 'scheme_selector_position = "hidden"' ${greeterToml}
       grep -Fq 'theme = "${appearance.cursor.name}"' ${greeterToml}
       grep -Fq 'layout = "us"' ${greeterToml}
+      # Layering values from the active login screen; keep them pinned so a
+      # future palette or appearance edit cannot silently flatten the panel.
+      grep -Fq 'corner_radius_scale = 1.0' ${greeterToml}
+      grep -Fq 'blur = 0.8' ${greeterToml}
+      grep -Fq 'tint = 0.45' ${greeterToml}
+      grep -Fq 'time_font_size = 56' ${greeterToml}
+      grep -Fq 'date_font_size = 15' ${greeterToml}
       test ${if builtins.elem "greeter" (builtins.attrNames nixos.users.users) then "1" else "0"} = 1
       touch "$out"
     '';

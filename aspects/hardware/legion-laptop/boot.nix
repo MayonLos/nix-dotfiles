@@ -1,3 +1,4 @@
+{ palette }:
 {
   config,
   lib,
@@ -53,7 +54,14 @@
     };
     plymouth = {
       enable = true;
-      theme = "bgrt";
+      # The custom theme lives in ./plymouth; keep bgrt as the fallback when
+      # the host has no appearance palette (no colour source to derive from).
+      theme = if palette == null then "bgrt" else "onedark";
+      themePackages = lib.optionals (palette != null) [
+        (import ./plymouth {
+          inherit pkgs palette;
+        })
+      ];
     };
 
     tmp.useTmpfs = true;

@@ -3,7 +3,7 @@ _: {
   den.aspects = {
     legion-laptop = { host, ... }: {
       nixos.imports = [
-        ./boot.nix
+        (import ./boot.nix { palette = host.appearance; })
         ./firmware.nix
         ./intel-video.nix
         ./nvidia.nix
