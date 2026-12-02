@@ -123,23 +123,23 @@ checks: []
 
 ## AI 应用与编辑器集成
 
-入口：[AI agents](../aspects/dev/ai-agents/ai-agents.nix)、[Grok Bot](../aspects/dev/ai-agents/grok-bot.nix)、[DSH 包装](../aspects/dev/ai-agents/dsh-desktop.nix)、[CodeCompanion](../aspects/dev/neovim/config/lua/mayon/plugins/ai.lua)。当前安装 Grok Build（`grok`/`agent`）、DeepSeek Harness（`dsh` 与 `dsh-desktop`）、Grok Bot、Google Antigravity（`antigravity`/`agy`）和 CodeCompanion；OpenCode（2026-10-20）、Codex 与 `codex-acp`（2026-11-06）、Claude Code（2026-11-15）、MCPHub 已按用户决定移除，Quill 面板随 2026-10-30 的 Noctalia 社区插件清理移除。决策与执行记录见[历史索引](history/README.md)。
+入口：[AI agents](../aspects/dev/ai-agents/ai-agents.nix)、[DSH 包装](../aspects/dev/ai-agents/dsh-desktop.nix)、[CodeCompanion](../aspects/dev/neovim/config/lua/mayon/plugins/ai.lua)。当前安装 DeepSeek Harness（`dsh` 与 `dsh-desktop`）、Google Antigravity（`antigravity`/`agy`）和 CodeCompanion；Grok Build、Grok Bot 于 2026-12-02 按用户要求移除，OpenCode（2026-10-20）、Codex 与 `codex-acp`（2026-11-06）、Claude Code（2026-11-15）、MCPHub 已按用户决定移除，Quill 面板随 2026-10-30 的 Noctalia 社区插件清理移除。决策与执行记录见[历史索引](history/README.md)。
 
 | 项目 | 当前定位与建议 | 代价或边界 |
 |---|---|---|
 | Codex | 用户于 2026-11-06 决定删除 | CLI、`codex-acp`、CodeCompanion adapter 与 `NVIM_CODEX_ACP` 会话变量已从配置移除；`~/.codex` 此前已由用户删除。 |
 | Claude Code | 用户于 2026-11-15 决定删除 | `claude`、`claude-agent-acp`、状态栏脚本、`NVIM_CLAUDE_ACP` 与 Neovim 的 Claude 面板已从配置移除。 |
-| Grok Build | 保留为本地 TUI/脚本式编码工具 | 可承担备用或交叉核验任务；不要和 Grok Bot 云端电脑混为一项。 |
+| Grok Build | 用户于 2026-12-02 决定删除 | 包与文档已移除；用户数据 `~/.grok` 保留（约 709 MB，确认后可删）。 |
 | Google Antigravity | 保留 | `pkgs.local.antigravity-hub` 提供桌面命令 `antigravity`，`pkgs.local.antigravity-cli` 提供命令 `agy`。两者都是 `llm-agents` 的原始 derivation，登录态不进 Nix。 |
 | OpenCode | 用户于 2026-10-20 决定删除 | 包、命令兼容 wrapper 与 CodeCompanion CLI 入口已从配置移除；保留其他应用及用户数据。 |
 | DeepSeek Harness 桌面入口 | 保留为实验性图形入口 | 当前是官方 Web UI + Chromium 应用窗口和私有后端，不是官方 Linux Electron 安装包。预览版变化与自维护包装有成本，不引入同名第三方桌面客户端。 |
-| Grok Bot | 保留，承担云端持续任务/流程 | 云端电脑可在本机关闭后继续工作；资格/账户和网络依赖不同于本地 CLI。不是本地终端复用器。当前 Electron workaround 另见使用文档，不能随意删除。 |
+| Grok Bot | 用户于 2026-12-02 决定删除 | 包、`grokbot://`/`sand://` handler 与文档已移除；`~/.config/Grok Bot` 用户数据保留，确认后可删。 |
 | CodeCompanion | 保留 | Nvim 内联/聊天/选区上下文有独立价值；聊天默认 DeepSeek，不再注册 ACP adapter。原生 Lua 配置保留现有历史和快捷键；插件由 `aspects/dev/neovim/plugins.nix` 固定提供。 |
 | MCPHub | 用户确认删除 | 编辑器面板、CodeCompanion 扩展、专用输入与二次 nixpkgs 接线移除；各 agent 的独立 MCP 设置保留。 |
 
-当前保留的本地编码入口是 DSH headless、Grok Build 与 Antigravity（桌面 `antigravity`、命令行 `agy`），图形和云端入口按需打开。进程数、模型费用和实际速度取决于使用方式，单纯安装多个 CLI 不等于全部常驻。各工具的账号/密钥及运行时状态不强制合并进 Nix。
+当前保留的本地编码入口是 DSH headless 与 Antigravity（桌面 `antigravity`、命令行 `agy`），图形入口按需打开。进程数、模型费用和实际速度取决于使用方式，单纯安装多个 CLI 不等于全部常驻。各工具的账号/密钥及运行时状态不强制合并进 Nix。
 
-资料：[Grok Build](https://docs.x.ai/build/overview)、[DeepSeek Harness 官方仓库](https://github.com/deepseek-ai/deepseek-harness)、[Grok Bot 入门](https://docs.x.ai/grok-bot/get-started)、[Grok Bot FAQ](https://docs.x.ai/grok-bot/faq)。本仓库的 [Grok Bot 说明](grok-bot.md)记录当前包装限制。
+资料：[DeepSeek Harness 官方仓库](https://github.com/deepseek-ai/deepseek-harness)、[Antigravity](https://antigravity.google/)。
 
 ## 语言工具链、工程与虚拟化
 

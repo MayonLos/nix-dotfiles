@@ -27,7 +27,7 @@ checks: [docs]
 | 改 shell、别名、tmux、yazi、终端外观 | [shell](../aspects/cli/shell/README.md)、[terminal](../aspects/cli/terminal/README.md) | `aspects/cli` | `command-line-runtime` |
 | 增删软件 | [apps](apps.md) | `aspects/apps` | 各 feature `checks.nix` |
 | Obsidian 主题与笔记库 | [obsidian](obsidian.md) | `aspects/apps/documents` | `documents-visual-config` |
-| 用 dsh、Grok Bot | [dsh](dsh.md)、[grok-bot](grok-bot.md) | `aspects/dev/ai-agents` | — |
+| 用 dsh | [dsh](dsh.md) | `aspects/dev/ai-agents` | — |
 | 规划服务器 | [server-plan](server-plan.md) | `tests/composition/remote.nix` | `remote-workspace-composition` |
 | 查某次改动的经过 | [history](history/README.md) | `git log`、标签 `history-archive-2026-11-06` | — |
 

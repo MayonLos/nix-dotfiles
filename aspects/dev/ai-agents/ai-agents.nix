@@ -40,11 +40,6 @@ in
     dshDesktop
     dshCommand
 
-    # xAI's official Grok Build coding agent. Provides both `grok` for
-    # interactive sessions and `agent` for automation. Authentication is via
-    # browser OAuth on first launch or XAI_API_KEY for non-browser use.
-    agents.grok
-
     # Google Antigravity desktop (command `antigravity`) and CLI (`agy`).
     # Both are the llm-agents binaries; login stays outside Nix.
     agents.antigravity-hub
