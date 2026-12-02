@@ -1,0 +1,30 @@
+/* One Dark tokens for GIMP's built-in dark theme.
+ *
+ * GIMP writes theme.css on every start but imports this personal gimp.css
+ * last, so redefining the theme's @define-color names recolors GIMP's docks,
+ * canvas chrome, menus, entries and scrollbars from the shared palette while
+ * the bundled rules keep owning widget structure and geometry.
+ */
+@define-color fg-color               @brightFg@;
+@define-color bg-color               @bg@;
+@define-color border-color           @black@;
+
+@define-color dimmed-fg-color        @fg@;
+@define-color disabled-fg-color      @muted@;
+@define-color disabled-button-color  @border@;
+
+@define-color hover-color            @selection@;
+@define-color widget-bg-color        @deep@;
+@define-color selected-color         @selection@;
+
+@define-color extreme-bg-color       @black@;
+@define-color extreme-selected-color @selection@;
+
+@define-color strong-border-color    @black@;
+@define-color stronger-border-color  @border@;
+@define-color edge-border-color      @black@;
+
+@define-color scrollbar-slider-color @border@;
+@define-color scrollbar-trough-color @deep@;
+
+@define-color ruler-color            rgba(@blackRgb@, 0.3);

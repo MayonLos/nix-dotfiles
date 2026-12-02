@@ -3,7 +3,7 @@ _: {
     homeManager = { pkgs, ... }: {
       imports = [
         (import ./mpv.nix { palette = user.appearance; })
-        ./musicfox.nix
+        (import ./musicfox.nix { palette = user.appearance; })
         (import ./obs-studio.nix { palette = user.appearance; })
         (import ./audacity.nix { palette = user.appearance; })
         ./blender.nix
