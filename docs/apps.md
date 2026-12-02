@@ -70,7 +70,7 @@ checks: []
 | Kdenlive | 2026-11-27 删除 | 清理审计无使用证据：recently-used 0 次、配置停在 2026-10-18、无 MIME 关联；只撤回包声明，项目文件保留，需要时间线剪辑时重装即可。只做裁剪/转码时 FFmpeg 够用。 |
 | Thunderbird | 保留 | 邮件、日历、联系人集中入口；网页邮箱会改变离线和多账户流程，没有明确替换收益。 |
 | LibreOffice | 保留，统一处理 Office 格式 | DOC/DOCX、XLS/XLSX、PPT/PPTX 与 ODT/ODS/ODP 均由 LibreOffice 默认打开，分别使用 Writer、Calc、Impress。界面经 qt6ct 继承共享 One Dark palette；图标与 Application Colors 属用户档案（`registrymodifications.xcu` 由 LibreOffice 在退出时整体重写），未用 Nix 托管，需要时在「工具 → 选项 → LibreOffice → 视图 → 图标样式」手动选择 `Colibre Dark`/`Sifr Dark`。复杂文档仍应使用真实文件检查排版，不凭格式支持宣称兼容性普遍更好。 |
-| Zotero | 保留；已补 Connector 与 One Dark 界面 | 文献库和论文注释已有一体化流程；Connector 已随 Firefox 策略安装。Zotero 9 内嵌 Firefox ESR，现有 profile 通过受管 `chrome/userChrome.css` + `user.js` 默认块获得 One Dark chrome（`aspects/apps/documents/zotero.nix`；不改 `prefs.js`、不建 profile，显式用户 prefs 优先）。内置 PDF 阅读器仍是独立深色主题设置，未纳入本轮。不要用普通文件同步器同步正在使用的数据目录。 |
+| Zotero | 保留；已补 Connector 与 One Dark 界面 | 文献库和论文注释已有一体化流程；Connector 已随 Firefox 策略安装。Zotero 9 内嵌 Firefox ESR，现有 profile 通过受管 `chrome/userChrome.css` + `user.js` 默认块获得 One Dark chrome（`aspects/apps/documents/zotero.nix`；不改 `prefs.js`、不建 profile，显式用户 prefs 优先）。内置 PDF 阅读器仍是独立深色主题设置，不在 userChrome 覆盖范围。不要用普通文件同步器同步正在使用的数据目录。 |
 | Obsidian | 保留 | 本地 Markdown 知识库、链接和检索有明确角色；无需为减少应用数量直接并入单文档编辑器。 |
 | Typora | 已移除声明 | 用户确认删除包与受管主题；Markdown 默认跟随 default-tools 的 GUI 文本编辑器，CLI 编辑仍遵循 default-tools。Typora 配置、文档与历史保留。 |
 | Zathura | 保留 | 键盘式 PDF 阅读与 SyncTeX；PDF 批注使用 Zotero 内置阅读器。若另有手写批注需求，再评估 Xournal++，不安装 Okular。 |

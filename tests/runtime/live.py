@@ -697,29 +697,27 @@ def test_bar_transparency(ctx: Ctx) -> Result:
         "surface_fill_pixels": fill_count,
         "surface_fill_ratio": round(fill_ratio, 5),
         "palette_ink": ink,
-        "expected": "fully transparent bar (background none, no blur): wallpaper shows through",
+        "expected": "glass bar: translucent One Dark surface over the blurred wallpaper, readable palette text",
     }
     problems: list[str] = []
-    # A uniform wallpaper row (night sky, gradient) can make a single row's
-    # mode fraction high even though the bar draws nothing. The authoritative
-    # signal is the absence of the configured surface fill; keep the row mode
-    # only as a secondary guard for an almost fully solid band.
-    if fill_ratio >= 0.05 and max_mode >= 0.90:
-        problems.append(f"bar 区域存在不透明填充（surface 占比 {fill_ratio:.3%}, 行主色 {max_mode:.2f}）")
-    if fill_ratio >= 0.05:
-        problems.append(f"bar 区域 surface 色 {surface} 占比 {fill_ratio:.3%}（应≈0）")
+    # The bar is now a 0.78-opacity One Dark glass strip over the blurred
+    # wallpaper, so a uniform row is expected and a strict "no surface fill"
+    # assertion no longer describes the design. Keep an upper guard against a
+    # fully solid band and require real text ink; fill_ratio stays diagnostic.
+    if max_mode >= 0.995:
+        problems.append(f"bar 区域接近纯色填充（行主色 {max_mode:.2f}），玻璃材质可能退化为实心")
     if total_ink < 200:
         problems.append(f"bar 区域几乎无文字像素（palette ink={total_ink}），bar 可能未渲染")
     if problems:
         return Result.failed(
             "; ".join(problems),
-            expected="透明 bar：行主色占比 <0.35、surface 填充≈0、有 palette 文字像素",
+            expected="玻璃 bar：非纯色填充、有 palette 文字像素（半透明 surface + layer blur）",
             observed=json.dumps(data, ensure_ascii=False),
             data=data,
             artifacts=[str(ctx.artifact("bar", "bar-full.png"))],
         )
     return Result.passed(
-        f"顶栏透明（行主色占比 max {max_mode:.2f}，surface 填充 {fill_ratio:.3%}），"
+        f"顶栏玻璃（行主色占比 max {max_mode:.2f}，surface 填充 {fill_ratio:.3%} 仅诊断），"
         f"palette 文字像素 {total_ink}；摸黑按 no_blur 配置见 bar-config",
         data=data,
         artifacts=[str(ctx.artifact("bar", "bar-full.png"))],

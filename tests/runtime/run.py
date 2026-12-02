@@ -60,8 +60,8 @@ TESTS = [
     ("services/journal", "services", "最近 journal 错误分类（已知噪音 vs 真实错误）", live.test_services_journal_classified),
     ("services/session-env", "services", "XDG_SESSION_ID 注入 user manager（R41 复核项）", live.test_services_session_env),
     # 2. top bar
-    ("bar/config", "bar", "mangobar 配置契约（30px/透明/no_blur/模块）", live.test_bar_config),
-    ("bar/transparency", "bar", "顶栏像素透明（壁纸透出、无填充）", live.test_bar_transparency),
+    ("bar/config", "bar", "顶栏配置契约（30px/玻璃材质/模糊/模块）", live.test_bar_config),
+    ("bar/transparency", "bar", "顶栏玻璃像素（半透明底、壁纸模糊、文字可读）", live.test_bar_transparency),
     ("bar/modules", "bar", "顶栏左/中/右模块真实绘制", live.test_bar_modules_ink),
     ("bar/geometry", "bar", "顶栏 30 逻辑 px = 45 物理 px（窗口顶边反推）", live.test_bar_geometry),
     ("bar/tray-items", "bar", "StatusNotifierWatcher 有真实 tray item", live.test_bar_tray_items),

@@ -67,6 +67,15 @@ checks: [palette-contrast, palette-invariants, gtk-qt-theme, unified-noctalia-se
 | 壁纸 | Noctalia 绘制当前壁纸，背景色 bg；默认图由 appearance 提供。壁纸面板浏览 `~/Pictures/Wallpapers`：`managed/` 为 18 张内置图（16 张 PNG 合计 65.6 MiB），`local/` 归用户 | `noctalia-shell/noctalia.nix` |
 | 锁屏 | Noctalia 锁屏覆盖层，`blurred_desktop` 截图 + 自身模糊（`blur_intensity` 0.75）与 surface 色调（`tint_intensity` 0.42），认证走登录 PAM 栈 | `noctalia-shell/services.nix` |
 
+## 启动与登录
+
+**Plymouth 启动画面**使用仓库自己的 `onedark` 主题（`aspects/hardware/legion-laptop/plymouth/`，stock `two-step` 插件）：
+背景由 deep `#181b20` 渐变到 bg `#1e2228`；旋转弧与进度条前景 blue `#61afef`，进度条轨道 selection `#323843`（420×5，垂直位置约 62%）；`NixOS` 字标 brightFg `#abb2bf`；Plymouth 文本用 DejaVu Sans 14（标题 24）。无 appearance palette 的宿主回退上游 `bgrt`。
+
+**Noctalia 登录屏**（现行可见路径）：模糊壁纸 blur 0.8、surface tint 0.45，`corner_radius_scale` 1.0，时钟 56/15 px；palette 不变（primary = mix(blue, fg, 0.4)，secondary = blue）。**gtkgreet 回滚路径**：背景叠 `alpha(deep, 0.5)` → `alpha(black, 0.35)`@55% → `alpha(black, 0.7)` 的暗角，面板 border alpha(border, 0.9) + inset 高光 alpha(brightFg, 0.08)，时钟 64 px/300，输入焦点环 alpha(blue, 0.18)，按钮 hover = mix(blue, brightFg, 0.2)，transition 120 ms。
+
+systemd-boot 本身没有主题能力：保留 `timeout=0`、`consoleMode=max`、`editor=false`；console 字体 `ter-v32n` 与 `quiet`/`loglevel` 不变，systemd-boot/早期 console 主题化记为已知 gap。
+
 ## TUI（mayon-ui）
 
 Rust TUI（`packages/mayon-tui` 与 `bilitui`）共用 `packages/mayon-tui/crates/ui` 设计系统：整屏 `Color::Reset` 画布继承 Kitty 的 One Dark 背景与 0.96 透明度，**任何组件都不填充背景、也不画带底色的卡片矩形**；内容按“桌面小节”组织：第一行是内联标题（聚焦 `brightFg`、非聚焦 `fg`；计数在标题行右端 `muted`），下一行是全宽 `SELECTION` 细分隔线，正文在标题 + 分隔线之下，四边统一预留 1 格 inset，所以聚焦与否正文位置完全不变。**焦点层级**：只有当前面板画 1px 圆角 `BLUE` 描边（内部仍是画布），非聚焦面板不画边框；单面板页面（ports、keys、docker 各页、serial、voice、bilitui 等）不画任何框，只用蓝色 `▎` 与亮字表示选中；聚焦面板正文/标题 `BRIGHTFG`，非聚焦面板正文/标题 `FG`、次要文字 `MUTED`（画布即 `DEEP` 级深色，`MUTED` 在其上 ≥4.5:1）。**选中行不填充**：聚焦面板用蓝色 `▎` + `BRIGHTFG` 加粗文字，非聚焦面板只用 `MUTED ▎` + `FG` 文字；滚动条只染字元前景（track `SELECTION`、thumb 聚焦 `BLUE` / 非聚焦暗蓝），不打底色。**状态色只做小面积**：强色用于 1 格符号，状态词、延迟数字、超时/错误文字与流量数字用 `dim(tone) = mix(tone, FG, 0.6)`（在 `DEEP`/`BG`/`SURFACE` 上均 ≥4.5:1），超时写作 dim red 的 `×` + muted 的 `超时`。**浮层无底色**：`Clear` 后只画单层圆角 tone 描边，标题内联在顶边上，正文左右各 1 格 padding、末尾 hint 右对齐 `FG`；对话框高度收紧为正文行数 + hint + 2 条边框（不留多余空行），`scroll_dialog` 同规则并 clamp；输入浮层用蓝色 `▏` 标记 + 蓝色下划线值 + 真实光标表示焦点，不填充输入域。顶部是标题 + 下划线导航（当前项蓝色编号 + brightFg 文本）与右对齐上下文，底部一条快捷键栏，通知在右下。最小 72×18，<100 列隐藏编号与上下文，窄屏由各页隐藏次要列。`card_surface`/`field_surface`/`selection_fill` 等填充派生色已删除；组件与行为以 `crates/ui/src/shell.rs`、`widgets.rs`、`modal.rs`、`theme.rs` 为准（`checks.mayon-tui`、`checks.bilitui` 覆盖构建与测试）。
