@@ -1,0 +1,57 @@
+@OBSThemeMeta {
+    name: 'One Dark';
+    id: 'com.mayon.OneDark';
+    extends: 'com.obsproject.Yami';
+    author: 'nix-dotfiles';
+    dark: 'true';
+}
+
+/* Variant of the bundled Yami base theme: overriding the neutral and accent
+ * ramps is enough to bridge One Dark, so the base theme keeps owning widget
+ * structure and future OBS releases stay compatible. Derived steps are
+ * sRGB mixes of two shared palette tokens; no separate source colors. */
+@OBSThemeVars {
+@COLOR_VARS@
+
+    /* Semantic roles: One Dark focus lines and neutral selection. */
+    --bg_window: var(--grey7);
+    --bg_base: var(--grey6);
+    --bg_preview: var(--grey8);
+
+    --primary: var(--blue2);
+    --primary_light: var(--blue1);
+    --primary_lighter: var(--blue1);
+    --primary_dark: var(--blue3);
+    --primary_darker: var(--blue4);
+
+    --warning: var(--yellow2);
+    --danger: var(--red2);
+
+    --text: var(--white1);
+    --text_light: var(--white1);
+    --text_muted: var(--white5);
+    --text_disabled: var(--white5);
+    --text_inactive: @BRIGHT_FG@;
+
+    --list_item_bg_selected: var(--grey4);
+    --list_item_bg_hover: var(--grey5);
+    --highlight_color: var(--blue1);
+    --border_color: var(--grey2);
+    --scrollbar_handle: var(--grey4);
+    --tab_bg_down: var(--grey4);
+    --tab_border_selected: var(--blue2);
+
+    --palette_highlight: var(--grey4);
+    --palette_highlightedText: var(--white1);
+    --palette_link: var(--blue2);
+    --palette_linkVisited: var(--purple1);
+}
+
+/* Yami hard-codes the bundled font list in its base QWidget rule. Appending
+ * the same selector after the base theme wins, so the desktop font applies
+ * while Yami's own structural rules stay untouched. */
+QWidget {
+    selection-background-color: var(--grey4);
+    selection-color: var(--white1);
+    font-family: 'Inter', 'Noto Sans CJK SC', sans-serif;
+}
