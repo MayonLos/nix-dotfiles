@@ -14,17 +14,20 @@ Removing the feature removes its shell selection, generated shell files, tools, 
 
 `vim.nix` owns `~/.config/vim/vimrc`: built-in options on top of `defaults.vim`, with no plugins. Vim itself is installed by `system/maintenance`. It also hides the packaged `gvim.desktop`, which has no binary.
 
-The shell uses a single-line Starship prompt: directory, neutral Git metadata and a
-blue `❯`. The right prompt shows duration only from three seconds; Zsh hides it
-when input needs the space. SSH shows `@hostname`, actual UID 0 shows the root
-username, and a failed command adds `✘` plus its status. Language and Nix-shell
-versions are omitted. A cached sudo credential does not add a root marker.
+The shell uses a two-line Starship prompt: the first line shows the clock in
+muted text, the directory in bold blue, Git branch/status/state (rebase/merge in
+purple) and the Nix shell via `❄ impure`/`❄ pure` in cyan; the second line is
+the failure status (`✘` + code) plus the blue `❯`. The right prompt still shows
+duration only from three seconds; Zsh hides it when input needs the space. SSH
+shows `@hostname`, actual UID 0 shows the root username. A cached sudo
+credential does not add a root marker.
 
-fzf and fzf-tab share a borderless reverse list, top search, neutral selected
-text and a blue pointer. File (`Ctrl+t`) and directory (`Alt+c`) previews start
-hidden; `Ctrl+/` toggles them. `Ctrl+r` remains Atuin. tmux-fzf also starts with
-its preview hidden and uses the same toggle. No shell or Atuin history is
-migrated or cleared.
+fzf and fzf-tab share a rounded frame with a ` fzf ` label, inline-right info,
+a neutral selected background and a blue pointer. File (`Ctrl+t`) and directory
+(`Alt+c`) pickers add 50%-height rounded previews with `files`/`directories`
+labels; `Ctrl+/` toggles them. `Ctrl+r` remains Atuin. tmux-fzf uses the same
+frame and starts with its preview hidden. No shell or Atuin history is migrated
+or cleared.
 
 tmux keeps `Ctrl+a`, vi copy mode, tmuxp layouts, resurrect and continuum.
 The top status line contains session and window text; the active window has a
@@ -57,8 +60,10 @@ is blue while every frame edge stays low contrast. Unfocused titles and their
 selected tab labels use the normal foreground, without borrowing focus blue. Command-log and footer
 chrome are hidden; native keyboard help is still available with `?`. Delta
 uses the terminal background for unchanged/add/delete lines, keeping stronger
-color only for word changes. Bat defaults to plain output; use `bat --style=full`
-or `delta --line-numbers --side-by-side` for detailed review.
+color only for word changes. Delta adds a blue boxed file header, an underlined
+purple hunk header and OSC-8 hyperlinks around paths/line numbers. Bat defaults
+to plain output; use `bat --style=full` or `delta --line-numbers --side-by-side`
+for detailed review.
 
 Fastfetch has no logo and reports title, System, Kernel, Terminal and Memory
 with gray labels and bright values. Its ten-cell label column accommodates

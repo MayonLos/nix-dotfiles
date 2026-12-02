@@ -36,7 +36,7 @@ surface helpers (`card_surface()`, `field_surface()`, `selection_fill()`) are
 gone; there is no "raised surface" step any more.
 
 **Ink**: the keyboard-focused section is the only bright one: `BRIGHTFG`
-body/title. Unfocused sections step down to `FG` body/title and `MUTED`
+body/title, with the focused section title additionally bold. Unfocused sections step down to `FG` body/title and `MUTED`
 secondary text. `MUTED` is only 4.03:1 on `SURFACE`; because the TUI never
 paints `SURFACE`, `MUTED` lands on the `DEEP`-like canvas and stays above the
 4.5:1 secondary-text bar. Overlay hints and labels use `FG` regardless.

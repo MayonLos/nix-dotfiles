@@ -66,7 +66,7 @@ checks: []
 | Blender | 保留 | 通用 3D 创作没有直接等价的轻量替代。Cycles CUDA/OptiX 选择应结合实际 GPU/显存测试，不能把 NVIDIA 存在当成最佳后端已配置。 |
 | GIMP | 保留 | 通用位图编辑；Krita 更偏绘画，darktable 偏 RAW，不是等价替代。没有 RAW 工作流就无需额外补照片软件。 |
 | Inkscape | 保留 | 矢量示意图、流程图和插图；与 GIMP 的位图编辑、Blender 的 3D 分工。没有矢量工作流时再考虑删除。 |
-| OBS Studio | 保留，比较捕获源 | 已配 wlrobs 与 obs-vkcapture。可在 Mango 上比较原生 PipeWire 与 wlrobs 的画面、帧率和卡顿，再决定是否移除插件；游戏捕获也需单独验证。 |
+| OBS Studio | 保留，比较捕获源 | 已配 wlrobs 与 obs-vkcapture；新增受管 One Dark 主题（Yami variant，`obs-onedark.ovt`），首次启动仅当 `user.ini` 缺少 Theme 时 seed 为 `com.mayon.OneDark`，显式选择不被覆盖。可在 Mango 上比较原生 PipeWire 与 wlrobs 的画面、帧率和卡顿，再决定是否移除插件；游戏捕获也需单独验证。 |
 | Kdenlive | 2026-11-27 删除 | 清理审计无使用证据：recently-used 0 次、配置停在 2026-10-18、无 MIME 关联；只撤回包声明，项目文件保留，需要时间线剪辑时重装即可。只做裁剪/转码时 FFmpeg 够用。 |
 | Thunderbird | 保留，完整 One Dark chrome | 邮件、日历、联系人集中入口不变；`thunderbird-userChrome.css` 把 TB160 Bolt token 映射到 One Dark，统一主窗口/消息列表/线程/文件夹树/菜单/附件区，未读/标记等状态色保持语义。网页邮箱会改变离线和多账户流程，没有明确替换收益。 |
 | LibreOffice | 保留，统一处理 Office 格式 | DOC/DOCX、XLS/XLSX、PPT/PPTX 与 ODT/ODS/ODP 均由 LibreOffice 默认打开，分别使用 Writer、Calc、Impress。界面经 qt6ct 继承共享 One Dark palette；wrapper 默认 `VCL_ICONS_FOR_DARK_THEME=1`，深色 chrome 下应用图标可读。LibreOffice 主题（Dark/Automatic）与图标样式下拉仍在用户档案 `registrymodifications.xcu`（退出时整体重写），需要时在「工具 → 选项 → LibreOffice → 外观」手动选择。复杂文档仍应使用真实文件检查排版，不凭格式支持宣称兼容性普遍更好。 |
@@ -76,7 +76,7 @@ checks: []
 | Zathura | 保留，One Dark 加载/签名细节 | 键盘式 PDF 阅读与 SyncTeX；加载页用 deep/fg，签名徽章用 palette green/red，状态栏按 F4 切换；PDF 批注使用 Zotero 内置阅读器。若另有手写批注需求，再评估 Xournal++，不安装 Okular。 |
 | Quill | 已移除 | 快记/todo 面板原为 Noctalia 社区插件；现行 shell 只启用仓库自有插件（`nix-dotfiles/hideclients`），插件运行数据未删除。长期笔记与待办以 Obsidian 为准，避免两处维护。 |
 | Musicfox | 保留 | 网易云终端入口；不承担通用本地音乐库，无需因为已有 mpv 就删除。 |
-| Audacity | 保留 | 多轨录音、降噪与波形剪辑；FFmpeg 仍是转码后端，`wl-screenrec` 只负责录制。 |
+| Audacity | 保留，默认深色 | 多轨录音、降噪与波形剪辑；受管 activation 仅在 `audacity.cfg` 的 `[GUI] Theme` 缺失时写入 `dark`，已有显式主题不被覆盖；FFmpeg 仍是转码后端，`wl-screenrec` 只负责录制。 |
 | FFmpeg | 保留 | 视频/音频转换、截取和工作流后端；OBS 自带库不等于 shell 有可用命令。 |
 | ImageMagick | 保留 | Thunar 图片动作及编辑器 PDF/图像处理有消费者；不要因存在 GIMP 就删命令行图像后端。 |
 

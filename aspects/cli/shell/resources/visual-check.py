@@ -52,7 +52,7 @@ def prompt(duration=5000, **changes):
 
 
 normal = prompt()
-assert normal.count("\n") == 0 and "❯" in normal, repr(normal)
+assert normal.count("\n") == 1 and "❯" in normal.splitlines()[-1], repr(normal)
 assert "42" in normal and "?1" in normal, repr(normal)
 if os.geteuid() != 0:
     assert "@" not in normal, repr(normal)
@@ -65,7 +65,7 @@ assert "· $duration" in starship_config["cmd_duration"]["format"]
 ssh = prompt(SSH_CONNECTION="127.0.0.1 22 127.0.0.2 2222")
 assert "@" in ssh, repr(ssh)
 nix = prompt(IN_NIX_SHELL="impure")
-assert "❄" not in nix and "impure" not in nix, repr(nix)
+assert "❄" in nix and "impure" in nix, repr(nix)
 (out / "starship.txt").write_text(normal + "\nSSH: " + ssh + "\nNix: " + nix)
 
 # FZF_* options are shell-parsed by native fzf; exercise widget strings too,

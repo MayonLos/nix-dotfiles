@@ -11,8 +11,9 @@ use the current terminal background so status markers cannot bleed into them. Ne
 background with its Normal highlight through OSC 11, including tmux passthrough,
 and restores the previous background on suspend/exit.
 Tabs appear at the top only with two or more Kitty sessions. They show title
-text without duplicate numeric indices; the active title uses a blue underline
-and inactive titles use `fg`, all on `deep`. Prefer one Kitty tab when tmux owns
+text without duplicate numeric indices; the custom renderer draws a `border`
+`│` separator between tabs, left-aligns the strip, bolds the active title and
+underlines it in blue; inactive titles use `fg`, all on `deep`. Prefer one Kitty tab when tmux owns
 window navigation. Cursor, selection, underline and ANSI colors consume
 the same palette. The underline uses Kitty's custom Python tab-bar renderer
 because the built-in tab styles do not provide an active underline. Compositor blur must be supplied by the desktop owner (Mango); Kitty does not
