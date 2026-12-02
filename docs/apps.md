@@ -126,7 +126,7 @@ checks: []
 
 ## AI 应用与编辑器集成
 
-入口：[AI agents](../aspects/dev/ai-agents/ai-agents.nix)、[DSH 包装](../aspects/dev/ai-agents/dsh-desktop.nix)、[CodeCompanion](../aspects/dev/neovim/config/lua/mayon/plugins/ai.lua)。当前安装 DeepSeek Harness（`dsh` 与 `dsh-desktop`）、Google Antigravity（`antigravity`/`agy`）和 CodeCompanion；Grok Build、Grok Bot 于 2026-12-02 按用户要求移除，OpenCode（2026-10-20）、Codex 与 `codex-acp`（2026-11-06）、Claude Code（2026-11-15）、MCPHub 已按用户决定移除，Quill 面板随 2026-10-30 的 Noctalia 社区插件清理移除。决策与执行记录见[历史索引](history/README.md)。
+入口：[AI agents](../aspects/dev/ai-agents/ai-agents.nix)、[CodeCompanion](../aspects/dev/neovim/config/lua/mayon/plugins/ai.lua)。当前安装 DeepSeek Harness（`dsh` 与 `dsh-desktop`）、Google Antigravity（`antigravity`/`agy`）和 CodeCompanion；Grok Build、Grok Bot 于 2026-12-02 按用户要求移除，OpenCode（2026-10-20）、Codex 与 `codex-acp`（2026-11-06）、Claude Code（2026-11-15）、MCPHub 已按用户决定移除，Quill 面板随 2026-10-30 的 Noctalia 社区插件清理移除。决策与执行记录见[历史索引](history/README.md)。
 
 | 项目 | 当前定位与建议 | 代价或边界 |
 |---|---|---|

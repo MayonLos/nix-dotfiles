@@ -1,19 +1,21 @@
 ---
-summary: DeepSeek Harness 的命令、桌面入口和模型配置
+summary: DeepSeek Harness 的命令、Web UI 和模型配置
 read_when: 使用或配置 dsh，让 dsh 当执行代理
-code: [aspects/dev/ai-agents/dsh-desktop.nix]
+code: [aspects/dev/ai-agents/ai-agents.nix]
 checks: []
 ---
 
-# DeepSeek Harness 命令与桌面入口
+# DeepSeek Harness 命令与 Web UI
 
-`aspects/dev/ai-agents/ai-agents.nix` 安装 `dsh` 命令与 `dsh-desktop`，两者调用同一个由 llm-agents 锁定的 DSH（版本见 `flake.lock`）。Node 兼容修正已由上游 llm-agents 配方提供，本地不再重复替换。更新与构建记录见[优化记录](history/README.md)（原文 `optimization-2026-10-24.md`）。不依赖其他 AI CLI，也不通过 npm 临时下载另一份运行时。
+`aspects/dev/ai-agents/ai-agents.nix` 安装 `dsh` 命令（含 `dsh web`），调用由 llm-agents 锁定的 DSH（版本见 `flake.lock`）。专用桌面启动器和它的 Chromium profile 已于 2026-12-02 移除：`dsh web` 提供同一套官方 Web UI 并打开默认浏览器，不再需要单独的窗口包装。Node 兼容修正已由上游 llm-agents 配方提供，本地不再重复替换。更新与构建记录见[优化记录](history/README.md)（原文 `optimization-2026-10-24.md`）。不依赖其他 AI CLI，也不通过 npm 临时下载另一份运行时。
 
 ## 使用
 
 ```sh
 dsh --version
 dsh --help
+dsh web                    # 启动 Web UI，并打开默认浏览器（Firefox）
+dsh web --no-open          # 只启动服务端，打印带 token 的 URL 自行打开
 dsh headless --help
 cd /path/to/project
 dsh headless "分析当前项目并给出方案"
@@ -25,7 +27,7 @@ headless 每次处理一个任务，普通模式把最终答案写到 stdout、�
 
 ## 状态与模型
 
-命令未收到有效 `DSH_HOME`（未设置、空串或纯空白）时，默认使用 `${XDG_DATA_HOME:-$HOME/.local/share}/dsh-desktop/harness`，与桌面启动器一致，不重新加载旧 `~/.dsh` 插件。显式设置有效 `DSH_HOME` 可隔离脚本或 CI：
+命令未收到有效 `DSH_HOME`（未设置、空串或纯空白）时，默认沿用原桌面启动器创建的 `${XDG_DATA_HOME:-$HOME/.local/share}/dsh-desktop/harness`（启动器移除后路径保留，避免迁移会话和插件数据），不重新加载旧 `~/.dsh` 插件。显式设置有效 `DSH_HOME` 可隔离脚本或 CI：
 
 ```sh
 DSH_HOME=/absolute/path/to/isolated-harness dsh headless --help
@@ -33,7 +35,7 @@ DSH_HOME=/absolute/path/to/isolated-harness dsh headless --help
 
 隔离目录需要自己的模型和凭据配置。不要把密钥写到 Nix 字符串、命令参数或项目仓库。
 
-同一个 Harness home 共用凭据和会话目录，模型选择则由 profile 管理：桌面使用 `profiles/web/cordis.patch.yml`，一次性命令使用 `profiles/headless/cordis.patch.yml`，home 层 `cordis.patch.yml` 才跨 profile 生效。更改桌面默认模型不会自动同步到 headless。
+同一个 Harness home 共用凭据和会话目录，模型选择则由 profile 管理：Web UI 使用 `profiles/web/cordis.patch.yml`，一次性命令使用 `profiles/headless/cordis.patch.yml`，home 层 `cordis.patch.yml` 才跨 profile 生效。更改 Web UI 默认模型不会自动同步到 headless。
 
 两个 profile 都已存在，都声明 `opencode-go` / `deepseek-v4.1-flash`（web profile 另设 `reasoningEffort`），provider 的凭据引用一致。未手工改写模型 patch 或复制密钥；已安装命令的 `headless --dump-config` 也确认最终组合选择为该 Go 模型。这些属于配置核验，不等同于真实模型请求成功；Go 订阅能否完成当前任务仍取决于额度、端点及服务可用性。
 

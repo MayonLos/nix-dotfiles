@@ -5,8 +5,10 @@
 
 # AI coding agents that come from the llm-agents.nix flake input rather than
 # nixpkgs. The base packages are prebuilt on cache.numtide.com (configured in
-# aspects/system/maintenance/nix.nix); the command and desktop launchers below
-# reuse those packages.
+# aspects/system/maintenance/nix.nix); the command wrapper below reuses those
+# packages. The dedicated Web-app window launcher was removed on 2026-12-02:
+# `dsh web` already serves the same official UI and opens the default browser,
+# so the extra Chromium profile and desktop entry were redundant.
 let
   agents = pkgs.local;
 
@@ -17,10 +19,9 @@ let
   # because upstream has already removed the native-addon expression.
   dshCli = agents.dsh;
 
-  dshDesktop = pkgs.callPackage ./dsh-desktop.nix { dsh = dshCli; };
-
-  # Use the desktop's Harness home by default instead of reactivating legacy
-  # ~/.dsh plugins. Explicit DSH_HOME still supports isolated scripts and CI.
+  # Keep the Harness home the removed launcher created: it owns the profiles,
+  # plugin installs and session history this machine already uses. Explicit
+  # DSH_HOME still supports isolated scripts and CI.
   dshCommand = pkgs.writeShellScriptBin "dsh" ''
     dsh_home="''${DSH_HOME:-}"
     if [[ "$dsh_home" =~ ^[[:space:]]*$ ]]; then
@@ -33,11 +34,9 @@ let
 in
 {
   home.packages = [
-    # Upstream has no Linux Electron release yet. Keep its official Web UI in
-    # a dedicated desktop window; the command uses the same patched runtime.
-    # Runtime state lives in $XDG_DATA_HOME/dsh-desktop/harness (defaulting to
-    # ~/.local/share), isolated from the removed CLI's ~/.dsh plugins.
-    dshDesktop
+    # CLI plus the `dsh web` server (opens the default browser). Runtime state
+    # stays in $XDG_DATA_HOME/dsh-desktop/harness (defaulting to
+    # ~/.local/share) so removing the launcher did not move the sessions.
     dshCommand
 
     # Google Antigravity desktop (command `antigravity`) and CLI (`agy`).
