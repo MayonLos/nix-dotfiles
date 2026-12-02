@@ -130,7 +130,11 @@ in
       # Empty means "whatever GTK/fontconfig resolves", which keeps the
       # repository's Inter/Noto configuration authoritative.
       font_family = "";
-      corner_radius_scale = 0.8;
+      # Noctalia's radius scale multiplies every surface corner (panels, cards,
+      # inputs). 1.0 is the shell's own design ratio: the old 0.8 flattened
+      # cards into near-square blocks and made the floating panels read as
+      # rectangles rather than layered glass.
+      corner_radius_scale = 1.0;
       telemetry_enabled = false;
       screen_time_enabled = false;
       # Offline: all palette/weather/geolocation fetches are unnecessary here
@@ -152,8 +156,13 @@ in
       };
       # Floating panels get the repository's soft, bordered look; the control
       # center stays attached to the bar so it opens under the clicked icon.
+      # `soft` is the readable translucency step: detached panel surfaces drop
+      # to 0.80 and their cards to 0.88, still opaque enough for body text over
+      # a bright client. `glass` (0.55/0.65) is deliberately not used: pinned
+      # Mango 0.19.7 has no ext-background-effect-v1, so Noctalia cannot blur
+      # those surfaces and a darker-tinted wallpaper would show through raw.
       panel = {
-        transparency_mode = "solid";
+        transparency_mode = "soft";
         borders = true;
         border_color = "outline_variant";
         border_width = 1.0;
@@ -167,7 +176,9 @@ in
       };
       shadow = {
         direction = "down";
-        alpha = 0.5;
+        # Upstream default; a touch deeper than the old 0.5 so the translucent
+        # panels still separate from the wallpaper once their fill thins out.
+        alpha = 0.55;
       };
       # Minimal launcher: search + results, no chrome the shell does not use.
       launcher = {
@@ -233,7 +244,10 @@ in
       colorize_icons = false;
       group_by_app = true;
       scale = 0.95;
-      background_opacity = 0.97;
+      # Frosted-card feel without a compositor blur pass: 0.90 keeps body and
+      # secondary text above the contrast floor even over a white client, while
+      # the 1px outline keeps the card edge defined on a dark wallpaper.
+      background_opacity = 0.90;
       border = true;
       border_color = "outline_variant";
       border_width = 1;
@@ -251,7 +265,9 @@ in
       kinds.keyboard_layout = false;
       hide_delay_ms = 1400;
       scale = 0.95;
-      background_opacity = 0.95;
+      # Same frosted step as the notification cards; the capsule is short-lived
+      # and large, so its fill stays at the 0.90 readability bound.
+      background_opacity = 0.90;
       border = true;
       border_color = "outline_variant";
       border_width = 1;
@@ -267,8 +283,12 @@ in
       transition = [ "fade" ];
       transition_duration = 450;
       tint_color = "surface";
-      blur_intensity = 0.6;
-      tint_intensity = 0.35;
+      # Noctalia renders this blur itself from the captured desktop, so it is
+      # independent of Mango's missing ext-background-effect-v1. 0.75 reads as
+      # a clear glass pane while the One Dark surface tint keeps the result
+      # neutral instead of the default blue-gray m3 wallpaper tone.
+      blur_intensity = 0.75;
+      tint_intensity = 0.42;
     };
 
     # No timed idle lock or screen-off, matching the previous Mango policy:
@@ -313,12 +333,20 @@ in
         position = "top";
         layer = "top";
         thickness = 30;
-        # Fully transparent like the Mango mangobar; the bar itself publishes a
-        # wallpaper-blur region only where its layer rule applies.
-        background_opacity = 0.0;
-        compositor_blur = false;
+        # Restrained glass strip: the bar keeps a low-opacity One Dark surface
+        # instead of being fully transparent, so text contrast no longer
+        # depends on every wallpaper having a dark top band. `compositor_blur`
+        # only publishes an ext-background-effect-v1 region; pinned Mango
+        # 0.19.7 has no such protocol, so the visible blur is Mango's own
+        # `blur_layer` rule for `noctalia-bar-*` (see mango-session/mango.nix).
+        # The bar reserves its height, so the optimized wallpaper blur behind
+        # it is always the correct backdrop.
+        background_opacity = 0.78;
+        compositor_blur = true;
         border_width = 0.0;
-        shadow = false;
+        # Noctalia draws its own down-shadow so the translucent strip still
+        # separates from the wallpaper; Mango layer shadows stay off.
+        shadow = true;
         radius = 0;
         margin_ends = 0;
         margin_edge = 0;
