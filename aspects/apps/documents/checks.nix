@@ -11,6 +11,7 @@ let
     palette = appearance;
   };
   inherit (templates) zathura obsidian;
+  zoteroActivation = pkgs.writeText "zotero-ui-activation" home.home.activation.seedZoteroUi.data;
   zathuraOptions = home.programs.zathura.options;
   zathuraExtraConfig = home.programs.zathura.extraConfig;
   python = pkgs.python3.withPackages (pythonPackages: [ pythonPackages.tinycss2 ]);
@@ -157,6 +158,39 @@ in
         generated_colors = set(re.findall(r"#[0-9a-fA-F]{6}", zathura + css))
         assert generated_colors <= palette_colors, (generated_colors - palette_colors)
         PY
+        touch "$out"
+      '';
+
+  # Zotero chrome is rendered from the declared palette and seeded into an
+  # existing profile by activation. Run the real seed script against synthetic
+  # profiles and parse the template plus the artifact activation passes to it.
+  documents-zotero-ui =
+    pkgs.runCommand "documents-zotero-ui-check"
+      {
+        nativeBuildInputs = [ python ];
+      }
+      ''
+        chrome_css="$(python3 - ${zoteroActivation} <<'PYTHON'
+        import shlex
+        import sys
+        from pathlib import Path
+
+        commands = [shlex.split(line) for line in Path(sys.argv[1]).read_text().splitlines()]
+        paths = [
+            words[index + 1].rstrip(";")
+            for words in commands
+            for index, word in enumerate(words[:-1])
+            if word.endswith("/seed-zotero-ui.py")
+        ]
+        assert len(paths) == 1, "Missing or ambiguous Zotero seed command"
+        print(paths[0])
+        PYTHON
+        )"
+        test -f "$chrome_css"
+        export PALETTE_JSON='${builtins.toJSON appearance}'
+        ZOTERO_TEMPLATE=${./resources/zotero-userChrome.css} \
+        ZOTERO_CSS="$chrome_css" \
+          python3 ${./resources}/test_zotero_ui.py
         touch "$out"
       '';
 }

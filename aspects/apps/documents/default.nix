@@ -20,7 +20,10 @@
             { };
       in
       {
-        imports = [ (import ./zathura.nix { palette = user.appearance; }) ];
+        imports = [
+          (import ./zathura.nix { palette = user.appearance; })
+          (import ./zotero.nix { palette = user.appearance; })
+        ];
         # Both document themes are plain files rendered by Nix. Zathura reads a
         # seeded include file; Obsidian gets a managed snippet written into each
         # registered vault and enabled in its appearance.json.

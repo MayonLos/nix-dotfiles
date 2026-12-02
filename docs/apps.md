@@ -31,7 +31,7 @@ checks: []
 | Google Chrome | 用户决定删除 | 包、`chrome` feature 与 Mango 规则中的 `google-chrome` 已从配置移除。Firefox 仍是默认浏览器。 |
 | QQ | 保留当前包与 wrapper | PipeWire、Wayland、输入法及桌面入口已有处理。官方 Linux 包仍维护，但换包装不等于解决当前 Nix 兼容问题。 |
 | 微信 Linux | 已替换 UOS | 使用 unstable 官方版 4.1.13.26；按锁定 AppImage/FHS wrapper 保留官方后端探测，登录、中文输入及剪贴板待实机回归。旧数据保留。 |
-| Vesktop | 已替换 Discord | 用户确认使用系统 Vencord；锁定包包含 PipeWire/venmic，Wayland wrapper 跟随会话环境。实际音频与屏幕分享仍待验证，Discord 数据保留。 |
+| Vesktop | 已替换 Discord；已接入 One Dark | 用户确认使用系统 Vencord；锁定包包含 PipeWire/venmic，Wayland wrapper 跟随会话环境。One Dark 通过 Vencord QuickCSS 的受管标记块注入（`aspects/apps/communication/vesktop.nix`，仅写已有 `~/.config/vesktop/settings/quickCss.css`，尊重显式 `useQuickCss: false`，不创建 profile、不改 `settings.json`）；Discord 新版 token 仍随上游变化，未映射的 token 保留 Discord 深色默认值。实际音频与屏幕分享仍待验证，Discord 数据保留。 |
 | 原生 mayon-clash | 保留 | Mihomo service + TUN 覆盖整机应用，TUI 管理订阅、节点和设置。 |
 | Thunar | 保留 | GUI 拖放、GVFS、缩略图及自定义菜单有独立价值。换 Dolphin 要迁移菜单、快捷键、终端及 MIME，未发现足够收益。 |
 | Yazi | 保留 | 终端文件管理、Git/文档预览和 Kitty 图像与 Thunar 互补。换 lf/ranger 要重写插件与预览，不是现成精简。 |
@@ -69,8 +69,8 @@ checks: []
 | OBS Studio | 保留，比较捕获源 | 已配 wlrobs 与 obs-vkcapture。可在 Mango 上比较原生 PipeWire 与 wlrobs 的画面、帧率和卡顿，再决定是否移除插件；游戏捕获也需单独验证。 |
 | Kdenlive | 2026-11-27 删除 | 清理审计无使用证据：recently-used 0 次、配置停在 2026-10-18、无 MIME 关联；只撤回包声明，项目文件保留，需要时间线剪辑时重装即可。只做裁剪/转码时 FFmpeg 够用。 |
 | Thunderbird | 保留 | 邮件、日历、联系人集中入口；网页邮箱会改变离线和多账户流程，没有明确替换收益。 |
-| LibreOffice | 保留，统一处理 Office 格式 | DOC/DOCX、XLS/XLSX、PPT/PPTX 与 ODT/ODS/ODP 均由 LibreOffice 默认打开，分别使用 Writer、Calc、Impress。复杂文档仍应使用真实文件检查排版，不凭格式支持宣称兼容性普遍更好。 |
-| Zotero | 保留，优先补 Connector | 文献库和论文注释已有一体化流程；浏览器扩展可减少手动录入。不要用普通文件同步器同步正在使用的数据目录。 |
+| LibreOffice | 保留，统一处理 Office 格式 | DOC/DOCX、XLS/XLSX、PPT/PPTX 与 ODT/ODS/ODP 均由 LibreOffice 默认打开，分别使用 Writer、Calc、Impress。界面经 qt6ct 继承共享 One Dark palette；图标与 Application Colors 属用户档案（`registrymodifications.xcu` 由 LibreOffice 在退出时整体重写），未用 Nix 托管，需要时在「工具 → 选项 → LibreOffice → 视图 → 图标样式」手动选择 `Colibre Dark`/`Sifr Dark`。复杂文档仍应使用真实文件检查排版，不凭格式支持宣称兼容性普遍更好。 |
+| Zotero | 保留；已补 Connector 与 One Dark 界面 | 文献库和论文注释已有一体化流程；Connector 已随 Firefox 策略安装。Zotero 9 内嵌 Firefox ESR，现有 profile 通过受管 `chrome/userChrome.css` + `user.js` 默认块获得 One Dark chrome（`aspects/apps/documents/zotero.nix`；不改 `prefs.js`、不建 profile，显式用户 prefs 优先）。内置 PDF 阅读器仍是独立深色主题设置，未纳入本轮。不要用普通文件同步器同步正在使用的数据目录。 |
 | Obsidian | 保留 | 本地 Markdown 知识库、链接和检索有明确角色；无需为减少应用数量直接并入单文档编辑器。 |
 | Typora | 已移除声明 | 用户确认删除包与受管主题；Markdown 默认跟随 default-tools 的 GUI 文本编辑器，CLI 编辑仍遵循 default-tools。Typora 配置、文档与历史保留。 |
 | Zathura | 保留 | 键盘式 PDF 阅读与 SyncTeX；PDF 批注使用 Zotero 内置阅读器。若另有手写批注需求，再评估 Xournal++，不安装 Okular。 |
@@ -81,6 +81,8 @@ checks: []
 | ImageMagick | 保留 | Thunar 图片动作及编辑器 PDF/图像处理有消费者；不要因存在 GIMP 就删命令行图像后端。 |
 
 2026-11-16 补齐：`wl-screenrec`（VAAPI 与音频实录通过）、`yt-dlp`/`streamlink`（公开视频解析通过）、`ocrmypdf`（`chi_sim` force-OCR 通过）、`qpdf`、`foliate`、`pandoc`、`typst`。系统工具 `lm_sensors`、`s-tui`、`nvme-cli`、`smartmontools`、`nvd`、`bluetui`、`gdu` 已安装并做启动/读取冒烟；`trip` 通过 `CAP_NET_RAW` wrapper 实测；`newsboat` 已配 5 个源（重载 147 篇）。
+
+2026-12-02 视觉缺口审计（One Dark 全栈）：已实现 Vesktop QuickCSS 与 Zotero `userChrome.css` 两个安全缺口，均通过 activation 冲突检查、种子夹具检查和受影响 feature check；`documents-zotero-ui`、`communication-vesktop-ui` 覆盖模板与种子行为。审计同时确认 CLI/TUI 已无缺口：fastfetch、starship、fzf、tmux、atuin、eza、bat、btop、yazi、lazygit、glow 均已由共享 palette 渲染，zellij 未安装，未重复配置。未实现项及原因：LibreOffice 图标/Application Colors 只能写用户档案（见上表）；Steam 皮肤、微信/QQ 内嵌 Chromium、Zotero 内置 PDF 阅读器、Discord 上游 token 漂移都没有可靠且不破坏应用状态的注入点，保留为已知 gap；应用重启后的实际观感仍待实机复核。
 
 2026-11-27 清理落地：删除 Kdenlive（无时间线剪辑使用证据）与 CLion（2026-08-07 后未启动、无项目目录；同时撤回 CVE-2026-111497 的临时 insecure 放行，`nix/pkgs.nix` 不再有 `permittedInsecurePackages`）；按旧“缺失推荐”给 Firefox 增加 `uBlock0@raymondhill.net` 与 `zotero@chnm.gmu.edu` 两个 `force_installed` 扩展。
 

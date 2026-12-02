@@ -1,7 +1,13 @@
-{ pkgs, home, ... }:
+{
+  pkgs,
+  home,
+  appearance,
+  ...
+}:
 let
   thunderbird = home.programs.thunderbird.package;
   thunderbirdActivation = pkgs.writeText "thunderbird-ui-activation" home.home.activation.seedThunderbirdUi.data;
+  vesktopActivation = pkgs.writeText "vesktop-ui-activation" home.home.activation.seedVesktopTheme.data;
   python = pkgs.python3.withPackages (p: [ p.tinycss2 ]);
   wechat = pkgs.lib.findFirst (
     package: (package.name or "") == "wechat-with-fcitx-ibus"
@@ -67,4 +73,37 @@ assert builtins.any (package: (package.name or "") == "qq-with-pipewire") home.h
     test -d ${wechat}/share/icons
     touch "$out"
   '';
+  # The QuickCSS block is rendered from the declared palette and merged into the
+  # existing Vencord QuickCSS file by activation. Run the real seed script
+  # against synthetic Vesktop data directories and parse both the template and
+  # the artifact that activation actually passes to it.
+  communication-vesktop-ui =
+    pkgs.runCommand "communication-vesktop-ui-check"
+      {
+        nativeBuildInputs = [ python ];
+      }
+      ''
+        quick_css="$(python3 - ${vesktopActivation} <<'PYTHON'
+        import shlex
+        import sys
+        from pathlib import Path
+
+        commands = [shlex.split(line) for line in Path(sys.argv[1]).read_text().splitlines()]
+        paths = [
+            words[index + 1].rstrip(";")
+            for words in commands
+            for index, word in enumerate(words[:-1])
+            if word.endswith("/seed-vesktop-ui.py")
+        ]
+        assert len(paths) == 1, "Missing or ambiguous Vesktop seed command"
+        print(paths[0])
+        PYTHON
+        )"
+        test -f "$quick_css"
+        export PALETTE_JSON='${builtins.toJSON appearance}'
+        VESKTOP_TEMPLATE=${./resources/vesktop-quickcss.css} \
+        VESKTOP_CSS="$quick_css" \
+          python3 ${./resources}/test_vesktop_ui.py
+        touch "$out"
+      '';
 }

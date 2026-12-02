@@ -4,6 +4,7 @@ _: {
       imports = [
         ./im.nix
         (import ./thunderbird.nix { palette = user.appearance; })
+        (import ./vesktop.nix { palette = user.appearance; })
       ];
       # nixpkgs builds Vesktop with PipeWire support; this enables its system
       # Vencord integration. Its wrapper honors NIXOS_OZONE_WL in Wayland

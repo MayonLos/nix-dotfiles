@@ -1,0 +1,120 @@
+/* One Dark chrome for Zotero (Firefox ESR-based).
+ *
+ * Zotero 9 styles its chrome through :root custom properties that it defines
+ * for both prefers-color-scheme branches. This file is a user-origin sheet, so
+ * its declarations win over the application sheet regardless of specificity;
+ * mapping the tokens recolor every surface, control, tag and status that reads
+ * them without touching the app installation or a user preference.
+ *
+ * Palette colors are substituted at build time from onedark.nix; no literal
+ * color is maintained here.
+ */
+:root {
+  /* Surfaces: window, side pane, tab bar, toolbar, controls, menus. */
+  --color-background: @bg@;
+  --color-sidepane: @deep@;
+  --color-tabbar: @bg@;
+  --color-toolbar: @surface@;
+  --color-button: @surface@;
+  --color-control: @surface@;
+  --color-menu: color-mix(in srgb, @surface@ 85%, transparent);
+  --color-menu-opaque: @surface@;
+  --color-panedivider: @selection@;
+  --color-form-element-base-background: @deep@;
+  --color-background30: color-mix(in srgb, @bg@ 30%, transparent);
+  --color-background50: color-mix(in srgb, @bg@ 50%, transparent);
+  --color-background70: color-mix(in srgb, @bg@ 70%, transparent);
+
+  /* Dividers: border only, never reading text. */
+  --color-border: color-mix(in srgb, @border@ 45%, transparent);
+  --color-border50: color-mix(in srgb, @border@ 30%, transparent);
+
+  /* Foreground fills. Primary is body text; quaternary/senary only hints. */
+  --fill-primary: @brightFg@;
+  --fill-secondary: @fg@;
+  --fill-tertiary: @muted@;
+  --fill-quarternary: color-mix(in srgb, @fg@ 22%, transparent);
+  --fill-quinary: color-mix(in srgb, @fg@ 14%, transparent);
+  --fill-senary: color-mix(in srgb, @fg@ 8%, transparent);
+
+  /* Row stripes and the raised mix levels used by tree/tab chrome. */
+  --color-stripe: color-mix(in srgb, @selection@ 55%, transparent);
+  --color-stripe-on-background: @deep@;
+  --color-quinary-on-background: @surface@;
+  --color-quarternary-on-background: @selection@;
+  --color-quinary-on-sidepane: @surface@;
+  --color-quarternary-on-sidepane: @selection@;
+
+  /* Accents: the shared blue is the focus/value color; others stay marks. */
+  --accent-blue: @blue@;
+  --accent-blue10: color-mix(in srgb, @blue@ 10%, transparent);
+  --accent-blue30: color-mix(in srgb, @blue@ 30%, transparent);
+  --accent-blue50: color-mix(in srgb, @blue@ 50%, transparent);
+  --accent-azure: @cyan@;
+  --accent-teal: @cyan@;
+  --accent-green: @green@;
+  --accent-red: @red@;
+  --accent-orange: @orange@;
+  --accent-yellow: @yellow@;
+  --accent-gold: @yellow@;
+  --accent-wood: @orange@;
+  --accent-wood-dark: @orange@;
+  --accent-white: @brightFg@;
+  --accent-highlight: color-mix(in srgb, @blue@ 20%, transparent);
+  --color-accent: @blue@;
+  --color-accent-text: @deep@;
+  --color-focus-border: @blue@;
+  --color-focus-outer-border: @blue@;
+
+  /* Selection, panels, autocomplete and progress. */
+  --selected-item-background: @selection@;
+  --selected-item-color: @brightFg@;
+  --panel-background: @surface@;
+  --split-button-icon-color: @fg@;
+  --autocomplete-popup-background: @surface@;
+  --autocomplete-popup-border-color: @border@;
+  --autocomplete-popup-color: @brightFg@;
+  --autocomplete-popup-highlight-background: @selection@;
+  --autocomplete-popup-highlight-color: @brightFg@;
+  --download-progress-fill-color: @blue@;
+  --download-progress-flare-color: @cyan@;
+  --download-progress-paused-color: @yellow@;
+
+  /* Scrollbars follow the shared track/thumb/active roles. */
+  --color-scrollbar: @border@;
+  --color-scrollbar-hover: @blue@;
+  --color-scrollbar-background: transparent;
+
+  /* Tag swatches use the same semantic tones as the rest of the desktop. */
+  --tag-blue: @blue@;
+  --tag-blue-opaque: @blue@;
+  --tag-cyan: @cyan@;
+  --tag-gray: @muted@;
+  --tag-gray-opaque: @muted@;
+  --tag-green: @green@;
+  --tag-green-opaque: @green@;
+  --tag-indigo: @blue@;
+  --tag-indigo-opaque: @blue@;
+  --tag-magenta: @purple@;
+  --tag-magenta-opaque: @purple@;
+  --tag-orange: @orange@;
+  --tag-orange-opaque: @orange@;
+  --tag-plum: @purple@;
+  --tag-plum-opaque: @purple@;
+  --tag-purple: @purple@;
+  --tag-purple-opaque: @purple@;
+  --tag-red: @red@;
+  --tag-red-opaque: @red@;
+  --tag-teal: @cyan@;
+  --tag-teal-opaque: @cyan@;
+  --tag-yellow: @yellow@;
+  --tag-yellow-opaque: @yellow@;
+}
+
+/* The main window and any chrome document use the side-pane surface; the app's
+ * own rules already derive most descendants from the tokens above. */
+window,
+#main-window {
+  background-color: var(--color-sidepane);
+  color: var(--fill-primary);
+}
