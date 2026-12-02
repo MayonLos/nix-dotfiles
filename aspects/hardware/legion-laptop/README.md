@@ -18,6 +18,10 @@ The host aspect owns kernel/driver/system declarations; hardware facts are suppl
 
 Removing the feature withdraws driver, boot, and hardware policy declarations on the next system generation, including the CDI generator and Docker's CDI flag. It does not delete user files, firmware, laptop state, or NVIDIA/Steam profiles; removing drivers while the machine is running requires a later deliberate system switch and reboot.
 
+### Boot branding (2026-12-02)
+
+`boot.nix` keeps systemd-boot with `timeout = 0` and now selects a generated One Dark Plymouth theme from `boot.plymouth.themePackages` instead of the upstream `bgrt` theme. `plymouth/default.nix` builds the theme from the host `appearance` palette (background gradient `deep`→`bg`, blue spinner/progress bar derived from `blue`/`selection`) and `default.nix` passes `host.appearance` into the boot module. Only the stock `two-step` plugin is used, so the password dialog, progress handling and console fallback remain upstream code; the theme does not add a custom Plymouth script. Assets (`throbber-*.png`, password dialog field/lock, panel, wordmark) are generated with ImageMagick at build time; no external images are vendored. Fonts stay on the module's DejaVu minimal font, and kernel/console settings (`quiet`, `consoleLogLevel = 0`, console font `ter-v32n`) are unchanged. The `boot-plymouth` check pins the theme name, package, palette-derived colours and required assets; real boot appearance still needs a rebuild + reboot.
+
 Removing the user aspect withdraws its group grant and CLI. Removing the host rule does not reset the current firmware charge setting or retroactively revoke a sysfs mode until device recreation/reboot; no removal hook writes charge state.
 
 ### Boot audit (2026-12-01, running generation)

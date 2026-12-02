@@ -50,28 +50,39 @@ let
       grep -Fq 'A single session needs no command chooser' gtkgreet/window.c
     '';
   });
+  mix = import ../../../lib/color-mix.nix { inherit lib; };
+  # Derived highlight colours keep the stylesheet on the One Dark source roles.
+  buttonHover = mix.mixHex palette.blue palette.brightFg 0.2;
   css = ''
     window {
-      background-color: ${palette.black};
-      background-image: url("file://${authWallpaper}");
+      background-color: ${palette.deep};
+      /* Second layer is the blurred wallpaper; the first darkens top and
+         bottom edges so the panel and clock keep separation on any image. */
+      background-image:
+        linear-gradient(to bottom, alpha(${palette.deep}, 0.5), alpha(${palette.black}, 0.35) 55%, alpha(${palette.black}, 0.7)),
+        url("file://${authWallpaper}");
       background-size: cover;
-      background-position: center;
+      background-position: center, center;
       background-repeat: no-repeat;
     }
 
     #clock {
       color: ${palette.brightFg};
       font-family: ${palette.fonts.sans}, "${palette.fonts.cjk}";
+      font-size: 64px;
+      font-weight: 300;
+      margin-bottom: 6px;
     }
 
     box#body {
       background-color: alpha(${palette.bg}, 0.92);
       color: ${palette.brightFg};
-      border: 1px solid alpha(${palette.border}, 0.75);
+      border: 1px solid alpha(${palette.border}, 0.9);
       border-radius: 18px;
       padding: 30px 34px;
       min-width: 430px;
-      box-shadow: 0 26px 70px alpha(${palette.black}, 0.55);
+      /* Inner hairline gives the panel a glass edge without a second layer. */
+      box-shadow: inset 0 1px 0 alpha(${palette.brightFg}, 0.08), 0 26px 70px alpha(${palette.black}, 0.6);
     }
 
     label {
@@ -95,6 +106,7 @@ let
     #command-selector:focus,
     entry:focus {
       border-color: ${palette.blue};
+      box-shadow: 0 0 0 2px alpha(${palette.blue}, 0.18);
     }
 
     button {
@@ -102,12 +114,25 @@ let
       min-height: 36px;
       padding: 0 16px;
       font-family: ${palette.fonts.sans}, "${palette.fonts.cjk}";
+      transition: background-color 120ms ease-out, border-color 120ms ease-out;
+    }
+
+    button:hover {
+      background-color: alpha(${palette.selection}, 0.65);
     }
 
     button.suggested-action {
       background-color: ${palette.blue};
       color: ${palette.black};
       border: none;
+    }
+
+    button.suggested-action:hover {
+      background-color: ${buttonHover};
+    }
+
+    button.suggested-action:active {
+      background-color: ${palette.cyan};
     }
   '';
   swayConfig = ''

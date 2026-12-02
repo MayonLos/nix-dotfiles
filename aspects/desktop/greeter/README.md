@@ -9,12 +9,21 @@ greetd login screen with two selectable backends (`nixDotfiles.greeterBackend`):
   `/etc/greetd/environments` list is not used. The generated
   `/var/lib/noctalia-greeter/greeter.toml` pins the One Dark palette, factory
   wallpaper, `eDP-1` output at 1.5 scale, US keyboard, cursor theme and Mango as
-  the default session. `greeter-tech` checks the greetd command, the generated
-  TOML and the greetd user.
+  the default session. The login screen layers a heavily blurred/tinted
+  wallpaper (`blur = 0.8`, `tint = 0.45`), `corner_radius_scale = 1.0` and a
+  56/15 px clock; these values are the visible login-screen hierarchy and are
+  pinned by `greeter-tech`. `greeter-tech` also checks the greetd command, the
+  generated TOML and the greetd user.
 - **`gtkgreet`** (previous behaviour): a private sway compositor runs gtkgreet
   with a One Dark stylesheet and the 128-byte-safe `mango-login` script. This
-  path remains for rollback and is unchanged; see the git history for the
-  detailed notes on gtkgreet's clock/background/scale limitations.
+  path remains for rollback; see the git history for the detailed notes on
+  gtkgreet's clock/background/scale limitations. The rollback stylesheet now
+  layers a vertical vignette gradient over the blurred wallpaper, an inset
+  glass hairline on the panel, a larger clock and hover/focus transitions;
+  `greeter-tech` pins those declarations for this backend. GTK3 does not offer
+  configurable micro-interactions beyond CSS state transitions, and Noctalia
+  Greeter exposes no panel/button animation keys, so both backends stay within
+  their supported option surface.
 
 Both backends keep `services.greetd.greeterManagesPlymouth = false`. `default.nix`
 is public; `greeter.nix` (gtkgreet), `noctalia.nix` (Noctalia Greeter) and

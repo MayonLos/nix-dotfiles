@@ -32,7 +32,7 @@ let
       # The session is fixed to One Dark; a scheme picker on the login screen
       # would advertise a choice that the shell and lock screen do not honor.
       scheme_selector_position = "hidden";
-      corner_radius_scale = 0.8;
+      corner_radius_scale = 1.0;
       font_family = "Inter";
       # Mirror the session shell palette: a desaturated primary for large
       # fills, the shared blue as the focus/accent color. Keeping the same
@@ -58,8 +58,8 @@ let
       wallpaper = {
         path = wallpaper;
         fill_mode = "crop";
-        blur = 0.5;
-        tint = 0.35;
+        blur = 0.8;
+        tint = 0.45;
       };
     };
 
@@ -68,8 +68,8 @@ let
       position = "above-panel";
       time_format = "{:%H:%M}";
       date_format = "%m-%d";
-      time_font_size = 48;
-      date_font_size = 14;
+      time_font_size = 56;
+      date_font_size = 15;
     };
 
     # The greeter compositor runs before any desktop session; pin the panel
