@@ -1,35 +1,193 @@
-/* Firefox browser chrome follows the declared One Dark palette. */
+/* Firefox browser chrome follows the declared One Dark palette.
+ *
+ * Layering matches the desktop contract: deep window frame and sidebars, bg
+ * toolbars and panes, surface fields/popups/cards, selection for hovered and
+ * selected rows, a blue 2px marker for selection and a 1px blue focus ring.
+ * Hairlines, hover and shadow colors are derived from the palette roles below,
+ * never hardcoded. Web documents keep their own colors.
+ */
 :root {
   --tn-bg: {{ colors.onedark_bg_value.default.hex }};
+  --tn-deep: {{ colors.onedark_deep_value.default.hex }};
   --tn-surface: {{ colors.onedark_surface_value.default.hex }};
-  --tn-bg-dark: {{ colors.onedark_deep_value.default.hex }};
-  --tn-bg-highlight: {{ colors.onedark_selection_value.default.hex }};
-  --tn-fg: {{ colors.onedark_bright_fg_value.default.hex }};
-  --tn-muted: {{ colors.onedark_fg_value.default.hex }};
+  --tn-selection: {{ colors.onedark_selection_value.default.hex }};
+  --tn-border: {{ colors.onedark_border_value.default.hex }};
+  --tn-bright-fg: {{ colors.onedark_bright_fg_value.default.hex }};
+  --tn-fg: {{ colors.onedark_fg_value.default.hex }};
+  --tn-muted: {{ colors.onedark_muted_value.default.hex }};
   --tn-blue: {{ colors.onedark_blue_value.default.hex }};
-  --tn-cyan: {{ colors.onedark_cyan_value.default.hex }};
-  --tn-purple: {{ colors.onedark_purple_value.default.hex }};
+  --tn-black: {{ colors.onedark_black_value.default.hex }};
+
+  /* Derived One Dark values; only palette roles and alpha mixes appear here. */
+  --tn-line: color-mix(in srgb, var(--tn-border) 42%, var(--tn-bg));
+  --tn-line-strong: color-mix(in srgb, var(--tn-border) 62%, var(--tn-bg));
+  --tn-hover: color-mix(in srgb, var(--tn-fg) 6%, transparent);
+  --tn-hover-strong: color-mix(in srgb, var(--tn-fg) 11%, transparent);
+  --tn-selected: color-mix(in srgb, var(--tn-selection) 82%, var(--tn-bg));
+  --tn-primary: color-mix(in srgb, var(--tn-blue) 60%, var(--tn-fg));
+  --tn-shadow: color-mix(in srgb, var(--tn-black) 55%, transparent);
+
+  --tn-radius: 10px;
+  --tn-radius-sm: 8px;
+  --tn-radius-lg: 12px;
+
+  color-scheme: dark !important;
   --tab-inline-padding: 6px !important;
   --tab-inner-inline-margin: 4px !important;
   --urlbar-height: 32px !important;
-  --urlbar-background-border-radius: 8px !important;
-  --urlbarview-border-radius: 8px !important;
+  --urlbar-background-border-radius: var(--tn-radius) !important;
+  --urlbarview-border-radius: var(--tn-radius-lg) !important;
   --sidebar-launcher-button-padding-inline: 6px !important;
 }
 
-/* One continuous browser surface; web documents keep their own colors. */
+/* Firefox 160 design-system tokens: one bridge, so native chrome widgets
+ * inherit the same layer colors instead of the upstream dark theme values. */
 :root {
-  --toolbar-bgcolor: var(--tn-bg) !important;
-  --toolbar-color: var(--tn-fg) !important;
-  --toolbox-background-color: var(--tn-bg) !important;
-  --toolbox-text-color: var(--tn-fg) !important;
-  --lwt-accent-color: var(--tn-bg) !important;
-  --lwt-text-color: var(--tn-fg) !important;
-  --sidebar-background-color: var(--tn-bg) !important;
-  --sidebar-text-color: var(--tn-fg) !important;
+  --toolbox-background-color: var(--tn-deep) !important;
+  --toolbox-background-color-inactive: var(--tn-deep) !important;
+  --toolbox-text-color: var(--tn-bright-fg) !important;
+  --toolbar-background-color: var(--tn-bg) !important;
+  --toolbar-text-color: var(--tn-bright-fg) !important;
+  --toolbar-field-background-color: var(--tn-surface) !important;
+  --toolbar-field-background-color-focus: var(--tn-surface) !important;
+  --toolbar-field-text-color: var(--tn-bright-fg) !important;
+  --toolbar-field-text-color-focus: var(--tn-bright-fg) !important;
+  --toolbar-field-border-color: transparent !important;
+  --toolbar-field-border-color-focus: var(--tn-blue) !important;
+  --toolbarseparator-color: var(--tn-line) !important;
+  --chrome-content-separator-color: var(--tn-line) !important;
+  --toolbarbutton-background-color-hover: var(--tn-hover-strong) !important;
+  --toolbarbutton-background-color-active: var(--tn-selection) !important;
+  --toolbarbutton-border-radius: var(--tn-radius-sm) !important;
+  --toolbarbutton-icon-fill: var(--tn-fg) !important;
+  --toolbarbutton-icon-fill-attention: var(--tn-blue) !important;
+  --toolbarbutton-icon-fill-attention-text: var(--tn-deep) !important;
+  --toolbarbutton-badge-background-color: var(--tn-blue) !important;
+  --tab-background-color-hover: var(--tn-hover) !important;
+  --tab-background-color-selected: var(--tn-selected) !important;
+  --tab-text-color: var(--tn-fg) !important;
+  --tab-text-color-hover: var(--tn-bright-fg) !important;
+  --tab-text-color-selected: var(--tn-bright-fg) !important;
+  --tab-border-radius: var(--tn-radius-sm) !important;
+  --tab-box-shadow-selected: none !important;
+  --tab-icon-fill-loading: var(--tn-blue) !important;
+  --tabs-navbar-separator-color: transparent !important;
+  --sidebar-background-color: var(--tn-deep) !important;
+  --sidebar-text-color: var(--tn-bright-fg) !important;
   --sidebar-border-color: transparent !important;
-  --tab-selected-bgcolor: var(--tn-bg-highlight) !important;
-  font-family: "Inter", "Noto Sans CJK SC", sans-serif !important;
+  --panel-background-color: var(--tn-surface) !important;
+  --panel-text-color: var(--tn-bright-fg) !important;
+  --panel-border-color: var(--tn-line-strong) !important;
+  --panel-border-radius: var(--tn-radius-lg) !important;
+  --panel-box-shadow: 0 12px 32px -16px var(--tn-shadow) !important;
+  --panel-separator-color: var(--tn-line) !important;
+  --panel-padding-block: 6px !important;
+  --panel-menuitem-border-radius: 6px !important;
+  --panel-menuitem-margin-inline: 6px !important;
+  --popup-background-color: var(--tn-surface) !important;
+  --popup-border-color: var(--tn-line-strong) !important;
+  --popup-border-radius: var(--tn-radius-lg) !important;
+  --popup-box-shadow: 0 12px 32px -16px var(--tn-shadow) !important;
+  --focus-outline-color: var(--tn-blue) !important;
+  --link-color: var(--tn-primary) !important;
+  --link-color-hover: var(--tn-primary) !important;
+  --link-color-active: var(--tn-primary) !important;
+  --card-background-color: var(--tn-surface) !important;
+  --card-border-color: var(--tn-line) !important;
+  --card-border-radius: var(--tn-radius-lg) !important;
+  --card-box-shadow: 0 1px 2px var(--tn-shadow) !important;
+  --urlbar-background-color: var(--tn-surface) !important;
+  --urlbar-background-color-focus: var(--tn-surface) !important;
+  --urlbar-border-radius: var(--tn-radius) !important;
+  --urlbar-box-background-color: var(--tn-selection) !important;
+  --urlbar-box-background-color-hover: var(--tn-hover-strong) !important;
+  --urlbar-box-background-color-active: var(--tn-selection) !important;
+  --urlbar-box-background-color-focus: var(--tn-selection) !important;
+  --urlbarview-background-color-hover: var(--tn-hover) !important;
+  --urlbarview-background-color-selected: var(--tn-selected) !important;
+  --urlbarview-border-radius: var(--tn-radius-lg) !important;
+  --urlbarview-separator-color: var(--tn-line) !important;
+  --urlbarview-text-color-hover: var(--tn-bright-fg) !important;
+  --urlbarview-text-color-selected: var(--tn-bright-fg) !important;
+  --urlbarview-text-color-secondary: var(--tn-fg) !important;
+  --urlbarview-text-color-action: var(--tn-primary) !important;
+}
+
+/* One continuous window: deep frame, bg toolbars, surface fields. */
+#navigator-toolbox,
+#browser,
+#sidebar-container,
+sidebar-main,
+#sidebar-box,
+#sidebar,
+#sidebar-header {
+  background: var(--tn-deep) !important;
+  color: var(--tn-bright-fg) !important;
+  border-color: transparent !important;
+}
+
+#navigator-toolbox {
+  border-bottom: 1px solid var(--tn-line) !important;
+}
+
+#nav-bar,
+#TabsToolbar,
+#PersonalToolbar,
+#toolbar-menubar {
+  background: transparent !important;
+  color: var(--tn-bright-fg) !important;
+  box-shadow: none !important;
+}
+
+#nav-bar {
+  --toolbarbutton-inner-padding: 6px !important;
+  --toolbarbutton-border-radius: var(--tn-radius-sm) !important;
+  --toolbarbutton-icon-fill: var(--tn-fg) !important;
+  padding-block: 0 !important;
+}
+
+#nav-bar toolbarbutton > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
+  border-radius: var(--tn-radius-sm) !important;
+}
+
+#nav-bar toolbarbutton:not([disabled]):hover > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
+  background: var(--tn-hover-strong) !important;
+}
+
+#fxa-toolbar-menu-button {
+  --avatar-image-size: 18px !important;
+}
+
+/* Bookmarks toolbar and other chrome lists share the row language. */
+#PersonalToolbar toolbarbutton,
+#PlacesToolbarItems .bookmark-item {
+  border-radius: 6px !important;
+  color: var(--tn-fg) !important;
+}
+
+#PersonalToolbar :is(toolbarbutton, .bookmark-item):hover {
+  background: var(--tn-hover-strong) !important;
+  color: var(--tn-bright-fg) !important;
+}
+
+/* Firefox's shadow wrapper uses this default only until the user resizes.
+   customWidth switches it to the native persisted width; do not fix width. */
+sidebar-main {
+  --sidebar-expanded-launcher-width: 232px !important;
+  --toolbarbutton-icon-fill: var(--tn-fg) !important;
+  --button-icon-fill: var(--tn-fg) !important;
+  --button-size-icon: 32px !important;
+}
+
+#sidebar-header {
+  border-bottom: 1px solid var(--tn-line) !important;
+  font-size: 1.2em !important;
+}
+
+#sidebar-splitter,
+#sidebar-launcher-splitter {
+  background: transparent !important;
+  border-inline-end: 1px solid var(--tn-line) !important;
 }
 
 #tabbrowser-tabs[orient="vertical"],
@@ -38,53 +196,25 @@ sidebar-main {
   --tab-margin-block-vertical: 0px !important;
 }
 
-/* Firefox's shadow wrapper uses this default only until the user resizes.
-   customWidth switches it to the native persisted width; do not fix width. */
-sidebar-main {
-  --sidebar-expanded-launcher-width: 232px !important;
-  --toolbarbutton-icon-fill: var(--tn-muted) !important;
-  --button-icon-fill: var(--tn-muted) !important;
-  --button-size-icon: 32px !important;
-}
-
-#navigator-toolbox,
-#browser,
-#sidebar-container,
-sidebar-main,
-#sidebar-box,
-#sidebar,
-#sidebar-header {
-  background: var(--tn-bg) !important;
-  color: var(--tn-fg) !important;
-  border-color: transparent !important;
-}
-
-#navigator-toolbox {
-  border-bottom: 1px solid color-mix(in srgb, var(--tn-fg) 12%, transparent) !important;
-}
-
-#nav-bar,
-#TabsToolbar,
-#PersonalToolbar {
-  background: transparent !important;
-  color: var(--tn-fg) !important;
-  box-shadow: none !important;
-}
-
 /* Firefox handles the vertical tab strip. Keep horizontal tabs available if
    the user chooses them later, and keep Customize's controls reachable. */
 :root[customizing] #TabsToolbar {
   visibility: visible !important;
 }
 
+/* URL and search fields: surface cards with one blue focus line. */
 #urlbar-background,
 #urlbar > .urlbar-background,
 #searchbar {
   background: var(--tn-surface) !important;
   border: 1px solid transparent !important;
-  border-radius: 6px !important;
+  border-radius: var(--tn-radius) !important;
   min-height: 32px !important;
   box-shadow: none !important;
+}
+
+#urlbar:hover:not([focused]) > #urlbar-background {
+  border-color: var(--tn-line-strong) !important;
 }
 
 #urlbar[focused] > #urlbar-background,
@@ -97,10 +227,24 @@ sidebar-main,
 #searchbar input {
   font-family: "Maple Mono NF CN", monospace !important;
   font-size: 14px !important;
-  color: var(--tn-fg) !important;
+  color: var(--tn-bright-fg) !important;
 }
 
-/* Reading labels uses the UI face; URLs retain monospace for punctuation. */
+#urlbar-input::placeholder,
+#searchbar input::placeholder {
+  color: var(--tn-fg) !important;
+  opacity: 1 !important;
+}
+
+#searchbar {
+  border-color: var(--tn-line) !important;
+}
+
+#searchbar:focus-within {
+  border-color: var(--tn-blue) !important;
+}
+
+/* Reading labels use the UI face; URLs retain monospace for punctuation. */
 .tabbrowser-tab .tab-label,
 #allTabsMenu-allTabsView,
 #tabbrowser-tabs .tab-secondary-label,
@@ -110,36 +254,115 @@ sidebar-main,
   font-size: 14px !important;
 }
 
+#tabbrowser-tabs .tab-label {
+  color: var(--tn-fg) !important;
+}
+
+#tabbrowser-tabs .tabbrowser-tab[selected] .tab-label {
+  color: var(--tn-bright-fg) !important;
+  font-weight: 500 !important;
+}
+
+#tabbrowser-tabs .tab-secondary-label {
+  color: var(--tn-fg) !important;
+}
+
+#tabbrowser-tabs .tab-close-button {
+  border-radius: 6px !important;
+}
+
+#tabbrowser-tabs .tab-close-button:hover {
+  background: var(--tn-hover-strong) !important;
+}
+
 #urlbar .urlbarView,
 #urlbar .urlbarView-background,
 .urlbarView-body-inner {
   background: var(--tn-surface) !important;
+  color: var(--tn-bright-fg) !important;
+  border-color: var(--tn-line) !important;
+  border-radius: var(--tn-radius-lg) !important;
+}
+
+#urlbar .urlbarView-row {
+  border-radius: 6px !important;
+}
+
+#urlbar .urlbarView-row[selected] {
+  background: var(--tn-selected) !important;
+  box-shadow: inset 2px 0 var(--tn-blue) !important;
+}
+
+#urlbar .urlbarView-row:hover:not([selected]) {
+  background: var(--tn-hover) !important;
+}
+
+#urlbar .urlbarView-row .urlbarView-title {
+  color: var(--tn-bright-fg) !important;
+}
+
+#urlbar .urlbarView-row .urlbarView-url,
+#urlbar .urlbarView-row .urlbarView-secondary {
   color: var(--tn-fg) !important;
-  border-color: var(--tn-bg-highlight) !important;
 }
 
-#urlbar .urlbarView-row[selected],
-#urlbar .urlbarView-row:hover {
-  background: var(--tn-bg-highlight) !important;
+#urlbar[breakout][breakout-extend] > #urlbar-background {
+  border-color: var(--tn-line-strong) !important;
+  border-radius: var(--tn-radius-lg) !important;
+  box-shadow: 0 12px 32px -16px var(--tn-shadow) !important;
 }
 
+#urlbar[breakout][breakout-extend] .urlbarView-body-inner {
+  border-top: 1px solid var(--tn-line) !important;
+}
+
+/* Find bar follows the same surface hierarchy as the chrome. */
+findbar {
+  background: var(--tn-bg) !important;
+  color: var(--tn-bright-fg) !important;
+  border-top: 1px solid var(--tn-line) !important;
+}
+
+findbar .findbar-textbox {
+  background: var(--tn-surface) !important;
+  color: var(--tn-bright-fg) !important;
+  border: 1px solid var(--tn-line) !important;
+  border-radius: var(--tn-radius-sm) !important;
+}
+
+findbar .findbar-textbox:focus {
+  border-color: var(--tn-blue) !important;
+  outline: 1px solid var(--tn-blue) !important;
+  outline-offset: -1px !important;
+}
+
+findbar toolbarbutton {
+  border-radius: 6px !important;
+}
+
+findbar toolbarbutton:hover {
+  background: var(--tn-hover-strong) !important;
+}
+
+/* Tabs: transparent idle rows, pale fill hover, selection fill plus a blue
+   left marker. Pinned tabs stay a compact transparent grid. */
 .tabbrowser-tab {
   color: var(--tn-fg) !important;
 }
 
 .tab-background {
   background: transparent !important;
-  border-radius: 5px !important;
+  border-radius: var(--tn-radius-sm) !important;
   box-shadow: none !important;
   outline: none !important;
 }
 
 .tabbrowser-tab:hover .tab-background:not([selected]) {
-  background: color-mix(in srgb, var(--tn-bg-highlight) 55%, transparent) !important;
+  background: var(--tn-hover) !important;
 }
 
 .tabbrowser-tab[selected] .tab-background {
-  background: color-mix(in srgb, var(--tn-bg-highlight) 75%, var(--tn-bg)) !important;
+  background: var(--tn-selected) !important;
   position: relative !important;
 }
 
@@ -151,10 +374,6 @@ sidebar-main,
   width: 2px !important;
   border-radius: 2px !important;
   background: var(--tn-blue) !important;
-}
-
-.tabbrowser-tab[selected] .tab-label {
-  font-weight: 500 !important;
 }
 
 /* Fill a whole row, including inside groups. The native vertical strip adds
@@ -226,6 +445,7 @@ sidebar-main,
 
 #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab[pinned] .tab-background {
   margin-inline: 2px !important;
+  border-radius: 6px !important;
 }
 
 #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab[pinned] .tab-content {
@@ -237,7 +457,7 @@ sidebar-main,
 }
 
 #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:hover:not([selected]) .tab-background {
-  background: color-mix(in srgb, var(--tn-fg) 5%, transparent) !important;
+  background: var(--tn-hover) !important;
 }
 
 #vertical-tabs:has(#tabbrowser-tabs[orient="vertical"]) {
@@ -254,7 +474,7 @@ sidebar-main,
 
 /* Retain the splitter's hit area and draw one hairline through its center. */
 #tabbrowser-tabs[orient="vertical"] #vertical-pinned-tabs-splitter {
-  background: linear-gradient(color-mix(in srgb, var(--tn-fg) 12%, transparent), color-mix(in srgb, var(--tn-fg) 12%, transparent)) center / 100% 1px no-repeat !important;
+  background: linear-gradient(var(--tn-line), var(--tn-line)) center / 100% 1px no-repeat !important;
   margin-inline: 8px !important;
   min-height: 8px !important;
   border: none !important;
@@ -273,7 +493,7 @@ sidebar-main,
   font: 500 12px "Inter", "Noto Sans CJK SC", sans-serif !important;
   color: var(--tn-muted) !important;
   background: transparent !important;
-  border-radius: 3px !important;
+  border-radius: 6px !important;
   box-shadow: none !important;
 }
 
@@ -283,7 +503,7 @@ sidebar-main,
 }
 
 #tabbrowser-tabs[orient="vertical"] .tab-group-label-hover-highlight {
-  background: transparent !important;
+  background: var(--tn-hover) !important;
   box-shadow: none !important;
 }
 
@@ -311,52 +531,91 @@ sidebar-main,
    translucent popup surface in place. */
 panel,
 menupopup {
-  --panel-background-color: var(--tn-bg) !important;
-  --panel-text-color: var(--tn-fg) !important;
-  --panel-border-radius: 12px !important;
-  --panel-border-color: color-mix(in srgb, var(--tn-fg) 16%, var(--tn-bg)) !important;
-  --arrowpanel-background: var(--tn-bg) !important;
-  --arrowpanel-color: var(--tn-fg) !important;
-  --arrowpanel-border-color: var(--panel-border-color) !important;
-  --button-background-color: var(--tn-bg-highlight) !important;
-  --button-background-color-hover: var(--tn-bg-highlight) !important;
-  --button-background-color-primary: var(--tn-bg-highlight) !important;
-  --button-background-color-primary-hover: var(--tn-bg-highlight) !important;
-  --button-background-color-primary-active: var(--tn-bg-highlight) !important;
-  --button-background-color-primary-selected: var(--tn-bg-highlight) !important;
-  --button-background-color-primary-disabled: var(--tn-bg-highlight) !important;
-  --button-text-color: var(--tn-fg) !important;
+  --panel-background-color: var(--tn-surface) !important;
+  --panel-text-color: var(--tn-bright-fg) !important;
+  --panel-border-radius: var(--tn-radius-lg) !important;
+  --panel-border-color: var(--tn-line-strong) !important;
+  --arrowpanel-background: var(--tn-surface) !important;
+  --arrowpanel-color: var(--tn-bright-fg) !important;
+  --arrowpanel-border-color: var(--tn-line-strong) !important;
+  --button-background-color: var(--tn-selection) !important;
+  --button-background-color-hover: var(--tn-hover-strong) !important;
+  --button-background-color-primary: var(--tn-selection) !important;
+  --button-background-color-primary-hover: var(--tn-hover-strong) !important;
+  --button-background-color-primary-active: var(--tn-selection) !important;
+  --button-background-color-primary-selected: var(--tn-selection) !important;
+  --button-background-color-primary-disabled: var(--tn-selection) !important;
+  --button-text-color: var(--tn-bright-fg) !important;
   --color-accent-primary: var(--tn-blue) !important;
-  --button-text-color-primary: var(--tn-fg) !important;
-  --button-text-color-primary-hover: var(--tn-fg) !important;
-  --button-text-color-primary-active: var(--tn-fg) !important;
-  --button-text-color-primary-selected: var(--tn-fg) !important;
+  --button-text-color-primary: var(--tn-bright-fg) !important;
+  --button-text-color-primary-hover: var(--tn-bright-fg) !important;
+  --button-text-color-primary-active: var(--tn-bright-fg) !important;
+  --button-text-color-primary-selected: var(--tn-bright-fg) !important;
   color-scheme: dark !important;
 }
 
 panel::part(content) {
-  background: var(--tn-bg) !important;
-  color: var(--tn-fg) !important;
-  border-color: var(--panel-border-color) !important;
-  border-radius: 12px !important;
+  background: var(--tn-surface) !important;
+  color: var(--tn-bright-fg) !important;
+  border-color: var(--tn-line-strong) !important;
+  border-radius: var(--tn-radius-lg) !important;
+  box-shadow: 0 12px 32px -16px var(--tn-shadow) !important;
 }
 
+menupopup::part(content) {
+  background: var(--tn-surface) !important;
+  color: var(--tn-bright-fg) !important;
+  border-color: var(--tn-line-strong) !important;
+  border-radius: var(--tn-radius-lg) !important;
+  box-shadow: 0 12px 32px -16px var(--tn-shadow) !important;
+}
+
+menupopup > :is(menu, menuitem) {
+  border-radius: 6px !important;
+  margin-inline: 6px !important;
+  color: var(--tn-bright-fg) !important;
+}
+
+menupopup > :is(menu, menuitem)[_moz-menuactive]:not([disabled]) {
+  background: var(--tn-selection) !important;
+  color: var(--tn-bright-fg) !important;
+}
+
+menupopup > :is(menu, menuitem)[disabled] {
+  color: var(--tn-muted) !important;
+}
+
+menupopup > :is(menu, menuitem) > .menu-accel {
+  color: var(--tn-fg) !important;
+}
+
+menupopup > menuseparator {
+  border-top: 1px solid var(--tn-line) !important;
+  border-bottom: none !important;
+}
+
+menupopup > :is(menu, menuitem) > .menu-icon {
+  fill: var(--tn-fg) !important;
+  stroke: var(--tn-fg) !important;
+}
+
+/* Translation and permission panels keep native controls on the same tokens. */
 .translations-panel::part(content),
 .translations-panel panelview,
 .translations-panel .panel-viewstack {
   appearance: none !important;
-  background: var(--tn-bg) !important;
-  color: var(--tn-fg) !important;
+  background: var(--tn-surface) !important;
+  color: var(--tn-bright-fg) !important;
   opacity: 1 !important;
 }
 
 .translations-panel menulist,
 .translations-panel textarea {
   appearance: none !important;
-  background: var(--tn-bg-highlight) !important;
-  border: 1px solid color-mix(in srgb, var(--tn-fg) 18%, var(--tn-bg-highlight)) !important;
-  border-radius: 8px !important;
-  color: var(--tn-fg) !important;
+  background: var(--tn-selection) !important;
+  border: 1px solid var(--tn-line-strong) !important;
+  border-radius: var(--tn-radius-sm) !important;
+  color: var(--tn-bright-fg) !important;
   color-scheme: dark !important;
 }
 
@@ -366,30 +625,34 @@ panel::part(content) {
 }
 
 .translations-panel .text-link {
-  color: var(--tn-blue) !important;
+  color: var(--tn-primary) !important;
 }
 
-/* Style the clickable icon boxes, rather than putting a second hover
-   rectangle around Firefox's own toolbar-button background. */
-#nav-bar {
-  --toolbarbutton-inner-padding: 6px !important;
-  --toolbarbutton-border-radius: 8px !important;
-  --toolbarbutton-hover-background: var(--tn-bg-highlight) !important;
-  --toolbarbutton-active-background: var(--tn-bg-highlight) !important;
-  --toolbarbutton-icon-fill: var(--tn-fg) !important;
-  padding-block: 0 !important;
+/* Downloads and extensions panels use the shared popup tokens; add hover rows
+   and blue progress so they match menus instead of the native gray theme. */
+#downloadsListBox > richlistitem:hover,
+#downloadsListBox > richlistitem[selected] {
+  background: var(--tn-selection) !important;
+  border-radius: var(--tn-radius-sm) !important;
 }
 
-#navigator-toolbox #nav-bar toolbarbutton {
-  background: transparent !important;
+#downloadsListBox > richlistitem[selected] {
+  box-shadow: inset 2px 0 var(--tn-blue) !important;
 }
 
-#nav-bar toolbarbutton > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
-  border-radius: 8px !important;
+#downloadsPanel #downloadsSummary {
+  color: var(--tn-fg) !important;
 }
 
-#fxa-toolbar-menu-button {
-  --avatar-image-size: 18px !important;
+.downloadProgress,
+#downloadsPanel progress {
+  accent-color: var(--tn-blue) !important;
+}
+
+#unified-extensions-panel .unified-extensions-item:hover,
+#unified-extensions-panel .unified-extensions-item[selected] {
+  background: var(--tn-hover-strong) !important;
+  border-radius: var(--tn-radius-sm) !important;
 }
 
 /* >>> nix-dotfiles userContent segment >>>
@@ -398,10 +661,14 @@ panel::part(content) {
     color-scheme: dark !important;
     --tn-bg: {{ colors.onedark_bg_value.default.hex }};
     --tn-surface: {{ colors.onedark_surface_value.default.hex }};
-    --tn-bg-highlight: {{ colors.onedark_selection_value.default.hex }};
-    --tn-fg: {{ colors.onedark_bright_fg_value.default.hex }};
-    --tn-muted: {{ colors.onedark_fg_value.default.hex }};
+    --tn-selection: {{ colors.onedark_selection_value.default.hex }};
+    --tn-border: {{ colors.onedark_border_value.default.hex }};
+    --tn-bright-fg: {{ colors.onedark_bright_fg_value.default.hex }};
+    --tn-fg: {{ colors.onedark_fg_value.default.hex }};
+    --tn-muted: {{ colors.onedark_muted_value.default.hex }};
     --tn-blue: {{ colors.onedark_blue_value.default.hex }};
+    --tn-primary: color-mix(in srgb, var(--tn-blue) 60%, var(--tn-fg));
+    --tn-line: color-mix(in srgb, var(--tn-border) 42%, var(--tn-bg));
   }
 
   :root,
@@ -409,7 +676,7 @@ panel::part(content) {
   #root,
   .outer-wrapper {
     background: var(--tn-bg) !important;
-    color: var(--tn-fg) !important;
+    color: var(--tn-bright-fg) !important;
   }
 
   .outer-wrapper {
@@ -424,12 +691,12 @@ panel::part(content) {
   .search-wrapper content-search-handoff-ui {
     height: 48px !important;
     --content-search-handoff-ui-background-color: var(--tn-surface) !important;
-    --content-search-handoff-ui-color: var(--tn-fg) !important;
-    --content-search-handoff-ui-fill: var(--tn-muted) !important;
-    --content-search-handoff-ui-caret-color: var(--tn-fg) !important;
+    --content-search-handoff-ui-color: var(--tn-bright-fg) !important;
+    --content-search-handoff-ui-fill: var(--tn-fg) !important;
+    --content-search-handoff-ui-caret-color: var(--tn-blue) !important;
     --content-search-handoff-ui-border-width: 1px !important;
     --content-search-handoff-ui-border-radius: 12px !important;
-    --content-search-handoff-ui-unfocused-border-color: color-mix(in srgb, var(--tn-muted) 18%, var(--tn-surface)) !important;
+    --content-search-handoff-ui-unfocused-border-color: var(--tn-line) !important;
     --content-search-handoff-ui-fakefocus-border-color: var(--tn-blue) !important;
     --content-search-handoff-ui-fakefocus-box-shadow-inner: color-mix(in srgb, var(--tn-blue) 18%, transparent) !important;
     --content-search-handoff-ui-fakefocus-box-shadow-outer: transparent !important;
@@ -443,9 +710,9 @@ panel::part(content) {
     min-height: 48px !important;
     border-radius: 12px !important;
     background-color: var(--tn-surface) !important;
-    border-color: color-mix(in srgb, var(--tn-fg) 18%, transparent) !important;
+    border-color: var(--tn-line) !important;
     box-shadow: none !important;
-    color: var(--tn-fg) !important;
+    color: var(--tn-bright-fg) !important;
   }
 
   input[type="search"]:focus {
@@ -469,7 +736,7 @@ panel::part(content) {
 
   .top-site-outer:hover,
   .top-site-inner > a:focus-visible {
-    background: var(--tn-bg-highlight) !important;
+    background: var(--tn-selection) !important;
     outline: 1px solid var(--tn-blue) !important;
   }
 
@@ -477,6 +744,48 @@ panel::part(content) {
     background: var(--tn-surface) !important;
     border-radius: 8px !important;
     box-shadow: none !important;
+  }
+
+  .top-site-outer .title,
+  .top-site-outer .top-site-icon {
+    color: var(--tn-bright-fg) !important;
+  }
+
+  .section-title,
+  .more-recommended-link,
+  .search-wrapper .search-label {
+    color: var(--tn-muted) !important;
+  }
+}
+
+/* Internal about: pages are chrome-privileged but rendered as content; a
+ * token-only override keeps them on One Dark without touching their layout. */
+@-moz-document url("about:preferences"), url("about:addons"), url("about:cache"), url("about:config"), url("about:downloads"), url("about:logins"), url("about:networking"), url("about:performance"), url("about:processes"), url("about:profiles"), url("about:protections"), url("about:support") {
+  :root {
+    color-scheme: dark !important;
+    --background-color-canvas: var(--tn-bg) !important;
+    --background-color-box: var(--tn-surface) !important;
+    --background-color-box-info: var(--tn-surface) !important;
+    --text-color: var(--tn-bright-fg) !important;
+    --text-color-deemphasized: var(--tn-fg) !important;
+    --border-color: var(--tn-line-strong) !important;
+    --border-color-interactive: var(--tn-line-strong) !important;
+    --card-background-color: var(--tn-surface) !important;
+    --card-border-color: var(--tn-line) !important;
+    --card-box-shadow: none !important;
+    --button-background-color: var(--tn-surface) !important;
+    --button-background-color-hover: var(--tn-selection) !important;
+    --button-background-color-active: var(--tn-selection) !important;
+    --button-text-color: var(--tn-bright-fg) !important;
+    --button-text-color-hover: var(--tn-bright-fg) !important;
+    --button-background-color-primary: var(--tn-primary) !important;
+    --button-background-color-primary-hover: var(--tn-primary) !important;
+    --button-text-color-primary: var(--tn-black) !important;
+    --button-text-color-primary-hover: var(--tn-black) !important;
+    --link-color: var(--tn-primary) !important;
+    --link-color-hover: var(--tn-primary) !important;
+    --link-color-active: var(--tn-primary) !important;
+    --focus-outline-color: var(--tn-blue) !important;
   }
 }
 <<< nix-dotfiles userContent segment <<< */
