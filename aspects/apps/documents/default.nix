@@ -100,13 +100,20 @@
           obsidian
           zotero
           # The Qt-enabled package can still auto-select GTK under Mango.
-          # Prefer its native Qt6 UI without changing any personal LO settings;
-          # explicit SAL_USE_VCLPLUGIN overrides remain available for diagnosis.
+          # Prefer its native Qt6 UI and recolor the application icons for the
+          # dark chrome without changing any personal LO settings: the icon
+          # style and Application Colors live in registrymodifications.xcu,
+          # which LibreOffice rewrites on exit and this feature must not own.
+          # VCL_ICONS_FOR_DARK_THEME is LibreOffice's documented dark-icon
+          # switch; explicit environment values still win over --set-default.
           (libreoffice-qt.override {
             extraMakeWrapperArgs = [
               "--set-default"
               "SAL_USE_VCLPLUGIN"
               "qt6"
+              "--set-default"
+              "VCL_ICONS_FOR_DARK_THEME"
+              "1"
             ];
           })
           hunspell

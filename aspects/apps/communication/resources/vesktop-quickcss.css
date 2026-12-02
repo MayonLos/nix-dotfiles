@@ -1,21 +1,36 @@
 /* One Dark for Vesktop, injected through Vencord's QuickCSS slot.
  *
  * Vencord appends this stylesheet after Discord's own sheets, so declarations
- * with the same specificity replace Discord's theme values. Both the current
- * design tokens (-background-base-*, -text-default, -border-*) and the older
- * aliases Discord still ships are mapped; unknown tokens keep Discord's dark
- * defaults instead of being guessed.
+ * with the same specificity replace Discord's theme values. The first block
+ * maps Discord's design tokens: both the current Visual Refresh surface ramp
+ * (-background-surface-*, -chat-*, -interactive-*, -notice-*) and the older
+ * aliases Discord still ships are covered. Unknown tokens are left alone so a
+ * Discord rename keeps its built-in dark fallback instead of producing an
+ * unstyled surface.
+ *
+ * The second block styles only stable selectors: highlight.js code classes,
+ * the native scrollbar pseudo-elements and ::selection. Discord's hashed
+ * component class names are deliberately not targeted; they change per build,
+ * and a missed selector must degrade to Discord's default rather than break a
+ * layout.
  *
  * Palette colors are substituted at build time from onedark.nix; no literal
- * color is maintained here.
+ * color is maintained here. Translucent overlays use color-mix() so the
+ * palette stays the only source of color.
  */
 :root,
 .theme-dark,
 .theme-light {
-  /* Base surfaces. Discord stacks the lowest/base/surface levels bottom-up. */
+  /* App frame and base surfaces. Discord stacks lowest/base/low bottom-up and
+   * the Visual Refresh ramp on top of it; both stay inside deep/bg/surface. */
+  --app-frame-background: @deep@;
   --background-base-lowest: @deep@;
   --background-base-lower: @bg@;
   --background-base-low: @surface@;
+  --background-surface-high: @bg@;
+  --background-surface-higher: @surface@;
+  --background-surface-highest: @surface@;
+  --bg-surface-raised: @surface@;
   --background-primary: @bg@;
   --background-primary-alt: @deep@;
   --background-secondary: @deep@;
@@ -24,9 +39,33 @@
   --background-accent: @surface@;
   --background-floating: @surface@;
   --background-nested-floating: @surface@;
-  --background-mod-subtle: @selection@;
-  --background-mod-normal: @selection@;
-  --background-mod-strong: @selection@;
+  --background-gradient-highest: @surface@;
+  --home-background: @bg@;
+  --chat-background: @bg@;
+  --chat-background-default: @bg@;
+  --chat-border: @selection@;
+  --chat-text-muted: @fg@;
+  --custom-channel-members-bg: @deep@;
+  --custom-status-bubble-background: @surface@;
+  --custom-status-bubble-background-color: @surface@;
+  --card-background-default: @surface@;
+  --card-secondary-bg: @deep@;
+  --activity-card-background: @deep@;
+  --background-code: @deep@;
+  --user-profile-overlay-background: @deep@;
+  --user-profile-overlay-background-hover: @selection@;
+  --user-profile-background-hover: @selection@;
+  --user-profile-border: @border@;
+  --modal-background: @surface@;
+  --modal-footer-background: @bg@;
+
+  /* Neutral row and hover fills. The legacy -background-modifier-* aliases are
+   * opaque so older panels keep their division; the newer -background-mod-*
+   * modifiers are translucent so overlays stack over whatever is beneath. */
+  --background-mod-muted: color-mix(in srgb, @brightFg@ 5%, transparent);
+  --background-mod-subtle: color-mix(in srgb, @brightFg@ 8%, transparent);
+  --background-mod-normal: color-mix(in srgb, @brightFg@ 12%, transparent);
+  --background-mod-strong: color-mix(in srgb, @brightFg@ 18%, transparent);
   --background-modifier-hover: @selection@;
   --background-modifier-active: @selection@;
   --background-modifier-selected: @selection@;
@@ -36,89 +75,66 @@
   --background-modifier-form-field-highlighted: @selection@;
   --background-modifier-box-shadow: @black@;
   --background-modifier-cover: @black@;
-  --card-background-default: @surface@;
-  --card-secondary-bg: @deep@;
-  --input-background-default: @deep@;
-  --modal-background: @surface@;
-  --modal-footer-background: @bg@;
-  --channeltextarea-background: @surface@;
+  --interactive-background-hover: color-mix(in srgb, @brightFg@ 8%, transparent);
+  --interactive-background-selected: color-mix(in srgb, @brightFg@ 12%, transparent);
+  --interactive-background-active: color-mix(in srgb, @brightFg@ 16%, transparent);
   --message-background-hover: @selection@;
-  --activity-card-background: @deep@;
-  --user-profile-background-hover: @selection@;
-  --user-profile-border: @border@;
 
-  /* Text and icons. Body copy is brightFg/fg; muted stays secondary only. */
-  --text-default: @brightFg@;
-  --text-strong: @brightFg@;
-  --text-normal: @brightFg@;
-  --text-muted: @fg@;
-  --text-subtle: @muted@;
-  --text-link: @blue@;
-  --text-brand: @blue@;
-  --header-primary: @brightFg@;
-  --header-secondary: @fg@;
-  --channels-default: @fg@;
-  --channel-icon: @fg@;
-  --interactive-normal: @fg@;
-  --interactive-hover: @brightFg@;
-  --interactive-active: @brightFg@;
-  --interactive-muted: @muted@;
-  --interactive-icon-default: @fg@;
-  --interactive-icon-hover: @brightFg@;
-  --interactive-icon-active: @brightFg@;
-  --icon-muted: @muted@;
+  /* Mention, reply and highlight tints stay low-saturation: the row keeps its
+   * text-readable background and only a hint of the accent is added. */
+  --mention-foreground: @blue@;
+  --mention-background: color-mix(in srgb, @selection@ 60%, transparent);
+  --message-mentioned-background-default: color-mix(in srgb, @blue@ 9%, transparent);
+  --message-mentioned-background-hover: color-mix(in srgb, @blue@ 6%, transparent);
+  --message-highlight-background-default: color-mix(in srgb, @blue@ 8%, transparent);
+  --message-highlight-background-hover: color-mix(in srgb, @blue@ 5%, transparent);
+  --message-automod-background-default: color-mix(in srgb, @red@ 6%, transparent);
+  --message-automod-background-hover: color-mix(in srgb, @red@ 4%, transparent);
+  --message-reacted-background-default: color-mix(in srgb, @selection@ 80%, transparent);
+  --message-reacted-text-default: @blue@;
+  --background-feedback-positive: color-mix(in srgb, @green@ 14%, transparent);
+  --background-feedback-warning: color-mix(in srgb, @yellow@ 14%, transparent);
+  --background-feedback-critical: color-mix(in srgb, @red@ 14%, transparent);
+  --background-feedback-info: color-mix(in srgb, @cyan@ 14%, transparent);
+  --background-feedback-notification: @red@;
+  --badge-notification-background: @red@;
 
-  /* Delimiters. Border is a divider token and never carries reading text. */
-  --border-subtle: @selection@;
-  --border-muted: @selection@;
-  --border-normal: @border@;
-  --border-strong: @border@;
-  --border-focus: @blue@;
+  /* Inputs, buttons and other controls. Primary controls keep dark text on the
+   * focus blue; secondary controls use the surface ramp with a border. */
+  --input-background-default: @deep@;
+  --input-text-default: @brightFg@;
+  --input-placeholder-text-default: color-mix(in srgb, @fg@ 72%, transparent);
   --input-border-default: @border@;
-
-  /* Status and feedback: strong hues only for small marks; text stays light. */
-  --status-positive: @green@;
-  --status-online: @green@;
-  --color-online: @green@;
-  --status-danger: @red@;
-  --text-danger: @red@;
-  --status-warning: @yellow@;
-  --icon-status-idle: @yellow@;
-  --icon-status-offline: @muted@;
-  --color-voice: @green@;
-  --text-feedback-positive: @green@;
-  --text-feedback-warning: @yellow@;
-  --text-feedback-critical: @red@;
-  --icon-feedback-positive: @green@;
-  --icon-feedback-warning: @yellow@;
-  --icon-feedback-critical: @red@;
-
-  /* Scrollbars follow the shared track/thumb/active roles. */
-  --scrollbar-thin-thumb: @border@;
-  --scrollbar-thin-track: transparent;
-  --scrollbar-auto-thumb: @border@;
-  --scrollbar-auto-track: transparent;
-  --scrollbar-auto-scrollbar-color-thumb: @border@;
-  --scrollbar-auto-scrollbar-color-track: @deep@;
-
-  /* Primary controls use the focus blue with dark text; hover keeps the same
-   * tone so no second accent hue is introduced. */
-  --brand-experiment: @blue@;
-  --brand-500: @blue@;
+  --channeltextarea-background: @surface@;
+  --channel-text-area-placeholder: color-mix(in srgb, @fg@ 72%, transparent);
+  --textbox-markdown-syntax: @muted@;
   --control-primary-background-default: @blue@;
   --control-primary-background-hover: @blue@;
+  --control-primary-background-active: @blue@;
   --control-primary-border-default: @blue@;
   --control-primary-border-hover: @blue@;
   --control-primary-text-default: @deep@;
   --control-primary-text-hover: @deep@;
   --control-critical-primary-background-default: @red@;
   --control-critical-primary-background-hover: @red@;
+  --control-critical-primary-background-active: @red@;
   --control-critical-primary-border-default: @red@;
   --control-critical-primary-border-hover: @red@;
   --control-critical-primary-text-default: @deep@;
   --control-critical-primary-text-hover: @deep@;
+  --control-critical-secondary-background-default: transparent;
+  --control-critical-secondary-background-hover: @selection@;
+  --control-critical-secondary-background-active: @selection@;
+  --control-critical-secondary-border-default: @red@;
+  --control-critical-secondary-text-default: @brightFg@;
+  --control-connected-background-default: @green@;
+  --control-connected-background-hover: @green@;
+  --control-connected-background-active: @green@;
+  --control-connected-border-default: @green@;
+  --control-connected-text-default: @deep@;
   --control-secondary-background-default: @surface@;
   --control-secondary-background-hover: @selection@;
+  --control-secondary-background-active: @selection@;
   --control-secondary-border-default: @border@;
   --control-secondary-border-hover: @border@;
   --control-secondary-text-default: @brightFg@;
@@ -135,7 +151,190 @@
   --control-icon-only-border-hover: transparent;
   --control-icon-only-icon-default: @fg@;
   --control-icon-only-icon-hover: @brightFg@;
+  --control-brand-foreground: @blue@;
+  --control-brand-foreground-new: @blue@;
+  --button-outline-primary-text: @brightFg@;
+  --button-outline-brand-text: @blue@;
+  --brand-experiment: @blue@;
+  --brand-500: @blue@;
+  --brand-530: @blue@;
+  --brand-560: @blue@;
 
-  /* Code blocks use the shared monospace face instead of Discord's default. */
+  /* Text and icons. Body copy is brightFg; fg is secondary; muted is only used
+   * where the palette contrast check allows it. */
+  --text-default: @brightFg@;
+  --text-strong: @brightFg@;
+  --text-normal: @brightFg@;
+  --text-muted: @fg@;
+  --text-subtle: @fg@;
+  --text-link: @blue@;
+  --text-brand: @blue@;
+  --header-primary: @brightFg@;
+  --header-secondary: @fg@;
+  --channels-default: @fg@;
+  --channel-icon: @fg@;
+  --logo-primary: @brightFg@;
+  --interactive-normal: @fg@;
+  --interactive-hover: @brightFg@;
+  --interactive-active: @brightFg@;
+  --interactive-muted: @muted@;
+  --interactive-text-default: @fg@;
+  --interactive-text-hover: @brightFg@;
+  --interactive-text-active: @brightFg@;
+  --icon-default: @brightFg@;
+  --icon-strong: @brightFg@;
+  --icon-subtle: @fg@;
+  --icon-muted: @muted@;
+  --icon-voice-muted: @red@;
+  --interactive-icon-default: @fg@;
+  --interactive-icon-hover: @brightFg@;
+  --interactive-icon-active: @brightFg@;
+  --icon-status-online: @green@;
+  --icon-status-idle: @yellow@;
+  --icon-status-dnd: @red@;
+  --icon-status-offline: @muted@;
+  --text-status-online: @green@;
+  --text-status-idle: @yellow@;
+  --text-status-dnd: @red@;
+  --text-status-offline: @muted@;
+
+  /* Delimiters. Border is a divider token and never carries reading text. */
+  --border-subtle: @selection@;
+  --border-muted: @selection@;
+  --border-normal: @border@;
+  --border-strong: @border@;
+  --border-focus: @blue@;
+  --__adaptive-focus-ring-color: @blue@;
+  --checkbox-border-default: @border@;
+  --checkbox-icon-active: @deep@;
+  --radio-thumb-background-active: @deep@;
+
+  /* Status and feedback: strong hues only for small marks; text stays light. */
+  --status-positive: @green@;
+  --status-positive-background: @green@;
+  --status-positive-text: @deep@;
+  --status-online: @green@;
+  --color-online: @green@;
+  --status-danger: @red@;
+  --text-danger: @red@;
+  --status-warning: @yellow@;
+  --status-warning-background: @yellow@;
+  --status-warning-text: @deep@;
+  --color-voice: @green@;
+  --text-feedback-positive: @green@;
+  --text-feedback-warning: @yellow@;
+  --text-feedback-critical: @red@;
+  --text-feedback-info: @cyan@;
+  --icon-feedback-positive: @green@;
+  --icon-feedback-warning: @yellow@;
+  --icon-feedback-critical: @red@;
+  --icon-feedback-info: @cyan@;
+  --icon-feedback-notification: @red@;
+
+  /* Banners stay neutral so an alert does not become a saturated block; the
+   * status icon and text carry the meaning. */
+  --notice-background-critical: @surface@;
+  --notice-background-info: @surface@;
+  --notice-background-positive: @surface@;
+  --notice-background-warning: @surface@;
+  --notice-text-critical: @brightFg@;
+  --notice-text-info: @brightFg@;
+  --notice-text-positive: @brightFg@;
+  --notice-text-warning: @brightFg@;
+
+  /* Scrollbars follow the shared track/thumb roles. */
+  --scrollbar-thin-thumb: @border@;
+  --scrollbar-thin-track: transparent;
+  --scrollbar-auto-thumb: @border@;
+  --scrollbar-auto-track: transparent;
+  --scrollbar-auto-scrollbar-color-thumb: @border@;
+  --scrollbar-auto-scrollbar-color-track: @deep@;
+
+  /* Code blocks use the shared monospace face and One Dark syntax roles. */
   --font-code: "@mono@", ui-monospace, monospace;
+}
+
+/* highlight.js class names are a stable public API, unlike Discord's hashed
+ * component classes. Map the common One Dark syntax roles; anything not listed
+ * keeps Discord's own highlighting. */
+.hljs {
+  color: @brightFg@;
+  background: @deep@;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal {
+  color: @purple@;
+}
+
+.hljs-string,
+.hljs-addition,
+.hljs-meta .hljs-string {
+  color: @green@;
+}
+
+.hljs-number,
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable.language_ {
+  color: @orange@;
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-section,
+.hljs-selector-id {
+  color: @blue@;
+}
+
+.hljs-type,
+.hljs-title.class_,
+.hljs-built_in,
+.hljs-selector-class {
+  color: @cyan@;
+}
+
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+  color: @muted@;
+}
+
+.hljs-deletion {
+  color: @red@;
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 700;
+}
+
+/* Native scrollbars and text selection are the only non-token surfaces that
+ * cannot drift with a Discord rebuild; both are global and additive. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: @deep@;
+}
+
+::-webkit-scrollbar-thumb {
+  background: @border@;
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: @selection@;
+}
+
+* {
+  scrollbar-color: @border@ @deep@;
+}
+
+::selection {
+  background-color: @selection@;
+  color: @brightFg@;
 }
