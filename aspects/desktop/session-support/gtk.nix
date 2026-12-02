@@ -86,7 +86,14 @@ in
     gtk4 = {
       theme = null;
       extraCss = render ./resources/gtk/gtk4.css;
-      extraConfig.gtk-enable-animations = !(palette.reducedMotion or false);
+      # libadwaita/GTK4 apps that do not consume the managed CSS still follow
+      # the dark system preference; this keeps Foliate, portal choosers and
+      # other GTK4 surfaces from opening a light window beside the One Dark
+      # shell.
+      extraConfig = {
+        gtk-enable-animations = !(palette.reducedMotion or false);
+        gtk-application-prefer-dark-theme = 1;
+      };
     };
     theme = {
       # adw-gtk3-dark is the GTK3 base theme the managed CSS recolors via
@@ -131,7 +138,14 @@ in
     # HM writes gtk-3.0/gtk.css from this block.
     gtk3 = {
       extraCss = render ./resources/gtk/gtk3.css;
-      extraConfig.gtk-enable-animations = !(palette.reducedMotion or false);
+      # libadwaita/GTK4 apps that do not consume the managed CSS still follow
+      # the dark system preference; this keeps Foliate, portal choosers and
+      # other GTK4 surfaces from opening a light window beside the One Dark
+      # shell.
+      extraConfig = {
+        gtk-enable-animations = !(palette.reducedMotion or false);
+        gtk-application-prefer-dark-theme = 1;
+      };
     };
   };
 
