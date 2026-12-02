@@ -1,4 +1,10 @@
-{ pkgs, lib, ... }:
+{ palette }:
+{
+  pkgs,
+  lib,
+  config,
+  ...
+}:
 let
   # In nixpkgs' JetBrains 2026.2 packages, autoPatchelf leaves the RPATH of
   # lib/skiko-awt-runtime-all/libskiko-linux-x64.so pointing at the build
@@ -39,8 +45,35 @@ let
       '';
       inherit (ide) meta;
     };
+
+  hasPalette = palette != null;
+  # Missing ~/.config/JetBrains product directories are never created: the
+  # activation only adds colors/OneDarkMayon.icls and seeds a missing global
+  # scheme selection on products that already exist. An explicit scheme choice
+  # in options/colors.scheme.xml is preserved.
+  scheme =
+    if hasPalette then
+      import ./scheme.nix {
+        inherit pkgs lib palette;
+      }
+    else
+      null;
+  seed = ''
+    if ! ${pkgs.python3}/bin/python3 ${./resources/seed-colors.py} \
+      ${lib.escapeShellArg "${scheme.file}"} \
+      ${lib.escapeShellArg config.xdg.configHome}; then
+      echo "warning: could not install the JetBrains One Dark colour scheme" >&2
+    fi
+  '';
 in
 {
+  assertions = [
+    {
+      assertion = hasPalette;
+      message = "Select an appearance palette for the JetBrains One Dark colour scheme";
+    }
+  ];
+
   # On Mango + JBR 25's WLToolkit, AbstractExpandableItemsHandler's tiny
   # MovablePopup (the clipped end of a tree/list row) takes focus away from its
   # owner despite being non-focusable, then immediately disposes itself. Live
@@ -53,5 +86,9 @@ in
       idea
       pycharm
     ]
+  );
+
+  home.activation.seedJetbrainsColors = lib.mkIf hasPalette (
+    lib.hm.dag.entryAfter [ "writeBoundary" ] seed
   );
 }
