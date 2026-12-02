@@ -76,7 +76,7 @@ checks: [palette-contrast, palette-invariants, gtk-qt-theme, unified-noctalia-se
 
 systemd-boot 本身没有主题能力：保留 `timeout=0`、`consoleMode=max`、`editor=false`；console 字体 `ter-v32n` 与 `quiet`/`loglevel` 不变，systemd-boot/早期 console 主题化记为已知 gap。
 
-**应用级 One Dark token bridge**：Firefox、Thunderbird、Vesktop、Zotero、Obsidian、Thunar、VS Code、OBS Studio、Audacity 等把上游应用自己的颜色变量映射到上述角色，而不是逐控件硬编码色值；派生透明度/混合只用 `color-mix()`，palette 仍是唯一色源。各 feature README 记录具体 token 与种子/激活边界。
+**应用级 One Dark token bridge**：Firefox、Thunderbird、Vesktop、Zotero、Obsidian、Thunar、VS Code、OBS Studio、Audacity、GIMP、Musicfox、LibreOffice、JetBrains IDE 等把上游应用自己的颜色变量映射到上述角色，而不是逐控件硬编码色值；派生透明度/混合只用 `color-mix()`，palette 仍是唯一色源。各 feature README 记录具体 token 与种子/激活边界。
 
 ## TUI（mayon-ui）
 
