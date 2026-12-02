@@ -23,6 +23,8 @@
         imports = [
           (import ./zathura.nix { palette = user.appearance; })
           (import ./zotero.nix { palette = user.appearance; })
+          (import ./gimp.nix { palette = user.appearance; })
+          (import ./libreoffice.nix { palette = user.appearance; })
         ];
         # Both document themes are plain files rendered by Nix. Zathura reads a
         # seeded include file; Obsidian gets a managed snippet written into each
