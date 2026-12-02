@@ -41,22 +41,24 @@
               "{{ colors.onedark_surface_value.default.hex }}"
               "{{ colors.onedark_deep_value.default.hex }}"
               "{{ colors.onedark_selection_value.default.hex }}"
+              "{{ colors.onedark_border_value.default.hex }}"
               "{{ colors.onedark_bright_fg_value.default.hex }}"
               "{{ colors.onedark_fg_value.default.hex }}"
+              "{{ colors.onedark_muted_value.default.hex }}"
               "{{ colors.onedark_blue_value.default.hex }}"
-              "{{ colors.onedark_cyan_value.default.hex }}"
-              "{{ colors.onedark_purple_value.default.hex }}"
+              "{{ colors.onedark_black_value.default.hex }}"
             ]
             [
               user.appearance.bg
               user.appearance.surface
               user.appearance.deep
               user.appearance.selection
+              user.appearance.border
               user.appearance.brightFg
               user.appearance.fg
+              user.appearance.muted
               user.appearance.blue
-              user.appearance.cyan
-              user.appearance.purple
+              user.appearance.black
             ]
             (builtins.readFile ./resources/userChrome.css)
         );

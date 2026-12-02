@@ -1,4 +1,9 @@
-/* Chrome only: never style message content or write userContent.css. */
+/* Chrome only: never style message content or write userContent.css.
+ *
+ * One Dark layout contract: deep window/toolbox/sidebar, bg panes and toolbars,
+ * surface fields/popups/cards, selection fill for selected rows with a 2px blue
+ * start marker, 1px derived hairlines, Inter 13px chrome text.
+ */
 @-moz-document url("chrome://messenger/content/messenger.xhtml"),
                url("about:3pane"), url("about:message") {
   :root {
@@ -6,138 +11,528 @@
     --tb-deep: @deep@;
     --tb-surface: @surface@;
     --tb-selection: @selection@;
-    --tb-fg: @brightFg@;
-    --tb-secondary: @fg@;
+    --tb-border: @border@;
+    --tb-bright-fg: @brightFg@;
+    --tb-fg: @fg@;
     --tb-muted: @muted@;
     --tb-blue: @blue@;
-    --tb-line: color-mix(in srgb, @border@ 42%, @bg@);
-    --layout-background-0: var(--tb-deep) !important;
-    --layout-background-1: var(--tb-bg) !important;
-    --layout-background-2: var(--tb-bg) !important;
-    --layout-background-3: var(--tb-surface) !important;
-    --layout-background-4: var(--tb-selection) !important;
-    --layout-color-0: var(--tb-fg) !important;
-    --layout-color-1: var(--tb-fg) !important;
-    --layout-color-2: var(--tb-secondary) !important;
-    --layout-color-3: var(--tb-muted) !important;
-    --splitter-color: var(--tb-line) !important;
-    --listbox-selected-bg: var(--tb-selection) !important;
-    --listbox-focused-selected-bg: var(--tb-selection) !important;
-    --listbox-selected-color: var(--tb-fg) !important;
-    --tree-view-bg: var(--tb-bg) !important;
-    --tree-view-color: var(--tb-fg) !important;
-    --sidebar-background: var(--tb-bg) !important;
-    --sidebar-text-color: var(--tb-fg) !important;
-    --sidebar-highlight-background: var(--tb-selection) !important;
-    --sidebar-highlight-text-color: var(--tb-fg) !important;
-    --selected-item-color: var(--tb-fg) !important;
-    --selected-item-background-color: var(--tb-selection) !important;
-    --primary: var(--tb-blue) !important;
-    --unread-color: var(--tb-fg) !important;
-    --thread-pane-unread-fill: var(--tb-blue) !important;
-    --thread-pane-unread-stroke: var(--tb-blue) !important;
-    --tab-min-height: 30px !important;
-    --tabline-color: var(--tb-blue) !important;
-    --toolbar-text-color: var(--tb-fg) !important;
-    --toolbar-background-color: var(--tb-bg) !important;
-    --tabs-toolbar-background-color: var(--tb-bg) !important;
-    --tab-selected-bgcolor: var(--tb-selection) !important;
-    --tab-selected-textcolor: var(--tb-fg) !important;
-    --toolbar-bgcolor: var(--tb-bg) !important;
-    --toolbar-color: var(--tb-fg) !important;
-    --toolbar-field-background-color: var(--tb-deep) !important;
-    --toolbar-field-color: var(--tb-fg) !important;
-    --toolbar-field-border-color: var(--tb-line) !important;
-    --button-background-color: var(--tb-surface) !important;
-    --button-background-color-hover: var(--tb-selection) !important;
-    --button-primary-background-color: var(--tb-surface) !important;
-    --button-primary-hover-background-color: var(--tb-selection) !important;
-    --button-primary-text-color: var(--tb-fg) !important;
-    --focus-outline-color: var(--tb-blue) !important;
+    --tb-green: @green@;
+    --tb-orange: @orange@;
+    --tb-yellow: @yellow@;
+    --tb-red: @red@;
+    --tb-cyan: @cyan@;
+    --tb-purple: @purple@;
+    --tb-black: @black@;
+
+    /* Derived One Dark values: palette roles plus alpha mixes only. */
+    --tb-line: color-mix(in srgb, var(--tb-border) 42%, var(--tb-bg));
+    --tb-line-strong: color-mix(in srgb, var(--tb-border) 62%, var(--tb-bg));
+    --tb-hover: color-mix(in srgb, var(--tb-fg) 6%, transparent);
+    --tb-hover-strong: color-mix(in srgb, var(--tb-fg) 11%, transparent);
+    --tb-selected: color-mix(in srgb, var(--tb-selection) 82%, var(--tb-bg));
+    --tb-primary: color-mix(in srgb, var(--tb-blue) 60%, var(--tb-fg));
+    --tb-shadow: color-mix(in srgb, var(--tb-black) 55%, transparent);
+
+    --tb-radius: 10px;
+    --tb-radius-sm: 8px;
+    --tb-radius-lg: 12px;
+
+    color-scheme: dark !important;
     font-family: "Inter", "Noto Sans CJK SC", sans-serif !important;
     font-size: 13px !important;
     background-color: var(--tb-bg) !important;
-    color: var(--tb-fg) !important;
+    color: var(--tb-bright-fg) !important;
+
+    /* Thunderbird 160 Bolt color tokens: replacing the resolved roles keeps
+     * every derived component (panes, cards, banners, status colors) on One
+     * Dark without touching each widget. */
+    --color-surface-base: var(--tb-deep) !important;
+    --color-surface-raised: var(--tb-surface) !important;
+    --color-surface-subtle: var(--tb-bg) !important;
+    --color-surface-lower: var(--tb-deep) !important;
+    --color-surface-deep: var(--tb-selection) !important;
+    --color-surface-border: var(--tb-line) !important;
+    --color-surface-border-intense: var(--tb-line-strong) !important;
+    --color-neutral-200: var(--tb-line) !important;
+    --color-text-base: var(--tb-bright-fg) !important;
+    --color-text-base-inverted: var(--tb-deep) !important;
+    --color-text-secondary: var(--tb-fg) !important;
+    --color-text-muted: var(--tb-fg) !important;
+    --color-text-disabled: var(--tb-muted) !important;
+    --color-text-brand: var(--tb-primary) !important;
+    --color-text-highlight: var(--tb-primary) !important;
+    --color-text-warning: var(--tb-yellow) !important;
+    --color-text-critical: var(--tb-red) !important;
+    --color-text-success: var(--tb-green) !important;
+    --color-primary-default: var(--tb-primary) !important;
+    --color-primary-hover: color-mix(in srgb, var(--tb-primary) 85%, var(--tb-bright-fg)) !important;
+    --color-primary-pressed: color-mix(in srgb, var(--tb-primary) 78%, var(--tb-deep)) !important;
+    --color-primary-soft: color-mix(in srgb, var(--tb-blue) 18%, var(--tb-deep)) !important;
+    --color-success-default: var(--tb-green) !important;
+    --color-success-soft: color-mix(in srgb, var(--tb-green) 16%, var(--tb-deep)) !important;
+    --color-warning-default: var(--tb-yellow) !important;
+    --color-warning-soft: color-mix(in srgb, var(--tb-yellow) 16%, var(--tb-deep)) !important;
+    --color-critical-default: var(--tb-red) !important;
+    --color-critical-soft: color-mix(in srgb, var(--tb-red) 16%, var(--tb-deep)) !important;
+    --color-accent-teal: var(--tb-cyan) !important;
+    --color-accent-blue: var(--tb-blue) !important;
+    --color-accent-purple: var(--tb-purple) !important;
+    --color-accent-orange: var(--tb-orange) !important;
+    --color-accent-ink: var(--tb-fg) !important;
+
+    /* Classic layout tokens kept by panes, trees and buttons. */
+    --layout-background-0: var(--tb-deep) !important;
+    --layout-background-1: var(--tb-bg) !important;
+    --layout-background-2: var(--tb-deep) !important;
+    --layout-background-3: var(--tb-surface) !important;
+    --layout-background-4: var(--tb-selection) !important;
+    --layout-color-0: var(--tb-bright-fg) !important;
+    --layout-color-1: var(--tb-bright-fg) !important;
+    --layout-color-2: var(--tb-fg) !important;
+    --layout-color-3: var(--tb-fg) !important;
+    --layout-border-0: var(--tb-line) !important;
+    --layout-border-1: var(--tb-line-strong) !important;
+    --layout-border-2: var(--tb-line-strong) !important;
+    --splitter-color: var(--tb-line) !important;
+    --listbox-selected-bg: var(--tb-selected) !important;
+    --listbox-focused-selected-bg: var(--tb-selected) !important;
+    --listbox-selected-color: var(--tb-bright-fg) !important;
+    --listbox-hover: var(--tb-hover) !important;
+    --tree-view-bg: var(--tb-bg) !important;
+    --tree-view-color: var(--tb-bright-fg) !important;
+    --sidebar-background: var(--tb-deep) !important;
+    --sidebar-background-color: var(--tb-deep) !important;
+    --sidebar-text-color: var(--tb-bright-fg) !important;
+    --sidebar-border-color: transparent !important;
+    --sidebar-highlight-background-color: var(--tb-selection) !important;
+    --sidebar-highlight-text-color: var(--tb-bright-fg) !important;
+    --selected-item-color: var(--tb-selection) !important;
+    --selected-item-text-color: var(--tb-bright-fg) !important;
+    --primary: var(--tb-primary) !important;
+    --unread-color: var(--tb-bright-fg) !important;
+    --treeitem-background-hover: var(--tb-hover-strong) !important;
+    --treeitem-background-selected: var(--tb-hover) !important;
+    --treeitem-background-active: var(--tb-selection) !important;
+    --treeitem-text-active: var(--tb-bright-fg) !important;
+    --thread-pane-unread-fill: var(--tb-green) !important;
+    --thread-pane-unread-stroke: var(--tb-green) !important;
+    --thread-pane-flag-fill: var(--tb-orange) !important;
+    --thread-pane-flag-stroke: var(--tb-orange) !important;
+    --thread-pane-spam-fill: var(--tb-red) !important;
+    --thread-pane-spam-stroke: var(--tb-red) !important;
+    --folderpane-unread-count-background: var(--tb-selection) !important;
+    --folderpane-unread-count-text: var(--tb-bright-fg) !important;
+    --folderpane-total-count-background: var(--tb-surface) !important;
+    --folderpane-total-count-text: var(--tb-fg) !important;
+    --folderpane-unread-new-count-background: var(--tb-blue) !important;
+    --new-folder-color: var(--tb-primary) !important;
+
+    /* Toolbars, tabs, fields and buttons. */
+    --tab-min-height: 30px !important;
+    --tabline-color: var(--tb-blue) !important;
+    --toolbar-text-color: var(--tb-bright-fg) !important;
+    --toolbar-background-color: var(--tb-bg) !important;
+    --tabs-toolbar-background-color: var(--tb-deep) !important;
+    --toolbar-bgcolor: var(--tb-bg) !important;
+    --toolbar-color: var(--tb-bright-fg) !important;
+    --tab-selected-bgcolor: var(--tb-selected) !important;
+    --tab-selected-textcolor: var(--tb-bright-fg) !important;
+    --toolbarseparator-color: var(--tb-line) !important;
+    --toolbarbutton-icon-fill: var(--tb-fg) !important;
+    --toolbarbutton-icon-fill-opacity: 1 !important;
+    --toolbarbutton-icon-fill-attention: var(--tb-blue) !important;
+    --toolbarbutton-background-color-hover: var(--tb-hover-strong) !important;
+    --toolbarbutton-background-color-active: var(--tb-selection) !important;
+    --toolbarbutton-hover-background-color: var(--tb-hover-strong) !important;
+    --toolbarbutton-active-background-color: var(--tb-selection) !important;
+    --toolbar-field-background-color: var(--tb-surface) !important;
+    --toolbar-field-background-color-focus: var(--tb-surface) !important;
+    --toolbar-field-color: var(--tb-bright-fg) !important;
+    --toolbar-field-text-color: var(--tb-bright-fg) !important;
+    --toolbar-field-text-color-focus: var(--tb-bright-fg) !important;
+    --toolbar-field-border-color: var(--tb-line) !important;
+    --toolbar-field-border-color-focus: var(--tb-blue) !important;
+    --toolbar-field-focus-border-color: var(--tb-blue) !important;
+    --search-bar-background: var(--tb-surface) !important;
+    --search-bar-focus-background: var(--tb-surface) !important;
+    --search-bar-border-color: var(--tb-line) !important;
+    --button-background-color: var(--tb-surface) !important;
+    --button-background-color-hover: var(--tb-selection) !important;
+    --button-background-color-active: var(--tb-selection) !important;
+    --button-hover-background-color: var(--tb-selection) !important;
+    --button-active-background-color: var(--tb-selection) !important;
+    --button-border-radius: 6px !important;
+    --button-primary-background-color: var(--tb-selection) !important;
+    --button-primary-hover-background-color: var(--tb-hover-strong) !important;
+    --button-primary-text-color: var(--tb-bright-fg) !important;
+    --focus-outline-color: var(--tb-blue) !important;
+    --border-radius-small: 4px !important;
+    --border-radius-medium: var(--tb-radius-sm) !important;
+    --border-radius-large: var(--tb-radius-lg) !important;
+    --chrome-content-separator-color: var(--tb-line) !important;
+    --autocomplete-popup-highlight-background: var(--tb-selection) !important;
+    --autocomplete-popup-highlight-color: var(--tb-bright-fg) !important;
+    --autocomplete-popup-url-color: var(--tb-primary) !important;
+    --recipient-avatar-color: var(--tb-fg) !important;
+    --recipient-avatar-background-color: var(--tb-surface) !important;
+    --message-header-label-opacity: 0.85 !important;
+    --spaces-bg-color: var(--tb-deep) !important;
+    --spaces-bg-image: none !important;
+    --spaces-button-text-color: var(--tb-fg) !important;
+    --spaces-button-active-bg-color: var(--tb-selection) !important;
+    --spaces-button-active-text-color: var(--tb-bright-fg) !important;
+    --spaces-button-badge-bg-color: var(--tb-blue) !important;
+    --spaces-button-badge-text-color: var(--tb-deep) !important;
+
+    /* Popups, menus and cards. */
+    --panel-background-color: var(--tb-surface) !important;
+    --panel-text-color: var(--tb-bright-fg) !important;
+    --panel-border-color: var(--tb-line-strong) !important;
+    --panel-border-radius: var(--tb-radius-lg) !important;
+    --panel-separator-color: var(--tb-line) !important;
+    --panel-box-shadow: 0 12px 32px -16px var(--tb-shadow) !important;
+    --panel-background-color-dimmed: var(--tb-hover-strong) !important;
+    --panel-background-color-dimmed-further: var(--tb-selection) !important;
+    --popup-background-color: var(--tb-surface) !important;
+    --popup-border-color: var(--tb-line-strong) !important;
+    --popup-border-radius: var(--tb-radius-lg) !important;
+    --popup-box-shadow: 0 12px 32px -16px var(--tb-shadow) !important;
+    --card-background-color: var(--tb-surface) !important;
+    --card-border-color: var(--tb-line) !important;
+    --card-border-radius: var(--tb-radius-lg) !important;
+    --card-box-shadow: 0 1px 2px var(--tb-shadow) !important;
   }
 
-  button, input, select, textarea, menulist, toolbarbutton,
-  .tabmail-tab, #folderTree, #threadTree, #messageHeader {
-    font-family: "Inter", "Noto Sans CJK SC", sans-serif !important;
-  }
-
-  #unifiedToolbar, #tabs-toolbar, #toolbar-menubar, #spacesToolbar,
-  #folderPane, #threadPane, #folderPaneHeaderBar, #threadPaneHeaderBar,
-  #quickFilterBar, #messageHeader, #status-bar {
+  /* Main window chrome: deep toolbox, transparent toolbars, one hairline. */
+  #messengerWindow,
+  #messengerBody {
     background-color: var(--tb-bg) !important;
-    color: var(--tb-fg) !important;
+    color: var(--tb-bright-fg) !important;
+  }
+
+  #navigation-toolbox,
+  #titlebar,
+  #compose-toolbox {
+    background-color: var(--tb-deep) !important;
+    background-image: none !important;
+    color: var(--tb-bright-fg) !important;
+    border-color: var(--tb-line) !important;
+  }
+
+  #navigation-toolbox {
+    border-bottom: 1px solid var(--tb-line) !important;
+  }
+
+  #unifiedToolbar,
+  #unifiedToolbarContainer,
+  #tabs-toolbar,
+  #toolbar-menubar,
+  #spacesToolbar {
+    background-color: transparent !important;
+    background-image: none !important;
+    color: var(--tb-bright-fg) !important;
     box-shadow: none !important;
     border-color: var(--tb-line) !important;
   }
 
-  /* Keep header controls and their native wrapping; compact vertical padding. */
-  #unifiedToolbar { --unified-toolbar-padding: 2px !important; }
-  #tabs-toolbar { padding-block: 0 !important; background-image: none !important; }
-  .tabmail-tab { min-height: 30px !important; }
+  #unifiedToolbar {
+    --unified-toolbar-padding: 3px !important;
+    border-bottom: 1px solid var(--tb-line) !important;
+  }
+
+  #tabs-toolbar {
+    padding-block: 0 !important;
+  }
+
+  #status-bar {
+    background-color: var(--tb-bg) !important;
+    color: var(--tb-fg) !important;
+    border-top: 1px solid var(--tb-line) !important;
+  }
+
+  /* Spaces rail: deep side rail with a selection fill on the current space. */
+  .spaces-toolbar,
+  #spacesToolbar {
+    background-color: var(--tb-deep) !important;
+    background-image: none !important;
+    border-inline-end: 1px solid var(--tb-line) !important;
+  }
+
+  .spaces-toolbar-button {
+    border-radius: 6px !important;
+    color: var(--tb-fg) !important;
+  }
+
+  .spaces-toolbar-button:hover:not(.current) {
+    background-color: var(--tb-hover-strong) !important;
+    color: var(--tb-bright-fg) !important;
+  }
+
+  .spaces-toolbar-button.current {
+    background-color: var(--tb-selection) !important;
+    color: var(--tb-bright-fg) !important;
+    box-shadow: inset 2px 0 var(--tb-blue) !important;
+  }
+
+  /* Tab strip: transparent idle tabs, pale hover, selection plus blue line. */
+  .tabmail-tab {
+    min-height: 30px !important;
+    color: var(--tb-fg) !important;
+  }
+
   .tabmail-tab .tab-background {
     margin-block: 2px !important;
-    border-radius: 4px !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    background-image: none !important;
     box-shadow: none !important;
   }
+
+  .tabmail-tab:hover .tab-background:not([selected]) {
+    background: var(--tb-hover) !important;
+  }
+
   .tabmail-tab[selected] .tab-background {
     background: var(--tb-selection) !important;
     background-image: none !important;
   }
-  .tabmail-tab .tab-line { block-size: 1px !important; margin-block-start: 0 !important; }
-  #folderPaneHeaderBar, #threadPaneHeaderBar { padding-block: 3px !important; }
-  #messageHeader { padding-block: 6px !important; }
 
-  #folderTree .container { border-radius: 0 !important; }
+  .tabmail-tab[selected] {
+    color: var(--tb-bright-fg) !important;
+  }
+
+  .tabmail-tab .tab-line {
+    block-size: 2px !important;
+    margin-block-start: 0 !important;
+    background-color: transparent !important;
+  }
+
+  .tabmail-tab[selected] .tab-line {
+    background-color: var(--tb-blue) !important;
+  }
+
+  .tabmail-tab .tab-close-button:hover {
+    background: var(--tb-hover-strong) !important;
+    border-radius: 4px !important;
+  }
+
+  /* Folder pane: deep sidebar, rounded rows, blue start marker when selected. */
+  #folderPane,
+  #folderPaneHeaderBar,
+  #folderPaneHeaderBar .sidebar-panel-header,
+  #folderTree {
+    background-color: var(--tb-deep) !important;
+    color: var(--tb-bright-fg) !important;
+    border-color: var(--tb-line) !important;
+  }
+
+  #folderPaneHeaderBar {
+    border-bottom: 1px solid var(--tb-line) !important;
+    padding-block: 3px !important;
+  }
+
+  #folderTree .container {
+    border-radius: 6px !important;
+    margin-inline: 4px !important;
+  }
+
+  #folderTree li:hover > .container {
+    background-color: var(--tb-hover-strong) !important;
+    color: var(--tb-bright-fg) !important;
+  }
+
+  #folderTree li.selected > .container,
+  #folderTree li[aria-selected="true"] > .container {
+    background: var(--tb-selection) !important;
+    color: var(--tb-bright-fg) !important;
+    box-shadow: inset 2px 0 var(--tb-blue) !important;
+    outline: none !important;
+  }
+
   #folderTree .icon {
     fill: transparent !important;
-    stroke: var(--tb-secondary) !important;
+    stroke: var(--tb-fg) !important;
   }
-  #folderTree li.selected > .container .icon { stroke: var(--tb-blue) !important; }
+
+  #folderTree li.selected > .container .icon {
+    stroke: var(--tb-blue) !important;
+  }
+
+  /* Thread pane: bg surface, hover rows, selected row with blue marker. */
+  #threadPane,
+  #threadPaneHeaderBar,
+  #threadTree {
+    background-color: var(--tb-bg) !important;
+    color: var(--tb-fg) !important;
+    border-color: var(--tb-line) !important;
+  }
+
+  #threadPaneHeaderBar {
+    border-bottom: 1px solid var(--tb-line) !important;
+    padding-block: 3px !important;
+  }
+
+  #quickFilterBar {
+    background-color: var(--tb-bg) !important;
+    color: var(--tb-fg) !important;
+    border-bottom: 1px solid var(--tb-line) !important;
+    padding-block: 4px !important;
+  }
+
   #threadTree .card-layout > td {
     background-color: var(--tb-bg) !important;
     border-color: transparent !important;
     border-bottom-color: var(--tb-line) !important;
     border-radius: 0 !important;
   }
+
   #threadTree .card-layout > td > .card-container {
     background: transparent !important;
     border: 0 !important;
     border-radius: 0 !important;
   }
-  #threadTree .card-layout.selected > td {
-    background-color: var(--tb-selection) !important;
-    box-shadow: inset 2px 0 var(--tb-blue) !important;
+
+  #threadTree .card-layout:hover:not(.selected) > td {
+    background-color: var(--tb-hover) !important;
   }
-  #threadTree .card-layout[data-properties~="unread"] {
-    --read-status-fill: var(--tb-blue) !important;
-    --read-status-stroke: var(--tb-blue) !important;
-  }
-  #folderTree li.selected > .container,
-  #folderTree li[aria-selected="true"] > .container {
-    background: var(--tb-selection) !important;
-    color: var(--tb-fg) !important;
-    box-shadow: inset 2px 0 var(--tb-blue) !important;
-    outline: none !important;
-  }
+
+  #threadTree .card-layout.selected > td,
   #threadTree tr.selected {
     background-color: var(--tb-selection) !important;
-    color: var(--tb-fg) !important;
+    color: var(--tb-bright-fg) !important;
     box-shadow: inset 2px 0 var(--tb-blue) !important;
     outline: none !important;
   }
+
   #threadTree tr.selected .card-container {
     background: transparent !important;
     color: inherit !important;
     box-shadow: none !important;
     border-color: var(--tb-line) !important;
   }
-  #spacesToolbar .spaces-toolbar-button.current {
-    background: var(--tb-selection) !important;
+
+  #threadTree .card-layout[data-properties~="unread"] {
+    --read-status-fill: var(--tb-green) !important;
+    --read-status-stroke: var(--tb-green) !important;
+  }
+
+  #threadTree .card-layout[data-properties~="unread"] .subject-line {
+    color: var(--tb-bright-fg) !important;
+    font-weight: 600 !important;
+  }
+
+  #threadTree .subject-line,
+  #threadTree .sender,
+  #threadTree .date {
+    color: inherit !important;
+  }
+
+  #threadTree .card-layout .date,
+  #threadTree .card-layout .sender {
     color: var(--tb-fg) !important;
+  }
+
+  /* Message pane and header: bg chrome around the untouched message body. */
+  #messagepanebox,
+  #messageBrowser,
+  #messageHeader,
+  #attachmentView,
+  #attachmentList {
+    background-color: var(--tb-bg) !important;
+    color: var(--tb-bright-fg) !important;
+    border-color: var(--tb-line) !important;
+  }
+
+  #messageHeader {
+    padding-block: 6px !important;
+    border-bottom: 1px solid var(--tb-line) !important;
+  }
+
+  #messageHeader .message-header-label {
+    color: var(--tb-fg) !important;
+  }
+
+  #messageHeader :is(.message-header-subject, .sender, .description, .message-header-address) {
+    color: var(--tb-bright-fg) !important;
+  }
+
+  #messageHeader .header-buttons-container toolbarbutton:hover,
+  #messageHeader .message-header-buttons-only-icons toolbarbutton:hover {
+    background-color: var(--tb-hover-strong) !important;
+    border-radius: 6px !important;
+  }
+
+  #attachmentList .attachment-item:hover,
+  #attachmentList .attachment-item[selected] {
+    background-color: var(--tb-selection) !important;
+    border-radius: var(--tb-radius-sm) !important;
+  }
+
+  #attachmentList .attachment-item[selected] {
     box-shadow: inset 2px 0 var(--tb-blue) !important;
+  }
+
+  /* Menus, context popups and panels share one surface card. */
+  menupopup,
+  panel,
+  tooltip {
+    --panel-background-color: var(--tb-surface) !important;
+    --panel-text-color: var(--tb-bright-fg) !important;
+    --panel-border-color: var(--tb-line-strong) !important;
+    --panel-border-radius: var(--tb-radius-lg) !important;
+    --panel-separator-color: var(--tb-line) !important;
+    --panel-background-color-dimmed: var(--tb-hover-strong) !important;
+    --panel-background-color-dimmed-further: var(--tb-selection) !important;
+    --panel-box-shadow: 0 12px 32px -16px var(--tb-shadow) !important;
+    color-scheme: dark !important;
+  }
+
+  menupopup::part(content),
+  panel::part(content) {
+    background: var(--tb-surface) !important;
+    color: var(--tb-bright-fg) !important;
+    border-color: var(--tb-line-strong) !important;
+    border-radius: var(--tb-radius-lg) !important;
+    box-shadow: 0 12px 32px -16px var(--tb-shadow) !important;
+  }
+
+  menupopup > :is(menu, menuitem) {
+    border-radius: 6px !important;
+    margin-inline: 4px !important;
+    color: var(--tb-bright-fg) !important;
+  }
+
+  menupopup > :is(menu, menuitem)[_moz-menuactive]:not([disabled]) {
+    background-color: var(--tb-selection) !important;
+    color: var(--tb-bright-fg) !important;
+  }
+
+  menupopup > :is(menu, menuitem)[disabled] {
+    color: var(--tb-muted) !important;
+  }
+
+  menupopup > menuseparator {
+    border-top: 1px solid var(--tb-line) !important;
+    border-bottom: none !important;
+  }
+
+  tooltip {
+    background-color: var(--tb-surface) !important;
+    color: var(--tb-bright-fg) !important;
+    border: 1px solid var(--tb-line-strong) !important;
+    border-radius: 6px !important;
+  }
+
+  /* Calendar/chat/account panes inherit the same chrome instead of GTK gray. */
+  #calendarPaneToolbar,
+  #calendar-task-tree,
+  #calendar-event-box,
+  #today-pane-panel,
+  #chat-toolbar,
+  #chat-titlebar,
+  #accountCentral {
+    background-color: var(--tb-bg) !important;
+    color: var(--tb-bright-fg) !important;
+    border-color: var(--tb-line) !important;
   }
 }

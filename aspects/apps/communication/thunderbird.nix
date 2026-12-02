@@ -11,6 +11,13 @@ let
     "muted"
     "border"
     "blue"
+    "green"
+    "orange"
+    "yellow"
+    "red"
+    "cyan"
+    "purple"
+    "black"
   ];
   chrome = pkgs.writeText "thunderbird-userChrome.css" (
     builtins.replaceStrings (map (role: "@${role}@") roles) (map (role: palette.${role}) roles) (
