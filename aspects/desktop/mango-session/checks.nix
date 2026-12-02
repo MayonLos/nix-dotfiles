@@ -288,26 +288,53 @@ in
         lockscreen = config["lockscreen"]
         want(lockscreen["enabled"] is True, "lockscreen must stay enabled")
         want(lockscreen["lock_before_suspend"] is True, "suspend must still lock")
+        want(
+            lockscreen["blur_intensity"] >= 0.7,
+            "lockscreen blur is weaker than the glass batch contract",
+        )
+        want(
+            lockscreen["tint_intensity"] >= 0.4,
+            "lockscreen One Dark tint is too weak to keep the glass neutral",
+        )
         for behavior in ("lock", "screen-off"):
             want(
                 config["idle"]["behavior"][behavior]["enabled"] is False,
                 f"timed idle {behavior} must stay disabled",
             )
+        # Glass batch: the bar is no longer fully transparent (text contrast
+        # must not depend on the wallpaper), panels use Noctalia's readable
+        # `soft` translucency, and notification/OSD cards stay above the text
+        # contrast floor even over a white client. The lower bound is a
+        # contrast contract, not taste: below ~0.88 body text on the composited
+        # fill approaches the 4.5:1 secondary floor under bright content.
         want(
-            config["notification"]["background_opacity"] == 0.97,
-            "notification opacity drifted from the visual contract",
+            0.88 <= config["notification"]["background_opacity"] <= 0.92,
+            "notification opacity left the readable frosted range 0.88-0.92",
         )
         want(
-            config["osd"]["background_opacity"] == 0.95,
-            "OSD opacity drifted from the visual contract",
+            0.88 <= config["osd"]["background_opacity"] <= 0.92,
+            "OSD opacity left the readable frosted range 0.88-0.92",
         )
         want(
-            config["bar"]["main"]["thickness"] == 30,
-            "bar thickness drifted from the 30px contract",
+            0.75 <= config["bar"]["main"]["background_opacity"] <= 0.82,
+            "bar background opacity left the readable glass range 0.75-0.82",
         )
         want(
-            config["bar"]["main"]["background_opacity"] == 0.0,
-            "bar must stay fully transparent (visual.md top-bar decision)",
+            config["bar"]["main"]["compositor_blur"] is True,
+            "bar must publish a compositor blur region",
+        )
+        want(config["bar"]["main"]["shadow"] is True, "bar must cast the shell shadow")
+        want(
+            config["shell"]["corner_radius_scale"] >= 1.0,
+            "corner_radius_scale was flattened below the shell design ratio",
+        )
+        want(
+            config["shell"]["panel"]["transparency_mode"] == "soft",
+            "floating panels must use the soft translucency readable without compositor blur",
+        )
+        want(
+            config["shell"]["shadow"]["alpha"] >= 0.55,
+            "shell shadow alpha was dulled below the layered-surface contract",
         )
 
         want(
@@ -401,6 +428,50 @@ in
         want(
             settings.get("width") == "1020" and settings.get("height") == "900",
             "Noctalia Settings window must float at 1020x900",
+        )
+
+        # Mango-side glass/blur contract: the bar is the only layer surface
+        # allowed to blur, and only because it reserves its height (so the
+        # optimized wallpaper cache is really what sits behind it). Layer rules
+        # apply in file order with the last match winning, so the catch-all
+        # must come first and the bar override second.
+        with open(os.environ["MANGO_CONFIG"], "r", encoding="utf-8") as fh:
+            mango_conf = {}
+            layer_rules = []
+            for line in fh:
+                key, sep, value = line.partition("=")
+                if not sep:
+                    continue
+                key = key.strip()
+                value = value.strip()
+                if key == "layer_rule":
+                    layer_rules.append(value)
+                else:
+                    mango_conf[key] = value
+        for key, expected in (
+            ("blur", "1"),
+            ("blur_layer", "1"),
+            ("blur_optimized", "1"),
+            ("blur_params_radius", "7"),
+            ("blur_params_num_passes", "2"),
+            ("layer_animations", "0"),
+            ("layer_shadows", "0"),
+        ):
+            want(
+                mango_conf.get(key) == expected,
+                f"Mango {key} is {mango_conf.get(key)!r}, expected {expected!r} for the glass contract",
+            )
+        want(bool(layer_rules), "Mango layer rule table is empty")
+        want(
+            layer_rules[0] == "layer_name:.*,no_blur:1",
+            "catch-all layer rule must keep every Noctalia surface blurred off",
+        )
+        want(
+            any(
+                rule == "layer_name:^noctalia-bar-.*$,no_blur:0"
+                for rule in layer_rules[1:]
+            ),
+            "Mango has no no_blur:0 override for the Noctalia bar layer",
         )
 
         # Local Noctalia plugin restoring the mangobar-era minimized-client

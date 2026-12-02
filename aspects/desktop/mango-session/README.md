@@ -49,11 +49,16 @@ its own OSD.
 The compositor keeps the repository's flat, low-contrast look: 2px border (One
 Dark border token when unfocused, blue when focused) and 16px radius, kept for
 a single tiled window and floating windows alike; only monocle drops
-border/radius/gaps. No compositor blur beyond the Mango blur level, and the
-leftover window rules only for real app quirks (virt-manager, dialogs,
-scratchpads, mark-shot overlays). The top bar is Noctalia's 30px fully
-transparent bar with workspaces/window title/CPU/MEM/clock from the shared
-configuration.
+border/radius/gaps. The leftover window rules only cover real app quirks
+(virt-manager, dialogs, scratchpads, mark-shot overlays). Mango's layer blur
+(`blur_layer = 1`, radius 7, 2 passes) is scoped by the layer rule table to the
+Noctalia bar only; every other Noctalia surface keeps `no_blur:1` because the
+optimized wallpaper cache would replace the client behind a translucent card
+with blurred wallpaper. Mango layer animations and layer shadows stay off:
+Noctalia animates its own surfaces, and compositor shadows would ignore the
+per-panel radius and leave an opaque fringe. The top bar is Noctalia's 30px
+glass strip (`background_opacity = 0.78`) with workspaces/window
+title/CPU/MEM/clock from the shared configuration.
 
 ## Removing this feature
 

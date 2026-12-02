@@ -41,8 +41,16 @@ works for the session.
   System tab shows those panels as unavailable, the same trade-off already
   accepted for the GPU panels.
 - Animations follow `palette.reducedMotion`.
-- Bar remains 30px, fully transparent, One Dark palette v2; the same widgets
-  serve the Mango session. The palette maps `on_surface`/`on_surface_variant` to
+- Bar remains 30px, One Dark palette v2; the same widgets serve the Mango
+  session. It is a restrained glass strip: `background_opacity = 0.78` with the
+  shell down-shadow, and Mango's `blur_layer` blurs only the `noctalia-bar-*`
+  layer because the bar reserves its height (the optimized wallpaper cache is
+  the correct backdrop there). `compositor_blur = true` is future-proofing: the
+  pinned Mango has no ext-background-effect-v1, so the shell cannot publish a
+  blur region. Floating panels use `transparency_mode = "soft"` (0.80 panel,
+  0.88 cards), notifications and the OSD 0.90, all with the 1px neutral border;
+  `glass` is not used because those surfaces cannot be blurred under Mango.
+  The palette maps `on_surface`/`on_surface_variant` to
   the `brightFg`/`fg` text roles, workspace tags use `on_surface` (Noctalia
   dims unoccupied tags) with the focused tag using the `blue` token, and the
   clock shows `%m月%d日 %H:%M`. The active-window title keeps Noctalia's

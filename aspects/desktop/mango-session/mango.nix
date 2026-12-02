@@ -161,22 +161,27 @@ in
       focus_on_activate = 0;
       warp_cursor = 1;
 
-      # Pinned Mango 0.19.7 has no ext-background-effect-v1, so blur is
-      # per-surface: the window rules below opt kitty and scratchpads in, and
-      # the layer rules disable it for the transparent bar and opaque popups.
+      # Pinned Mango 0.19.7 has no ext-background-effect-v1, so Noctalia's
+      # `compositor_blur` cannot request blur; layer blur is Mango's own
+      # `blur_layer` path (scenefx), gated per namespace by `layer_rule`.
       blur = 1;
       blur_layer = 1;
       blur_optimized = 1;
-      blur_params_radius = 5;
+      # Radius is nearly free in the dual-Kawase shader (same tap count); the
+      # pass count is the cost multiplier on this Intel iGPU. 7/2 smooths the
+      # glass bar and translucent kitty windows without adding a blur level.
+      blur_params_radius = 7;
       blur_params_num_passes = 2;
-      # Layer surfaces here do not animate themselves, so a compositor-side
-      # layer animation would only add a second transition.
+      # Noctalia animates and shadows its own surfaces (upstream's Mango guide
+      # asks for the same split). A compositor-side layer animation would add
+      # a second transition, and Mango layer shadows are a rectangle that both
+      # ignores Noctalia's per-panel radius and leaves an opaque fringe once a
+      # layer blur is enabled, so both stay off.
       layer_animations = 0;
       shadows = 1;
       layer_shadows = 0;
       # Tiled windows use the border. Floating windows get a soft drop so
-      # dialogs lift off the tiled surface. Layer shadows stay off: combined
-      # with layer blur they leave an opaque fringe.
+      # dialogs lift off the tiled surface.
       shadow_only_floating = 1;
       shadows_size = 18;
       shadows_blur = 32;
@@ -388,11 +393,16 @@ in
       snap_distance = 16;
 
       # Noctalia owns every layer surface (bar, panels, OSD, notifications,
-      # lock). The bar is fully transparent and no layer surface should pay
-      # for an extra compositor blur pass; Noctalia publishes its own blur
-      # regions for the surfaces that want one.
+      # lock). The bar is a low-opacity glass strip and the only layer that
+      # takes a compositor blur: it reserves its height, so with
+      # blur_optimized=1 the cached wallpaper is exactly what sits behind it.
+      # Panels, OSD and notification cards stay no_blur:1 because the same
+      # optimized cache would show blurred wallpaper instead of the client
+      # behind a translucent card (the gray cast measured on 2026-10-31), and
+      # panels are only softly translucent in Noctalia's `soft` mode.
       layer_rule = [
         "layer_name:.*,no_blur:1"
+        "layer_name:^noctalia-bar-.*$,no_blur:0"
       ];
 
       # Single rule owner. Keep app destinations opt-in to preserve current tags.
