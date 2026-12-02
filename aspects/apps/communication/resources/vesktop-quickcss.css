@@ -1,0 +1,141 @@
+/* One Dark for Vesktop, injected through Vencord's QuickCSS slot.
+ *
+ * Vencord appends this stylesheet after Discord's own sheets, so declarations
+ * with the same specificity replace Discord's theme values. Both the current
+ * design tokens (-background-base-*, -text-default, -border-*) and the older
+ * aliases Discord still ships are mapped; unknown tokens keep Discord's dark
+ * defaults instead of being guessed.
+ *
+ * Palette colors are substituted at build time from onedark.nix; no literal
+ * color is maintained here.
+ */
+:root,
+.theme-dark,
+.theme-light {
+  /* Base surfaces. Discord stacks the lowest/base/surface levels bottom-up. */
+  --background-base-lowest: @deep@;
+  --background-base-lower: @bg@;
+  --background-base-low: @surface@;
+  --background-primary: @bg@;
+  --background-primary-alt: @deep@;
+  --background-secondary: @deep@;
+  --background-secondary-alt: @surface@;
+  --background-tertiary: @deep@;
+  --background-accent: @surface@;
+  --background-floating: @surface@;
+  --background-nested-floating: @surface@;
+  --background-mod-subtle: @selection@;
+  --background-mod-normal: @selection@;
+  --background-mod-strong: @selection@;
+  --background-modifier-hover: @selection@;
+  --background-modifier-active: @selection@;
+  --background-modifier-selected: @selection@;
+  --background-modifier-accent: @selection@;
+  --background-modifier-border: @border@;
+  --background-modifier-form-field: @deep@;
+  --background-modifier-form-field-highlighted: @selection@;
+  --background-modifier-box-shadow: @black@;
+  --background-modifier-cover: @black@;
+  --card-background-default: @surface@;
+  --card-secondary-bg: @deep@;
+  --input-background-default: @deep@;
+  --modal-background: @surface@;
+  --modal-footer-background: @bg@;
+  --channeltextarea-background: @surface@;
+  --message-background-hover: @selection@;
+  --activity-card-background: @deep@;
+  --user-profile-background-hover: @selection@;
+  --user-profile-border: @border@;
+
+  /* Text and icons. Body copy is brightFg/fg; muted stays secondary only. */
+  --text-default: @brightFg@;
+  --text-strong: @brightFg@;
+  --text-normal: @brightFg@;
+  --text-muted: @fg@;
+  --text-subtle: @muted@;
+  --text-link: @blue@;
+  --text-brand: @blue@;
+  --header-primary: @brightFg@;
+  --header-secondary: @fg@;
+  --channels-default: @fg@;
+  --channel-icon: @fg@;
+  --interactive-normal: @fg@;
+  --interactive-hover: @brightFg@;
+  --interactive-active: @brightFg@;
+  --interactive-muted: @muted@;
+  --interactive-icon-default: @fg@;
+  --interactive-icon-hover: @brightFg@;
+  --interactive-icon-active: @brightFg@;
+  --icon-muted: @muted@;
+
+  /* Delimiters. Border is a divider token and never carries reading text. */
+  --border-subtle: @selection@;
+  --border-muted: @selection@;
+  --border-normal: @border@;
+  --border-strong: @border@;
+  --border-focus: @blue@;
+  --input-border-default: @border@;
+
+  /* Status and feedback: strong hues only for small marks; text stays light. */
+  --status-positive: @green@;
+  --status-online: @green@;
+  --color-online: @green@;
+  --status-danger: @red@;
+  --text-danger: @red@;
+  --status-warning: @yellow@;
+  --icon-status-idle: @yellow@;
+  --icon-status-offline: @muted@;
+  --color-voice: @green@;
+  --text-feedback-positive: @green@;
+  --text-feedback-warning: @yellow@;
+  --text-feedback-critical: @red@;
+  --icon-feedback-positive: @green@;
+  --icon-feedback-warning: @yellow@;
+  --icon-feedback-critical: @red@;
+
+  /* Scrollbars follow the shared track/thumb/active roles. */
+  --scrollbar-thin-thumb: @border@;
+  --scrollbar-thin-track: transparent;
+  --scrollbar-auto-thumb: @border@;
+  --scrollbar-auto-track: transparent;
+  --scrollbar-auto-scrollbar-color-thumb: @border@;
+  --scrollbar-auto-scrollbar-color-track: @deep@;
+
+  /* Primary controls use the focus blue with dark text; hover keeps the same
+   * tone so no second accent hue is introduced. */
+  --brand-experiment: @blue@;
+  --brand-500: @blue@;
+  --control-primary-background-default: @blue@;
+  --control-primary-background-hover: @blue@;
+  --control-primary-border-default: @blue@;
+  --control-primary-border-hover: @blue@;
+  --control-primary-text-default: @deep@;
+  --control-primary-text-hover: @deep@;
+  --control-critical-primary-background-default: @red@;
+  --control-critical-primary-background-hover: @red@;
+  --control-critical-primary-border-default: @red@;
+  --control-critical-primary-border-hover: @red@;
+  --control-critical-primary-text-default: @deep@;
+  --control-critical-primary-text-hover: @deep@;
+  --control-secondary-background-default: @surface@;
+  --control-secondary-background-hover: @selection@;
+  --control-secondary-border-default: @border@;
+  --control-secondary-border-hover: @border@;
+  --control-secondary-text-default: @brightFg@;
+  --control-secondary-text-hover: @brightFg@;
+  --control-overlay-primary-background-default: @surface@;
+  --control-overlay-primary-background-hover: @selection@;
+  --control-overlay-primary-border-default: @border@;
+  --control-overlay-primary-border-hover: @border@;
+  --control-overlay-primary-text-default: @brightFg@;
+  --control-overlay-primary-text-hover: @brightFg@;
+  --control-icon-only-background-active: @selection@;
+  --control-icon-only-background-hover: @selection@;
+  --control-icon-only-border-active: transparent;
+  --control-icon-only-border-hover: transparent;
+  --control-icon-only-icon-default: @fg@;
+  --control-icon-only-icon-hover: @brightFg@;
+
+  /* Code blocks use the shared monospace face instead of Discord's default. */
+  --font-code: "@mono@", ui-monospace, monospace;
+}
