@@ -81,7 +81,9 @@ in
       # not fall back to rm when the trash command fails.
       use_trash = "yes";
       animation_duration = if palette != null && (palette.reducedMotion or false) then 0 else 100;
-      border_radius = 8;
+      # A slightly larger radius than upstream's 4 keeps the floating rail and
+      # menus in the same shape family as the desktop's floating surfaces.
+      border_radius = 10;
       timeline_style = "line";
       timeline_line_width = 2;
       timeline_size = 28;
@@ -104,7 +106,9 @@ in
     // lib.optionalAttrs (palette != null) {
       # The bounded uosc theme adaptation separates selection from the
       # foreground used by icons/progress, keeping both readable.
-      color = "selection=${color "selection"},foreground=${color "brightFg"},foreground_text=${color "deep"},background=${color "bg"},background_text=${color "brightFg"},curtain=${color "black"},success=${color "green"},error=${color "red"},match=${color "blue"},heatmap=${color "cyan"}";
+      # `surface`/`border` are local keys consumed by resources/compact-uosc.py;
+      # the rest are uosc's documented color roles.
+      color = "selection=${color "selection"},surface=${color "surface"},border=${color "border"},foreground=${color "brightFg"},foreground_text=${color "deep"},background=${color "surface"},background_text=${color "brightFg"},curtain=${color "black"},success=${color "green"},error=${color "red"},match=${color "blue"},heatmap=${color "cyan"}";
       opacity = "menu=1,submenu=1,title=1,tooltip=1,curtain=0.32";
     };
 

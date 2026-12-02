@@ -56,6 +56,16 @@ in
       scroll-step = 30;
       scroll-full-overlap = 0.15;
       zoom-step = 5;
+    }
+    // lib.optionalAttrs (palette != null) {
+      # The palette file owns the main surfaces; these four options cover the
+      # loading page and PDF signature badges, which zathura keeps outside its
+      # themeable surface set. They stay in the One Dark palette instead of the
+      # user's zathurarc so the colors keep one source.
+      render-loading-bg = palette.deep;
+      render-loading-fg = palette.fg;
+      signature-success-color = palette.green;
+      signature-error-color = palette.red;
     };
   };
 

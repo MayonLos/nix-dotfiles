@@ -60,12 +60,23 @@ replace(
 replace(
     "elements/Timeline.lua",
     "\t-- Progress\n\tlocal function draw_progress()",
-    """\t-- One background for the native timeline and native buttons.
+    """\t-- One raised surface for the native timeline and its buttons. A one
+	-- pixel neutral edge is drawn behind it so the rail reads as a layer above
+	-- the video, matching the desktop floating-surface contract. Both colors
+	-- are optional so a profile without a palette still gets upstream dark.
 	if options.compact_rail then
 		local margin = round(options.controls_margin * state.scale)
-		ass:rect(margin - 6 * state.scale, self.by - self.size - 4 * state.scale,
-			display.width - margin + 6 * state.scale, self.by + 4 * state.scale,
-			{color = bg, opacity = visibility * 0.94, radius = state.radius})
+		local scale = state.scale
+		local ax = margin - 6 * scale
+		local ay = self.by - self.size - 4 * scale
+		local bx = display.width - margin + 6 * scale
+		local by = self.by + 4 * scale
+		local radius = state.radius
+		ass:rect(ax - scale, ay - scale, bx + scale, by + scale,
+			{color = config.color.border or config.color.selection or fg,
+				opacity = visibility * 0.94, radius = radius + scale})
+		ass:rect(ax, ay, bx, by,
+			{color = config.color.surface or bg, opacity = visibility * 0.94, radius = radius})
 	end
 
 	-- Progress
