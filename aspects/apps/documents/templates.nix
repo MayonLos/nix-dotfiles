@@ -138,6 +138,19 @@ in
       --scrollbar-thumb-bg: ${palette.border};
       --scrollbar-active-thumb-bg: ${palette.blue};
 
+      /* Surfaces the core chrome draws outside the vault snippets. */
+      --ribbon-background: ${palette.deep};
+      --ribbon-background-collapsed: ${palette.deep};
+      --status-bar-border-color: ${palette.border};
+      --titlebar-border-color: ${palette.border};
+      --tab-container-background: ${palette.deep};
+      --tab-outline-color: ${palette.border};
+      --canvas-background: ${palette.deep};
+      --canvas-dot-pattern: ${palette.selection};
+      --table-border-color: ${palette.border};
+      --table-header-background: ${palette.surface};
+      --table-row-background-hover: ${palette.selection};
+
       --h1-color: ${palette.brightFg};
       --h2-color: ${palette.brightFg};
       --h3-color: ${palette.fg};

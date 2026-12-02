@@ -126,6 +126,17 @@ class ObsidianThemeTest(unittest.TestCase):
         self.assertIn("inset 0 -1px var(--vault-blue)", css)
         self.assertIn(".workspace-split.mod-left-split", css)
         self.assertIn(".workspace-split.mod-right-split", css)
+        # The quiet trial covers the remaining reading surfaces with palette
+        # variables only; it must not hide navigation or hard-code colors.
+        for selector in (
+            ".nav-file-title.is-active",
+            ".markdown-rendered pre",
+            ".markdown-rendered blockquote",
+            ".callout",
+            "::-webkit-scrollbar-thumb",
+            ".markdown-rendered th",
+        ):
+            self.assertIn(selector, css)
         self.assertNotIn("display: none", css)
         self.assertNotIn("#", css)
 
