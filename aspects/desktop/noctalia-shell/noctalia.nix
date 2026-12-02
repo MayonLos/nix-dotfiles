@@ -332,29 +332,24 @@ in
       main = {
         position = "top";
         layer = "top";
-        thickness = 30;
-        # Floating capsule bar. The earlier full-width glass strip plus a
+        thickness = 34;
+        # Floating single-pill bar. The earlier full-width glass strip plus a
         # Mango `blur_layer` region showed an abrupt blurred rectangle under
-        # the bar (user feedback 2026-12-02), so the bar surface itself is now
-        # transparent and every widget grouping (workspaces, active window,
-        # status, clock) is a 0.94 surface_container capsule on the sharp
-        # wallpaper. No compositor blur, no layer blur, no drop shadow: the
-        # 6px/24px margins and capsule radius carry the shape, so there is no
-        # rectangular blur boundary left anywhere.
-        background_opacity = 0.0;
+        # the bar (user feedback 2026-12-02), and the follow-up capsule split
+        # felt too fragmented. One 34px-high rounded pill with 200px end
+        # margins and 6px top margin carries every widget on the sharp
+        # wallpaper: no compositor/layer blur, no capsules, no drop shadow,
+        # only a 1px outline over the 0.94 One Dark surface.
+        background_opacity = 0.94;
         compositor_blur = false;
         border = "outline_variant";
-        border_width = 0.0;
+        border_width = 1.0;
         shadow = false;
-        radius = 12;
-        margin_ends = 24;
+        radius = 17;
+        margin_ends = 200;
         margin_edge = 6;
-        capsule = true;
-        capsule_fill = "surface_container";
-        capsule_opacity = 0.94;
-        capsule_radius = 8.0;
-        padding = 14;
-        widget_spacing = 8;
+        padding = 16;
+        widget_spacing = 10;
         font_scale = 0.94;
         font_weight = 500;
         reserve_space = true;
