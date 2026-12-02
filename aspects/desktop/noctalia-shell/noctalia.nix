@@ -333,29 +333,31 @@ in
         position = "top";
         layer = "top";
         thickness = 30;
-        # Restrained glass strip: the bar keeps a low-opacity One Dark surface
-        # instead of being fully transparent, so text contrast no longer
-        # depends on every wallpaper having a dark top band. `compositor_blur`
-        # only publishes an ext-background-effect-v1 region; pinned Mango
-        # 0.19.7 has no such protocol, so the visible blur is Mango's own
-        # `blur_layer` rule for `noctalia-bar-*` (see mango-session/mango.nix).
-        # The bar reserves its height, so the optimized wallpaper blur behind
-        # it is always the correct backdrop.
-        background_opacity = 0.78;
-        compositor_blur = true;
+        # Floating capsule bar. The earlier full-width glass strip plus a
+        # Mango `blur_layer` region showed an abrupt blurred rectangle under
+        # the bar (user feedback 2026-12-02), so the bar surface itself is now
+        # transparent and every widget grouping (workspaces, active window,
+        # status, clock) is a 0.94 surface_container capsule on the sharp
+        # wallpaper. No compositor blur, no layer blur, no drop shadow: the
+        # 6px/24px margins and capsule radius carry the shape, so there is no
+        # rectangular blur boundary left anywhere.
+        background_opacity = 0.0;
+        compositor_blur = false;
+        border = "outline_variant";
         border_width = 0.0;
-        # Noctalia draws its own down-shadow so the translucent strip still
-        # separates from the wallpaper; Mango layer shadows stay off.
-        shadow = true;
-        radius = 0;
-        margin_ends = 0;
-        margin_edge = 0;
+        shadow = false;
+        radius = 12;
+        margin_ends = 24;
+        margin_edge = 6;
+        capsule = true;
+        capsule_fill = "surface_container";
+        capsule_opacity = 0.94;
+        capsule_radius = 8.0;
         padding = 14;
         widget_spacing = 8;
         font_scale = 0.94;
         font_weight = 500;
         reserve_space = true;
-        capsule = false;
         show_tooltip = true;
         start = [
           "workspaces"

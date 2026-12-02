@@ -59,7 +59,7 @@ checks: [palette-contrast, palette-invariants, gtk-qt-theme, unified-noctalia-se
 | 间距 内 / 外 | 10 / 16。单个平铺窗口同样保留（`smart_gaps = 0`），只有 monocle 去掉间距 | `mango.nix` |
 | 动画 开 / 关 / 移动 / tag / 焦点 | 220 / 180 / 180 / 280 / 120 ms。开合都是 zoom，起止比例 0.92。开窗透明度从 0 到 1，关窗从 1 到 0。工作区切换是横向滑入。焦点时长只插值边框和 dim | `mango.nix` |
 | 非焦点 | 不透明，dim 为 black 的 0x18。浮动窗阴影 size 18、blur 32、下移 10 | `mango.nix` |
-| 顶栏 | Noctalia 高 30、贴顶、圆角 0，**克制玻璃条**：`background_opacity` 0.78 的 surface 底 + 下拉阴影（`shell.shadow` alpha 0.55 按 0.78 缩放），Mango `blur_layer` 只对该层开模糊；左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权，靠颜色层级区分、无下划线）、最小化计数（`hideclients` 插件，eye-off + 数量，muted，0 时隐藏）与窗口标题（沿用 Noctalia `active_window` 的 80/260 px 像素上限，不按字符截断）；右侧托盘、网络、电池、CPU/MEM、通知、控制中心与 `%m月%d日 %H:%M` 时钟 | `noctalia-shell/noctalia.nix` |
+| 顶栏 | Noctalia 高 30，**悬浮胶囊栏**：`background_opacity` 0.0（整条透明）、`capsule=true`、`surface_container` 胶囊、`capsule_opacity` 0.94、胶囊圆角 8，`margin_edge` 6 / `margin_ends` 24，无阴影、无描边、无 blur 区域；左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权，靠颜色层级区分、无下划线）、最小化计数（`hideclients` 插件，eye-off + 数量，muted，0 时隐藏）与窗口标题（沿用 Noctalia `active_window` 的 80/260 px 像素上限，不按字符截断）；右侧托盘、网络、电池、CPU/MEM、通知、控制中心与 `%m月%d日 %H:%M` 时钟，各成独立胶囊 | `noctalia-shell/noctalia.nix` |
 | 搜索 | Noctalia launcher 面板居中，不画应用图标；`Alt+Space` | `noctalia-shell/noctalia.nix` |
 | 面板 | Noctalia 浮动/附着面板统一 `transparency_mode = "soft"`（Mango 下拿不到 shell 合成器模糊，所以不用 `glass`）：浮动面板底 0.80、卡片 0.88，1 px outline、阴影开启；`corner_radius_scale` 1.0，`shell.shadow` alpha 0.55、向下 | `noctalia-shell/noctalia.nix` |
 | 通知 | Noctalia 通知卡片：右上、`background_opacity` 0.90、1 px 边框、不显示倒计时进度线（否则整条边框会被强调色覆盖）；可见条数由屏幕空间决定（未设 `max_visible`） | `noctalia-shell/noctalia.nix` |
@@ -82,11 +82,11 @@ Rust TUI（`packages/mayon-tui` 与 `bilitui`）共用 `packages/mayon-tui/crate
 
 ## 顶栏与面板材质
 
-顶栏从“完全透明、依赖壁纸顶部足够暗”改为克制的玻璃条：`background_opacity` 0.78 的 surface 底、Noctalia 下拉阴影（`shell.shadow` alpha 0.55 按不透明度缩放）、Mango 只对该层开 `blur_layer`。0.78 是可读性下限：正文 brightFg 压 0.78 的 surface 后再压纯白壁纸约 4.9:1（≥4.5 次级文字门槛），压中灰壁纸约 7.7:1；更低的 0.72 在纯白壁纸上只有约 4.1:1，因此不采用。极亮壁纸下次级标签（fg）仍可能低于 4.5，这是与“完全透明”同类但明显减轻的已知代价。浮层保持更高的可读性：Mango 0.19.7 没有 ext-background-effect-v1，Noctalia 无法为它们发布模糊区域，所以浮动面板用 `soft`（面板 0.80、卡片 0.88），通知/OSD 卡片 0.90，并全部保留 1 px 中性描边和 shell 阴影。
+顶栏是**悬浮胶囊栏**而不是横贯全屏的玻璃条：整条 surface 透明（`background_opacity=0.0`），每个 widget 分组（workspaces/hideclients、active_window、状态、时钟）各自渲染为 `surface_container` 胶囊，`capsule_opacity` 0.94、胶囊圆角 8，`margin_edge` 6、`margin_ends` 24，无投影、无描边、无 composer/layer blur。0.94 的胶囊保证正文 brightFg 在纯白壁纸附近仍远高于 7:1、次级 fg 高于 4.5:1；胶囊之间露出的壁纸是清晰的，所以不存在此前的“矩形模糊带”。浮层保持原有可读性：Mango 0.19.7 没有 ext-background-effect-v1，Noctalia 无法为它们发布模糊区域，所以浮动面板用 `soft`（面板 0.80、卡片 0.88），通知/OSD 卡片 0.90，并全部保留 1 px 中性描边和 shell 阴影。
 
 ## 模糊
 
-Mango 的 `blur_optimized = 1` 缓存壁纸作为模糊底。顶栏预留高度（`reserve_space`），其后只有壁纸，所以顶栏用优化模糊既正确又便宜：`layer_rule` 先给所有 layer 面设 `no_blur:1`，再给 `^noctalia-bar-.*$` 设 `no_blur:0`（规则按顺序应用，后匹配覆盖前匹配）。面板/OSD/通知保持 `no_blur:1`：半透明卡片再叠加优化壁纸模糊会把卡片后的窗口内容换成模糊壁纸、底色发灰（2026-10-31 实机确认），而它们只降到 0.90 或 `soft` 的 0.80/0.88，不需要合成器 pass。Noctalia 的 `compositor_blur = true` 只发布 ext-background-effect-v1 区域，Mango 0.19.7 没有该协议，所以实际顶栏模糊来自 Mango 自己的 `blur_layer`；该字段保留是为了将来换到支持该协议的合成器。
+Mango 只对选中的透明客户端窗口（kitty 与终端/scratchpad 家族）开模糊；Noctalia 的所有 layer 面（顶栏、面板、OSD、通知、锁屏）都是 `no_blur:1`。此前的例外（`^noctalia-bar-.*$,no_blur:0`）会在栏下留下与模糊底缓存范围不一致的矩形边界，已随顶栏改为胶囊栏撤掉；`blur_layer`/`blur_optimized` 保留给未来的 layer 需求，但当前没有 layer 消费者。Noctalia 的 `compositor_blur` 设回 `false`，因为 Mango 0.19.7 没有 ext-background-effect-v1。
 
 Mango 模糊参数取 `blur_params_radius = 7`、`blur_params_num_passes = 2`：radius 只改采样偏移、不增加 tap 数，几乎免费；pass 数才是核显（本机 eDP 由 Intel iGPU 驱动）的成本乘数，所以从 2 不再升到 3；kitty 等透明窗口复用同一套参数。壁纸由 Noctalia 绘制，layer 壁纸面自身仍按 `no_blur:1` 不参与 Mango 层模糊。
 

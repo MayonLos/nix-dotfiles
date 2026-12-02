@@ -161,15 +161,17 @@ in
       focus_on_activate = 0;
       warp_cursor = 1;
 
-      # Pinned Mango 0.19.7 has no ext-background-effect-v1, so Noctalia's
-      # `compositor_blur` cannot request blur; layer blur is Mango's own
-      # `blur_layer` path (scenefx), gated per namespace by `layer_rule`.
+      # Blur is only for selected translucent client windows (kitty and the
+      # terminal/scratchpad family). Noctalia layer surfaces stay sharp: the
+      # earlier bar layer blur produced an abrupt blurred rectangle under the
+      # bar, so Noctalia now requests no compositor blur and Mango keeps every
+      # layer surface at no_blur:1.
       blur = 1;
       blur_layer = 1;
       blur_optimized = 1;
       # Radius is nearly free in the dual-Kawase shader (same tap count); the
       # pass count is the cost multiplier on this Intel iGPU. 7/2 smooths the
-      # glass bar and translucent kitty windows without adding a blur level.
+      # translucent kitty windows without adding a third blur level.
       blur_params_radius = 7;
       blur_params_num_passes = 2;
       # Noctalia animates and shadows its own surfaces (upstream's Mango guide
@@ -393,16 +395,13 @@ in
       snap_distance = 16;
 
       # Noctalia owns every layer surface (bar, panels, OSD, notifications,
-      # lock). The bar is a low-opacity glass strip and the only layer that
-      # takes a compositor blur: it reserves its height, so with
-      # blur_optimized=1 the cached wallpaper is exactly what sits behind it.
-      # Panels, OSD and notification cards stay no_blur:1 because the same
-      # optimized cache would show blurred wallpaper instead of the client
-      # behind a translucent card (the gray cast measured on 2026-10-31), and
-      # panels are only softly translucent in Noctalia's `soft` mode.
+      # lock) and none of them is blurred. Allowing the optimized wallpaper
+      # cache behind the bar produced a visible blurred rectangle with a hard
+      # edge under it (user feedback 2026-12-02); the bar is now a crisp
+      # floating island with its own opaque-enough fill and outline, so the
+      # compositor must not add a blur region for any layer surface.
       layer_rule = [
         "layer_name:.*,no_blur:1"
-        "layer_name:^noctalia-bar-.*$,no_blur:0"
       ];
 
       # Single rule owner. Keep app destinations opt-in to preserve current tags.

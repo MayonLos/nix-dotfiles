@@ -697,13 +697,13 @@ def test_bar_transparency(ctx: Ctx) -> Result:
         "surface_fill_pixels": fill_count,
         "surface_fill_ratio": round(fill_ratio, 5),
         "palette_ink": ink,
-        "expected": "glass bar: translucent One Dark surface over the blurred wallpaper, readable palette text",
+        "expected": "floating capsule bar: transparent strip surface, surface_container widget capsules, no blur, readable palette text",
     }
     problems: list[str] = []
-    # The bar is now a 0.78-opacity One Dark glass strip over the blurred
-    # wallpaper, so a uniform row is expected and a strict "no surface fill"
-    # assertion no longer describes the design. Keep an upper guard against a
-    # fully solid band and require real text ink; fill_ratio stays diagnostic.
+    # The bar is a transparent strip of floating capsules with no blur, so
+    # the old uniform-row assumption does not apply. Keep an upper guard
+    # against a fully solid band and require real text ink; fill_ratio stays
+    # diagnostic only.
     if max_mode >= 0.995:
         problems.append(f"bar 区域接近纯色填充（行主色 {max_mode:.2f}），玻璃材质可能退化为实心")
     if total_ink < 200:
@@ -711,13 +711,13 @@ def test_bar_transparency(ctx: Ctx) -> Result:
     if problems:
         return Result.failed(
             "; ".join(problems),
-            expected="玻璃 bar：非纯色填充、有 palette 文字像素（半透明 surface + layer blur）",
+            expected="胶囊栏 bar：非纯色整条、有 palette 文字像素（透明底 + 胶囊、无 blur）",
             observed=json.dumps(data, ensure_ascii=False),
             data=data,
             artifacts=[str(ctx.artifact("bar", "bar-full.png"))],
         )
     return Result.passed(
-        f"顶栏玻璃（行主色占比 max {max_mode:.2f}，surface 填充 {fill_ratio:.3%} 仅诊断），"
+        f"顶栏胶囊栏（行主色占比 max {max_mode:.2f}，surface 填充 {fill_ratio:.3%} 仅诊断），"
         f"palette 文字像素 {total_ink}；摸黑按 no_blur 配置见 bar-config",
         data=data,
         artifacts=[str(ctx.artifact("bar", "bar-full.png"))],
