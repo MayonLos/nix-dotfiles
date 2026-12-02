@@ -13,7 +13,9 @@ function M.apply(ctx)
 	set("MayonProject", { fg = c.muted, bg = c.bg })
 	set("MayonPosition", { fg = c.brightFg, bg = c.bg, bold = true })
 	set("MayonHeaderMuted", { fg = c.muted, bg = c.bg })
-	set("MayonHeaderFile", { fg = c.brightFg, bg = c.bg })
+	-- The current document is the header's primary label; weight carries the
+	-- hierarchy without a second accent color.
+	set("MayonHeaderFile", { fg = c.brightFg, bg = c.bg, bold = true })
 	set("MayonOutlineRail", { fg = c.blue, bg = selection })
 	set("AerialNormal", { fg = c.fg, bg = c.bg })
 	set("AerialLine", { fg = c.brightFg, bg = selection })

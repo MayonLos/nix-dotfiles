@@ -65,7 +65,9 @@ function M.build(redraw_status)
 			end
 			return text.fit(vim.fn.fnamemodify(self.filename, ":~:."), math.max(5, math.floor(vim.o.columns * 0.50)))
 		end,
-		hl = { fg = "fg" },
+		-- The current document is the rail's primary label: bright ink plus
+		-- weight, while the surrounding chrome stays secondary.
+		hl = { fg = "bright", bold = true },
 	}
 	local FileIcon = {
 		init = function(self)
@@ -101,7 +103,7 @@ function M.build(redraw_status)
 				end
 				return text.fit(vim.fn.fnamemodify(self.filename, ":t"), vim.o.columns < 50 and 4 or 6)
 			end,
-			hl = { fg = "fg" },
+			hl = { fg = "bright", bold = true },
 		},
 	}
 	local FileFlags = {

@@ -101,7 +101,10 @@ function M.render()
 	local branch = vim.b[buf].gitsigns_head or (vim.b[buf].gitsigns_status_dict or {}).head or ""
 	local side = math.max(4, math.floor(width * 0.25) - 3)
 	local left = text.fit(project, side)
-	local right = branch ~= "" and text.fit(" " .. branch, side) or ""
+	-- The branch is the one semantic accent in the header; the rest of the
+	-- chrome stays muted so the current document keeps the primary weight.
+	local right = branch ~= "" and ("%#MayonStatusGit#" .. text.fit(" " .. branch, side) .. "%#MayonHeaderMuted#")
+		or ""
 	local middle = text.fit(file, math.max(6, width - 2 * side - 8))
 	local modified = vim.bo[buf].modified and "%#MayonModified# ●" or ""
 	return "%#MayonHeaderMuted#  "

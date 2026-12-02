@@ -20,6 +20,8 @@ let
         cyan = "cyan";
         green = "green";
         yellow = "yellow";
+        purple = "magenta";
+        orange = "yellow";
         red = "red";
       }
     else
@@ -116,6 +118,9 @@ in
         sort_sensitive = true;
         sort_reverse = false;
         sort_dir_first = true;
+        # Right-aligned size column: the same secondary reading aid the Rust
+        # TUIs show in their tables, without a parent pane.
+        linemode = "size";
         show_hidden = true;
         show_symlink = true;
         scrolloff = 5;
@@ -207,6 +212,18 @@ in
           fg = colors.yellow;
           bold = true;
         };
+        # Search hit counter and symlink targets are secondary information.
+        find_position = {
+          fg = colors.muted;
+          bg = colors.deep;
+        };
+        symlink_target = {
+          fg = colors.cyan;
+          italic = true;
+        };
+        # Marker column glyph: the same narrow blue/selection rail as the Rust
+        # TUIs instead of the upstream full-height bar.
+        marker_symbol = "▎";
         marker_copied = {
           fg = colors.green;
           bg = colors.selection;
@@ -239,8 +256,18 @@ in
           bold = true;
         };
         inactive = {
-          fg = colors.blue;
+          inherit (colors) fg;
           bg = colors.deep;
+        };
+        # Spaces keep the tab strip flat; the blue/selection fill marks the
+        # active tab instead of the upstream powerline triangles.
+        sep_inner = {
+          open = " ";
+          close = " ";
+        };
+        sep_outer = {
+          open = " ";
+          close = " ";
         };
       };
 
@@ -251,7 +278,7 @@ in
           bold = true;
         };
         normal_alt = {
-          fg = colors.blue;
+          inherit (colors) fg;
           bg = colors.deep;
         };
         select_main = {
@@ -293,6 +320,243 @@ in
         preview = {
           underline = true;
         };
+      };
+
+      # Status bar and modal chrome reuse the editor/TUI roles: bright ink for
+      # the primary status text and semantic tokens only on compact permission
+      # flags. Separator glyphs stay empty so no upstream powerline arrows leak
+      # into the flat One Dark surfaces.
+      status = {
+        overall = {
+          fg = colors.brightFg;
+        };
+        sep_left = {
+          open = "";
+          close = "";
+        };
+        sep_right = {
+          open = "";
+          close = "";
+        };
+        perm_type = {
+          fg = colors.cyan;
+        };
+        perm_read = {
+          fg = colors.green;
+        };
+        perm_write = {
+          fg = colors.orange;
+        };
+        perm_exec = {
+          fg = colors.blue;
+        };
+        perm_sep = {
+          fg = colors.border;
+        };
+        progress_label = {
+          fg = colors.brightFg;
+          bold = true;
+        };
+      };
+
+      which = {
+        mask = {
+          fg = colors.muted;
+          bg = colors.deep;
+        };
+        cand = {
+          fg = colors.blue;
+          bold = true;
+        };
+        rest = {
+          fg = colors.border;
+        };
+        desc = {
+          inherit (colors) fg;
+        };
+        separator = " → ";
+        separator_style = {
+          fg = colors.border;
+        };
+      };
+
+      confirm = {
+        border = {
+          fg = colors.blue;
+        };
+        title = {
+          fg = colors.blue;
+          bold = true;
+        };
+        body = {
+          fg = colors.brightFg;
+        };
+        list = {
+          inherit (colors) fg;
+        };
+        btn_yes = {
+          fg = colors.green;
+          bold = true;
+        };
+        btn_no = {
+          fg = colors.muted;
+        };
+      };
+
+      spot = {
+        border = {
+          fg = colors.blue;
+        };
+        title = {
+          fg = colors.blue;
+          bold = true;
+        };
+        tbl_col = {
+          fg = colors.blue;
+          bold = true;
+        };
+        tbl_cell = {
+          fg = colors.orange;
+          bold = true;
+          underline = true;
+        };
+      };
+
+      notify = {
+        title_info = {
+          fg = colors.green;
+        };
+        title_warn = {
+          fg = colors.yellow;
+        };
+        title_error = {
+          fg = colors.red;
+        };
+      };
+
+      pick = {
+        border = {
+          fg = colors.blue;
+        };
+        active = {
+          fg = colors.blue;
+          bold = true;
+        };
+        inactive = {
+          inherit (colors) fg;
+        };
+      };
+
+      input = {
+        border = {
+          fg = colors.blue;
+        };
+        title = {
+          fg = colors.blue;
+          bold = true;
+        };
+        value = {
+          fg = colors.brightFg;
+        };
+        selected = {
+          fg = colors.blue;
+          bold = true;
+          underline = true;
+        };
+      };
+
+      cmp = {
+        border = {
+          fg = colors.blue;
+        };
+        active = {
+          fg = colors.brightFg;
+          bold = true;
+          underline = true;
+        };
+        inactive = {
+          inherit (colors) fg;
+        };
+      };
+
+      tasks = {
+        border = {
+          fg = colors.blue;
+        };
+        title = {
+          fg = colors.brightFg;
+          bold = true;
+        };
+        hovered = {
+          fg = colors.blue;
+          bold = true;
+        };
+      };
+
+      help = {
+        on = {
+          fg = colors.cyan;
+        };
+        run = {
+          fg = colors.blue;
+        };
+        desc = {
+          inherit (colors) fg;
+        };
+        hovered = {
+          fg = colors.brightFg;
+          bold = true;
+          underline = true;
+        };
+        footer = {
+          fg = colors.muted;
+        };
+      };
+
+      # File-list mime accents stay semantic but use the One Dark tokens
+      # instead of the upstream multi-hue defaults.
+      filetype = {
+        rules = [
+          {
+            mime = "image/*";
+            fg = colors.yellow;
+          }
+          {
+            mime = "{audio,video}/*";
+            fg = colors.purple;
+          }
+          {
+            mime = "application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive,cpio,arj,xar,ms-cab*}";
+            fg = colors.red;
+          }
+          {
+            mime = "application/{pdf,doc,rtf}";
+            fg = colors.cyan;
+          }
+          {
+            mime = "vfs/{absent,stale}";
+            fg = colors.muted;
+          }
+          {
+            url = "*";
+            is = "orphan";
+            fg = colors.red;
+          }
+          {
+            url = "*";
+            is = "dummy";
+            fg = colors.red;
+          }
+          {
+            url = "*";
+            is = "exec";
+            fg = colors.green;
+          }
+          {
+            url = "*/";
+            fg = colors.blue;
+          }
+        ];
       };
     };
 

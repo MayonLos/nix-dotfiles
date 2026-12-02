@@ -21,7 +21,9 @@ function M.apply(ctx)
 	set("CurSearch", { fg = c.deep, bg = c.orange, bold = true })
 	set("LineNr", { fg = c.border, bg = c.bg })
 	set("CursorLineNr", { fg = c.blue, bg = blend(c.blue, c.bg, 0.035), bold = true })
-	set("CursorLine", { bg = blend(c.selection, c.bg, 0.55) })
+	-- A stronger wash tells the current document apart while staying in the
+	-- same low-saturation blend family as Visual/Search (still a subdued tint).
+	set("CursorLine", { bg = blend(c.selection, c.bg, 0.68) })
 	set("Cursor", { fg = c.bg, bg = c.blue, bold = true })
 	set("CursorLineSign", { bg = c.bg })
 	set("SignColumn", { bg = c.bg })
