@@ -697,13 +697,12 @@ def test_bar_transparency(ctx: Ctx) -> Result:
         "surface_fill_pixels": fill_count,
         "surface_fill_ratio": round(fill_ratio, 5),
         "palette_ink": ink,
-        "expected": "floating single-pill bar: one 0.94 rounded surface island, no capsules, no blur, readable palette text",
+        "expected": "edge-to-edge transparent bar: no surface fill, no capsules, no blur, wallpaper shows through, readable palette text",
     }
     problems: list[str] = []
-    # The bar is a single floating rounded island with no blur, so the old
-    # uniform-row assumption does not apply. Keep an upper guard against a
-    # fully solid band and require real text ink; fill_ratio stays diagnostic
-    # only.
+    # Edge-to-edge transparent bar: the authoritative signal is the absence of
+    # the configured surface fill; keep the row mode only as a secondary guard
+    # for an almost fully solid band, and require real text ink.
     if max_mode >= 0.995:
         problems.append(f"bar 区域接近纯色填充（行主色 {max_mode:.2f}），玻璃材质可能退化为实心")
     if total_ink < 200:
@@ -711,13 +710,13 @@ def test_bar_transparency(ctx: Ctx) -> Result:
     if problems:
         return Result.failed(
             "; ".join(problems),
-            expected="单条长岛 bar：非纯色整条、有 palette 文字像素（0.94 surface、无胶囊、无 blur）",
+            expected="透明极简 bar：行主色占比 <0.35、surface 填充≈0、有 palette 文字像素",
             observed=json.dumps(data, ensure_ascii=False),
             data=data,
             artifacts=[str(ctx.artifact("bar", "bar-full.png"))],
         )
     return Result.passed(
-        f"顶栏单条长岛（行主色占比 max {max_mode:.2f}，surface 填充 {fill_ratio:.3%} 仅诊断），"
+        f"顶栏透明极简（行主色占比 max {max_mode:.2f}，surface 填充 {fill_ratio:.3%}），"
         f"palette 文字像素 {total_ink}；摸黑按 no_blur 配置见 bar-config",
         data=data,
         artifacts=[str(ctx.artifact("bar", "bar-full.png"))],

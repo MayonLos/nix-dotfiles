@@ -332,24 +332,21 @@ in
       main = {
         position = "top";
         layer = "top";
-        thickness = 34;
-        # Floating single-pill bar. The earlier full-width glass strip plus a
-        # Mango `blur_layer` region showed an abrupt blurred rectangle under
-        # the bar (user feedback 2026-12-02), and the follow-up capsule split
-        # felt too fragmented. One 34px-high rounded pill with 200px end
-        # margins and 6px top margin carries every widget on the sharp
-        # wallpaper: no compositor/layer blur, no capsules, no drop shadow,
-        # only a 1px outline over the 0.94 One Dark surface.
-        background_opacity = 0.94;
+        thickness = 30;
+        # Edge-to-edge transparent minimal bar (user choice 2026-12-02 after
+        # rejecting both the blurred glass strip and the capsule/pill variants):
+        # no surface fill, no capsules, no compositor/layer blur, no shadow,
+        # no rounded corners. The wallpaper runs directly behind the text.
+        background_opacity = 0.0;
         compositor_blur = false;
         border = "outline_variant";
-        border_width = 1.0;
+        border_width = 0.0;
         shadow = false;
-        radius = 17;
-        margin_ends = 200;
-        margin_edge = 6;
-        padding = 16;
-        widget_spacing = 10;
+        radius = 0;
+        margin_ends = 0;
+        margin_edge = 0;
+        padding = 14;
+        widget_spacing = 8;
         font_scale = 0.94;
         font_weight = 500;
         reserve_space = true;

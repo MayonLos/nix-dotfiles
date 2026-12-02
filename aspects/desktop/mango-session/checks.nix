@@ -301,10 +301,10 @@ in
                 config["idle"]["behavior"][behavior]["enabled"] is False,
                 f"timed idle {behavior} must stay disabled",
             )
-        # Floating single-pill batch: one rounded 0.94 surface island on the
-        # sharp wallpaper, no capsules, no blur region and no shadow. Panels
-        # use Noctalia's readable `soft` translucency and notification/OSD
-        # cards stay above the text contrast floor even over a white client.
+        # Edge-to-edge transparent minimal bar: no surface fill, no capsules,
+        # no blur region, no shadow and no radius. Panels use Noctalia's
+        # readable `soft` translucency and notification/OSD cards stay above
+        # the text contrast floor even over a white client.
         want(
             0.88 <= config["notification"]["background_opacity"] <= 0.92,
             "notification opacity left the readable frosted range 0.88-0.92",
@@ -314,12 +314,12 @@ in
             "OSD opacity left the readable frosted range 0.88-0.92",
         )
         want(
-            0.92 <= config["bar"]["main"]["background_opacity"] <= 0.96,
-            "single-pill bar opacity left the readable 0.92-0.96 range",
+            config["bar"]["main"]["background_opacity"] == 0.0,
+            "minimal bar must keep the surface fully transparent",
         )
         want(
             config["bar"]["main"].get("capsule") is not True,
-            "single-pill bar must not split widgets into capsules",
+            "minimal bar must not split widgets into capsules",
         )
         want(
             config["bar"]["main"]["compositor_blur"] is False,
@@ -327,20 +327,17 @@ in
         )
         want(config["bar"]["main"]["shadow"] is False, "bar must not cast a shadow")
         want(
-            float(config["bar"]["main"].get("border_width", 0)) >= 1.0,
-            "single-pill bar needs its 1px outline",
+            float(config["bar"]["main"].get("border_width", 0)) == 0.0,
+            "minimal bar must not draw an outline",
         )
         want(
-            int(config["bar"]["main"].get("margin_edge", 0)) >= 4,
-            "bar must float away from the screen edge",
+            int(config["bar"]["main"].get("margin_edge", 0)) == 0
+            and int(config["bar"]["main"].get("margin_ends", 0)) == 0,
+            "minimal bar must stay edge-to-edge",
         )
         want(
-            int(config["bar"]["main"].get("margin_ends", 0)) >= 96,
-            "single-pill bar needs wide end margins",
-        )
-        want(
-            int(config["bar"]["main"].get("radius", 0)) >= 12,
-            "single-pill bar needs a pill radius",
+            int(config["bar"]["main"].get("radius", 0)) == 0,
+            "minimal bar must not round the bar surface",
         )
         want(
             config["shell"]["corner_radius_scale"] >= 1.0,
