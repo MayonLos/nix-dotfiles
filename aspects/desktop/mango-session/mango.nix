@@ -185,17 +185,17 @@ in
       # Tiled windows use the border. Floating windows get a soft drop so
       # dialogs lift off the tiled surface.
       shadow_only_floating = 1;
-      shadows_size = 18;
-      shadows_blur = 32;
+      shadows_size = 20;
+      shadows_blur = 34;
       shadows_position_x = 0;
-      shadows_position_y = 10;
+      shadows_position_y = 11;
       shadows_color = alphaColor palette.black "66";
 
       # Inactive clients dim in place. Opacity stays 1. Fullscreen is exempt
       # upstream; this Mango has no per-window no_dim rule.
       dim_enable = 1;
       dim_focused_color = alphaColor palette.black "00";
-      dim_unfocused_color = alphaColor palette.black "18";
+      dim_unfocused_color = alphaColor palette.black "20";
 
       # Include the fallback canvas and drag/split hints in the same palette.
       root_color = color palette.bg;
@@ -211,13 +211,15 @@ in
       global_color = "${color palette.blue}";
       overlay_color = "${color palette.blue}";
       maximized_screen_color = "${color palette.blue}";
-      # Keep one 16px outer radius on every client, not only when several
-      # windows share the output.
-      border_radius = 16;
-      gap_inner_horizontal = 10;
-      gap_inner_vertical = 10;
-      gap_outer_horizontal = 16;
-      gap_outer_vertical = 16;
+      # Keep one 18px outer radius on every client, not only when several
+      # windows share the output. The capsule bar sits in the same visual
+      # family, so window chrome is a touch rounder and airier than the
+      # previous 16px/10-16px frame.
+      border_radius = 18;
+      gap_inner_horizontal = 12;
+      gap_inner_vertical = 12;
+      gap_outer_horizontal = 18;
+      gap_outer_vertical = 18;
       # Keep the same gap, 2px border and 16px radius with a single tiled
       # window. The old "a lone tiled window fills the usable area" set
       # (smart_gaps plus no_border/no_radius_when_single) made one window look

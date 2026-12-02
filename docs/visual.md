@@ -55,10 +55,10 @@ checks: [palette-contrast, palette-invariants, gtk-qt-theme, unified-noctalia-se
 
 | 项目 | 值 | 位置 |
 |---|---|---|
-| Mango 边框 / 圆角 | 2 / 16。未聚焦描边用 border，聚焦用 blue。单个平铺窗口和浮动窗口同样保留；只有 monocle 这个整屏堆叠布局去掉边框、圆角和间距 | `mango.nix` |
-| 间距 内 / 外 | 10 / 16。单个平铺窗口同样保留（`smart_gaps = 0`），只有 monocle 去掉间距 | `mango.nix` |
+| Mango 边框 / 圆角 | 2 / 18。未聚焦描边用 border，聚焦用 blue。单个平铺窗口和浮动窗口同样保留；只有 monocle 这个整屏堆叠布局去掉边框、圆角和间距 | `mango.nix` |
+| 间距 内 / 外 | 12 / 18。单个平铺窗口同样保留（`smart_gaps = 0`），只有 monocle 去掉间距 | `mango.nix` |
 | 动画 开 / 关 / 移动 / tag / 焦点 | 220 / 180 / 180 / 280 / 120 ms。开合都是 zoom，起止比例 0.92。开窗透明度从 0 到 1，关窗从 1 到 0。工作区切换是横向滑入。焦点时长只插值边框和 dim | `mango.nix` |
-| 非焦点 | 不透明，dim 为 black 的 0x18。浮动窗阴影 size 18、blur 32、下移 10 | `mango.nix` |
+| 非焦点 | 不透明，dim 为 black 的 0x20。浮动窗阴影 size 20、blur 34、下移 11 | `mango.nix` |
 | 顶栏 | Noctalia 高 30，**悬浮胶囊栏**：`background_opacity` 0.0（整条透明）、`capsule=true`、`surface_container` 胶囊、`capsule_opacity` 0.94、胶囊圆角 8，`margin_edge` 6 / `margin_ends` 24，无阴影、无描边、无 blur 区域；左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权，靠颜色层级区分、无下划线）、最小化计数（`hideclients` 插件，eye-off + 数量，muted，0 时隐藏）与窗口标题（沿用 Noctalia `active_window` 的 80/260 px 像素上限，不按字符截断）；右侧托盘、网络、电池、CPU/MEM、通知、控制中心与 `%m月%d日 %H:%M` 时钟，各成独立胶囊 | `noctalia-shell/noctalia.nix` |
 | 搜索 | Noctalia launcher 面板居中，不画应用图标；`Alt+Space` | `noctalia-shell/noctalia.nix` |
 | 面板 | Noctalia 浮动/附着面板统一 `transparency_mode = "soft"`（Mango 下拿不到 shell 合成器模糊，所以不用 `glass`）：浮动面板底 0.80、卡片 0.88，1 px outline、阴影开启；`corner_radius_scale` 1.0，`shell.shadow` alpha 0.55、向下 | `noctalia-shell/noctalia.nix` |
