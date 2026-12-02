@@ -4,7 +4,8 @@ _: {
       imports = [
         (import ./mpv.nix { palette = user.appearance; })
         ./musicfox.nix
-        ./obs-studio.nix
+        (import ./obs-studio.nix { palette = user.appearance; })
+        (import ./audacity.nix { palette = user.appearance; })
         ./blender.nix
         (import ./images.nix { palette = user.appearance; })
       ];
@@ -27,7 +28,6 @@ _: {
         bilitui
         gimp
         inkscape
-        audacity
         imagemagick
       ];
     };
