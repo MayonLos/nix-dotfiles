@@ -8,7 +8,7 @@
 let
   toml = pkgs.formats.toml { };
   json = pkgs.formats.json { };
-  noctalia = pkgs.local.noctaliaDesktop.noctalia;
+  inherit (pkgs) noctalia;
   wallpapers = import ../../appearance/appearance/resources/wallpaper/package.nix {
     inherit pkgs palette;
   };

@@ -59,7 +59,9 @@ let
         && c.security.wrappers.sudo.source == "${c.security.sudo-rs.package}/bin/sudo";
       platform = c.nixpkgs.hostPlatform.system == system;
       noDesktop =
-        !(c.programs ? mango)
+        # 26.11 adds a NixOS programs.mango module, so option presence no
+        # longer says whether a desktop was selected; read its enable flag.
+        !(c.programs.mango.enable or false)
         && !c.services.greetd.enable
         && !c.services.displayManager.gdm.enable
         && !c.services.xserver.enable;
@@ -69,7 +71,8 @@ let
         && !c.hardware.nvidia.nvidiaPersistenced;
       noGraphics = !c.hardware.graphics.enable && c.hardware.graphics.extraPackages == [ ];
       noPersonalAccount = !(c.users.users ? mayon);
-      noLaptopPower = !c.services.thermald.enable && !c.services.upower.enable && !c.services.scx.enable;
+      noLaptopPower =
+        !c.services.thermald.enable && !c.services.upower.enable && !c.services.scx-loader.enable;
       noConservationGrant = !(c.users.groups ? legion-conservation);
       noLaptopNetwork = !c.networking.networkmanager.enable && !c.services.resolved.enable;
       noProxy = !(c.systemd.services.nix-daemon.environment ? https_proxy);
@@ -98,10 +101,8 @@ let
       stableDefaultKernel = host.boot.kernelPackages.kernel.drvPath == pkgs.linuxPackages.kernel.drvPath;
       matchingStableNvidia =
         host.hardware.nvidia.package.drvPath == host.boot.kernelPackages.nvidiaPackages.stable.drvPath;
-      lavdWithoutAutopower =
-        host.services.scx.enable
-        && host.services.scx.scheduler == "scx_lavd"
-        && builtins.all (arg: !(pkgs.lib.hasInfix "--autopower" arg)) host.services.scx.extraArgs;
+      lavdDefaultScheduler =
+        host.services.scx-loader.enable && host.services.scx-loader.config.default_sched == "scx_lavd";
       singleOomPolicy =
         host.services.earlyoom.enable
         && !host.systemd.oomd.enable

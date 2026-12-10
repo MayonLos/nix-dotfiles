@@ -39,9 +39,9 @@ let
     ];
   };
 
-  # rust-toolchain.toml in the upstream tree pins 1.99.1. Stable nixpkgs rustc
-  # is older, so the compiler comes from the repository's unstable instance
-  # while system libraries stay on `pkgs` (stable).
+  # rust-toolchain.toml in the upstream tree pins 1.99.1, which is also the
+  # rustc of the locked 26.11 nixpkgs; the caller passes that compiler and the
+  # system libraries stay on the same package set.
   rustPlatform = pkgs.makeRustPlatform { inherit rustc cargo; };
 
   # In-process recording/export library. `crates/shot-media` dlopens
@@ -91,6 +91,10 @@ let
     ];
     buildInputs = with pkgs; [
       libclang
+      # 26.11's cargo setup hook sets RUSTONIG_SYSTEM_LIBONIG=1, so the
+      # tokenizers crate's onig_sys must find the system Oniguruma rather
+      # than build its vendored copy.
+      oniguruma
       wayland
       libxkbcommon
       libxcb

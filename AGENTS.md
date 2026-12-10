@@ -14,7 +14,7 @@ Mango 是唯一图形会话；dwm/Xorg 会话已于 2026-11-05 移除。
 |---|---|
 | `flake.nix` | inputs 与 mkFlake 接线及 follows 策略 |
 | `nix/default.nix`、`nix/den.nix` | flake-parts 导入和 Den schema/quirk 注册 |
-| `nix/pkgs.nix` | stable/unstable 实例、`pkgs.unstable` 白名单、`pkgs.local` 第三方别名 |
+| `nix/pkgs.nix` | 单一 nixpkgs 实例、包替换与本地 overlay、`pkgs.local` 第三方别名 |
 | `nix/hosts.nix` | host schema 上的 `instantiate` 与 Home Manager 全局接线 |
 | `nix/outputs.nix` | Neovim flake 包输出 |
 | `nix/checks.nix` | 显式登记功能检查、契约检查、组合检查和架构检查 |
@@ -42,7 +42,7 @@ Mango 是唯一图形会话；dwm/Xorg 会话已于 2026-11-05 移除。
 
 ## 配置与数据边界
 
-- stable 与 unstable nixpkgs 实例只在 `nix/pkgs.nix` 创建。功能通过 `pkgs.unstable.<白名单名>` 访问明确列出的例外，通过 `pkgs.local.<名称>` 使用第三方 flake 包的原始 derivation 别名。本仓库 Rust 工作区通过公开 `pkgs.mayonTui.{clash,tools}` 输出使用；`packages/mayon-tui/default.nix` 是包工厂。不得重新导入 nixpkgs 或新增自建实例。
+- 唯一的 nixpkgs 实例只在 `nix/pkgs.nix` 创建。功能通过 `pkgs.local.<名称>` 使用第三方 flake 包的原始 derivation 别名，通过具名 overlay（如 `gamemode`、`tumbler`）替换上游包。本仓库 Rust 工作区通过公开 `pkgs.mayonTui.{clash,tools}` 输出使用；`packages/mayon-tui/default.nix` 是包工厂。不得重新导入 nixpkgs 或新增自建实例。
 - `nix/hosts.nix` 经 `den.schema.host` 以 `mkDefault` 提供 `instantiate` 和 HM 全局接线。`homeManagerArgs` 先在 host schema 边界设默认值，再以普通优先级交给 HM，因为 HM 会以普通优先级添加 `nixosConfig`；避免浅层 attrs 合并丢失 host 的 `inputs` 与 `hostFacts`。不要把某台机器的事实闭包捕获进通用接线。
 - 功能间只使用 `includes` 做选择，实体 schema 接收输入，quirk/pipe 传贡献，公开模块选项合并模块设置，公开包工厂接收参数。只可引用 feature 的 `default.nix`、`contract.nix` 或 README 明确列出的公开导出；其他 Nix 文件均为私有。
 - 有契约、主机侧内容或拥有配置/用户状态的 feature 必须提供 `README.md`，说明用途、输入、输出、拥有文件和移除后的状态。`checks.nix` 是显式登记的测试钩子，不作模块发现。

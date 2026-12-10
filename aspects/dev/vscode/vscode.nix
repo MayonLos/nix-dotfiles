@@ -23,8 +23,8 @@
       (pkgs.vscode-utils.extensionFromVscodeMarketplace {
         publisher = "probe-rs";
         name = "probe-rs-debugger";
-        version = "0.31.0";
-        hash = "sha256-LZ00tkx7MR9SoIBFjh+3AoOsLlAwhhNeif4UeQr4F7A=";
+        version = "0.32.0";
+        hash = "sha256-NFP0Zn3nFR35VvNfEZ/EYJopSIlobdBHH4pVQXHJoBw=";
       })
     ];
   };

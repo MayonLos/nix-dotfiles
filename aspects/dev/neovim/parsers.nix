@@ -2,7 +2,7 @@
 
 let
   inherit (pkgs) lib;
-  # Neovim 0.12.6 bundles parsers (lib/nvim/parser) and queries for c, lua,
+  # Neovim 0.12.7 bundles parsers (lib/nvim/parser) and queries for c, lua,
   # markdown, markdown_inline and query. Packing those grammars again duplicates
   # the runtimepath entry without adding coverage (plan §2.3; `:checkhealth
   # nvim-treesitter` reported both copies). The remaining grammars are the

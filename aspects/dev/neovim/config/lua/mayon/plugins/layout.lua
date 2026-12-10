@@ -121,7 +121,7 @@ end
 
 local function setup_smart_splits()
 	local splits = require("smart-splits")
-	splits.setup({ at_edge = "stop" })
+	splits.setup({ move = { at_edge = "stop" } })
 	for _, spec in ipairs({
 		{ "<C-h>", splits.move_cursor_left, "Focus Left Window or Tmux" },
 		{ "<C-j>", splits.move_cursor_down, "Focus Lower Window or Tmux" },

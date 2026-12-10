@@ -1,4 +1,4 @@
--- Native LSP completion for 0.12.6: the module umbrella.
+-- Native LSP completion for 0.12.7: the module umbrella.
 --
 -- The menu lifecycle lives in completion/menu.lua, the acceptance contract in
 -- completion/accept.lua, the AI bridge in completion/ai.lua and the docs /

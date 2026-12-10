@@ -23,8 +23,8 @@ Related non-patch pins:
 
 - `nvim-treesitter` and every grammar/query come from nixpkgs `withPlugins`
   (`parsers.nix`); runtime-provided grammars are excluded there, not patched.
-- `nvim-unwrapped`/`codecompanion-nvim` are unstable exceptions owned by
-  `nix/pkgs.nix`; their reason comments live with the whitelist, not here.
+- `nvim-unwrapped` and `codecompanion-nvim` are plain 26.11 stable packages;
+  version bumps are regular nixpkgs updates, not local patches.
 - `debug-tools.nix` applies patch #10 to a copied GDB data directory, keeping
   the locked GDB binary and ABI unchanged.
 

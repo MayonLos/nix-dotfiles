@@ -80,13 +80,12 @@ in
   # window tracing on 2026-10-17 confirmed the repeating JWindow/focus cycle.
   # Disable only these overflow hints across the shared IntelliJ platform;
   # completion, documentation and ordinary tooltips keep their normal behavior.
-  home.packages = map fixSkiko (
-    with pkgs.jetbrains;
-    [
-      idea
-      pycharm
-    ]
-  );
+  # 26.11 renamed jetbrains.idea to intellij-idea; the old attribute emits a
+  # warning on instantiation.
+  home.packages = map fixSkiko [
+    pkgs."intellij-idea"
+    pkgs.pycharm
+  ];
 
   home.activation.seedJetbrainsColors = lib.mkIf hasPalette (
     lib.hm.dag.entryAfter [ "writeBoundary" ] seed

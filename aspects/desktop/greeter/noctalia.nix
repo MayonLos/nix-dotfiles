@@ -12,7 +12,7 @@
   ...
 }:
 let
-  greeter = pkgs.local.noctaliaDesktop.greeter;
+  greeter = pkgs.noctalia-greeter;
   mix = import ../../../lib/color-mix.nix { inherit lib; };
   wallpaper =
     (import ../../appearance/appearance/resources/wallpaper/package.nix {

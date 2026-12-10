@@ -1,6 +1,8 @@
+diff --git a/launcher/ui/widgets/WideBar.cpp b/launcher/ui/widgets/WideBar.cpp
+index 16122a2..de10b7c 100644
 --- a/launcher/ui/widgets/WideBar.cpp
 +++ b/launcher/ui/widgets/WideBar.cpp
-@@ -2,8 +2,38 @@
+@@ -2,10 +2,40 @@
  
  #include <QContextMenuEvent>
  #include <QCryptographicHash>
@@ -8,6 +10,8 @@
 +#include <QIcon>
 +#include <QPixmap>
  #include <QToolButton>
+ 
+ #include <algorithm>
  
 +// Prism's page actions have no icons, so Fusion centers their labels. Give them
 +// the icons used by the main-window toolbars; a blank fallback keeps labels aligned.
@@ -39,7 +43,7 @@
  class ActionButton : public QToolButton {
      Q_OBJECT
     public:
-@@ -15,6 +45,9 @@
+@@ -17,6 +47,9 @@ class ActionButton : public QToolButton {
          // workaround for breeze and breeze forks
          setProperty("_kde_toolButton_alignment", Qt::AlignLeft);
  

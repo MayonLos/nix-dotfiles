@@ -11,23 +11,18 @@
       assertion = pkgs.stdenv.hostPlatform.system == "x86_64-linux";
       message = "legion-laptop requires the verified x86_64-linux platform";
     }
-    {
-      # The unstable Legion module is built against its own kernel headers.
-      # Only use it while both channels still agree on the exact release.
-      assertion = pkgs.unstable.linuxKernelVersion == config.boot.kernelPackages.kernel.version;
-      message = "unstable Legion module and stable kernel versions diverged";
-    }
   ];
   boot = {
     # Keep the LTS kernel and NVIDIA driver on stable's matching package set,
     # without a cross-channel driver recipe. sched_ext is available since 6.12;
-    # scx provides the interactive scheduling policy instead of linux-zen.
+    # scx-loader provides the interactive scheduling policy instead of
+    # linux-zen.
     kernelPackages = pkgs.linuxPackages;
     kernelModules = [
       "tun"
       "legion_laptop"
     ];
-    extraModulePackages = [ pkgs.unstable.lenovo-legion-module ];
+    extraModulePackages = [ pkgs.linuxPackages.lenovo-legion-module ];
     extraModprobeConfig = ''
       options legion_laptop force=1
     '';
@@ -47,8 +42,9 @@
     };
     supportedFilesystems = [ "ntfs" ];
     initrd = {
-      systemd.enable = true;
-      verbose = false;
+      # 26.11 removed scripted stage 1: systemd initrd is the only
+      # implementation, so boot.initrd.systemd.enable / verbose are gone.
+      # Quietness comes from the kernelParams below (systemd.show_status).
       # Early KMS on the panel's iGPU; keep the offload-only NVIDIA in stage 2.
       kernelModules = [ "i915" ];
     };

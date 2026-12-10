@@ -26,17 +26,30 @@ pkgs.runCommand "visual-apps-config"
     ${mpv}/bin/mpv --config-dir="$XDG_CONFIG_HOME/mpv" --scripts= --load-scripts=no --vo=null --ao=null --frames=1 "av://lavfi:color=s=16x16:d=0.1" \
       > "$out/mpv-parser.log" 2>&1
     if grep -iE 'error parsing|invalid value|option.*not found|error setting option' "$out/mpv-parser.log"; then exit 1; fi
-    python3 - ${palette} ${
-      home.xdg.configFile."swayimg/config".source
-    } "$XDG_CONFIG_HOME/mpv/script-opts/uosc.conf" "$out" <<'PY'
-    import configparser, json, pathlib, sys
+    cat > "$out/swayimg-init.lua" <<'SWAYIMG_LUA'
+    ${home.xdg.configFile."swayimg/init.lua".text}
+    SWAYIMG_LUA
+    python3 - ${palette} "$out/swayimg-init.lua" "$XDG_CONFIG_HOME/mpv/script-opts/uosc.conf" "$out" <<'PY'
+    import json, pathlib, re, sys
     p = json.loads(pathlib.Path(sys.argv[1]).read_text())
-    sway = configparser.ConfigParser()
-    sway.read(sys.argv[2])
-    assert sway['gallery']['select'] == p['selection'] + 'ff'
-    assert sway['gallery']['border_color'] == p['blue'] + 'ff'
-    assert sway['font']['background'] == p['deep'] + 'ff'
-    assert sway['font']['color'] == p['brightFg'] + 'ff'
+    lua = pathlib.Path(sys.argv[2]).read_text()
+
+    def assignment(name):
+        match = re.search(
+            r'^swayimg\.' + re.escape(name) + r'\s*=\s*(0x[0-9a-fA-F]+)\s*$',
+            lua,
+            re.MULTILINE,
+        )
+        assert match, f'missing swayimg.{name} in the generated Lua config'
+        return int(match.group(1), 16)
+
+    def argb(role):
+        return int('0xff' + p[role][1:], 16)
+
+    assert assignment('gallery.selected_color') == argb('selection')
+    assert assignment('gallery.border_color') == argb('blue')
+    assert assignment('text.background') == argb('deep')
+    assert assignment('text.color') == argb('brightFg')
     opts = dict(line.split('=', 1) for line in pathlib.Path(sys.argv[3]).read_text().splitlines() if '=' in line)
     colors = dict(pair.split('=') for pair in opts['color'].split(','))
     assert colors['selection'] == p['selection'][1:]

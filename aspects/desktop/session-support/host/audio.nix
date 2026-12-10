@@ -50,7 +50,14 @@ let
   };
 in
 {
-  environment.systemPackages = [ headsetMic ];
+  # services.pipewire.jack.enable is deprecated in 26.11: it injects the
+  # PipeWire JACK libraries through a global LD_LIBRARY_PATH. JACK clients
+  # instead launch through the per-process `pw-jack` wrapper, so ship that
+  # wrapper's output without touching the session environment.
+  environment.systemPackages = [
+    headsetMic
+    pkgs.pipewire.jack
+  ];
 
   services.pipewire = {
     enable = true;
@@ -73,7 +80,6 @@ in
         "bluetooth.autoswitch-to-headset-profile" = false;
       };
     };
-    jack.enable = true;
     # No always-on echo-cancel module: nothing used its source, yet it held
     # the built-in mic open and pulled the default sink into the mic's
     # 256-sample graph, starving Bluetooth A2DP (constant dropouts).
@@ -82,7 +88,8 @@ in
       # Desktop notifications provide their own sounds. The legacy X11 bell
       # module holds an Xwayland connection until PipeWire exits (later than
       # Mango), generating X I/O errors during logout. No session uses that
-      # system bell; PCM/Pulse/JACK and desktop notification sounds are intact.
+      # system bell; PCM/Pulse, pw-jack clients and desktop notification sounds
+      # are intact.
       pipewire."90-no-x11-bell"."context.properties"."module.x11.bell" = false;
       pipewire-pulse."91-qq-wechat-compat" = {
         "pulse.rules" = [

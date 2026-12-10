@@ -23,9 +23,6 @@ let
     # GTK3/4's native chooser integration delegates to the shared FileChooser
     # portal. Session backends explicitly route that interface to GTK.
     GTK_USE_PORTAL = "1";
-    # Search root, not its 2.10.0/engines subdirectory: GTK3 must resolve its
-    # own ABI directory and never see GTK2 engines as unversioned modules.
-    GTK_PATH = "${config.gtk.gtk2.theme.package}/lib/gtk-2.0";
     # The HM fcitx5 module writes these to home.sessionVariables only, which
     # interactive shells and the compositor pick up but systemd-launched desktop apps
     # do not (verified: systemd.user.sessionVariables had none). Same values,

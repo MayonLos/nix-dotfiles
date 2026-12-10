@@ -8,7 +8,7 @@ let
   targets = [
     "mango-session.target"
   ];
-  noctalia = "${pkgs.local.noctaliaDesktop.noctalia}/bin/noctalia";
+  noctalia = "${pkgs.noctalia}/bin/noctalia";
   polkitAgent = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
   clipboardBridge = import ./clipboard-bridge.nix { inherit pkgs; };
   # Compositors import WAYLAND_DISPLAY/XDG_SESSION_TYPE into the user manager

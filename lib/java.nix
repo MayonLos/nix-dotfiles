@@ -16,7 +16,6 @@ in
     "17" = temurin.jdk-17;
     "21" = temurin.jdk-21;
     "25" = temurin.jdk-25;
-    # The stable channel has no JDK 26.
-    "26" = pkgs.unstable.jdk26;
+    "26" = temurin.jdk-26;
   };
 }

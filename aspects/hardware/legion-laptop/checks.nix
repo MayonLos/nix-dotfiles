@@ -13,8 +13,12 @@ in
   legion-conservation =
     assert nixos.services.power-profiles-daemon.enable;
     assert !nixos.services.tlp.enable;
-    assert nixos.services.scx.scheduler == "scx_lavd";
-    assert nixos.services.scx.extraArgs == [ ];
+    assert nixos.services.scx-loader.enable;
+    assert nixos.services.scx-loader.config.default_sched == "scx_lavd";
+    # The loader exposes scxctl from its package set; the old services.scx
+    # module and its scx.service are gone in 26.11.
+    assert !(nixos.systemd.services ? scx);
+    assert builtins.any (p: (p.pname or "") == "scx-loader") nixos.environment.systemPackages;
     assert nixos.nix.daemonCPUSchedPolicy == "idle";
     assert nixos.nix.daemonIOSchedClass == "idle";
     assert nixos.users.groups ? legion-conservation;

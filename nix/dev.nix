@@ -52,19 +52,11 @@ _: {
           includes = [ "*.nix" ];
         };
         programs = {
-          nixfmt = {
-            enable = true;
-            # Vendored upstream recipes under packages/noctalia-desktop are
-            # kept byte-for-byte from the pinned tag; the matching check
-            # source filter excludes them too, so nix fmt must not rewrite
-            # them either.
-            excludes = [ "packages/noctalia-desktop/**" ];
-          };
+          nixfmt.enable = true;
           deadnix = {
             enable = true;
             # Den dispatches by lambda argument shape, including unused names.
             no-lambda-pattern-names = true;
-            excludes = [ "packages/noctalia-desktop/**" ];
           };
           # Statix is a lint gate; automatic fixes can alter aspect semantics.
           statix.enable = false;

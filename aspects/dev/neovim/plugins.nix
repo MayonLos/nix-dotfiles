@@ -72,11 +72,11 @@ let
     }
     {
       attr = "codecompanion-nvim";
-      # unstable: stable 19.13 lacks the ACP fix; the current unstable 20.2.0
-      # has been checked against the interactions/inline/ACP API.
-      pkg = pkgs.unstable.codecompanion-nvim.overrideAttrs (_: {
-        # Keep the runtime graph on the editor's stable LuaJIT/Plenary. Mixing
-        # unstable Plenary would introduce a second LuaJIT into the wrapper env.
+      # Stable 26.11 ships 20.2.0, the version these interactions were checked against.
+      pkg = pkgs.vimPlugins.codecompanion-nvim.overrideAttrs (_: {
+        # Keep the runtime graph on the editor's stable LuaJIT/Plenary. A
+        # second Plenary from another channel would add another LuaJIT to the
+        # wrapper environment.
         dependencies = [ vimPlugins.plenary-nvim ];
       });
       group = "ai";

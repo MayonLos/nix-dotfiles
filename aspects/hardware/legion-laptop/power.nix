@@ -10,13 +10,13 @@
     thermald.enable = true;
     power-profiles-daemon.enable = true;
     upower.enable = true;
-    scx = {
+    # scx-loader supersedes the removed services.scx module in 26.11. Pinning
+    # default_sched = scx_lavd starts the load-based autopilot at boot; no
+    # extra scheduler arguments, so the power-profile following --autopower
+    # mode (which has caused compositor wakeup delays in power-saver) stays off.
+    scx-loader = {
       enable = true;
-      scheduler = "scx_lavd";
-      # Pinned scx_lavd: no arguments selects load-based autopilot, not fixed
-      # balanced. --autopower follows power profiles and has caused compositor
-      # wakeup delays in power-saver elsewhere; retain the default instead.
-      extraArgs = [ ];
+      config.default_sched = "scx_lavd";
     };
   };
 }

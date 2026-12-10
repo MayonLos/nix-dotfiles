@@ -1,4 +1,4 @@
--- Native LSP completion candidates for 0.12.6.
+-- Native LSP completion candidates for 0.12.7.
 --
 -- vim.lsp.completion's built-in autotrigger only fires on the server's
 -- triggerCharacters (`.`, `:`, …). Typing an ordinary identifier never opens
@@ -16,7 +16,7 @@ local suppressed = {}
 local epochs = {}
 local cancel_guards = setmetatable({}, { __mode = "k" })
 
--- 0.12.6's core Client:cancel_request logs "Cannot find request with id X
+-- 0.12.7's core Client:cancel_request logs "Cannot find request with id X
 -- whilst attempting to cancel" when the id is already gone, and still emits a
 -- spurious $/cancelRequest. The completion aggregator's cancel_pending() can
 -- reach such ids after a stale response is dropped. Wrap once per client and

@@ -61,6 +61,9 @@ let
 in
 {
   home.pointerCursor = {
+    # 26.11 warns when cursor generation is enabled implicitly by setting name
+    # or size; declare it instead of relying on the deprecated inference.
+    enable = true;
     package = pkgs.bibata-cursors;
     name = palette.cursor.name;
     size = palette.cursor.size;
@@ -108,13 +111,14 @@ in
       # WhiteSur-dark. themeVariants controls alternate accent colors.
       package = pkgs.whitesur-icon-theme;
     };
-    # adw-gtk3 has no GTK2 resources. Legacy applications need an actual
-    # GTK2 engine before the shared color roles can take effect.
+    # 26.11 dropped every GTK2 theme package (gtk2 itself is scheduled for
+    # removal in 27.05), so there is no theme directory left to name. Keep
+    # only the shared color roles: GTK2 applications (MATLAB's Java desktop
+    # still probes the toolkit) read them from ~/.gtkrc-2.0 over the stock
+    # toolkit drawing.
     gtk2 = {
-      theme = {
-        name = "Adwaita-dark";
-        package = pkgs.gnome-themes-extra;
-      };
+      # Do not inherit the GTK3 theme name: adw-gtk3 has no GTK2 resources.
+      theme = null;
       extraConfig = ''
         style "nix-dotfiles-one-dark" {
           bg[NORMAL] = "${palette.bg}"

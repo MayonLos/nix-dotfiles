@@ -1,8 +1,6 @@
 {
   lib,
   root,
-  unstableNames ? [ ],
-  unstableInspectors ? [ ],
   publicFiles ? [ ],
   reservedNames ? [
     "nixos-btw"
@@ -451,60 +449,6 @@ let
         filter builtins.isList (lib.concatMap (line: builtins.split regex line) (lib.splitString "\n" text))
       )
     );
-  legacyErrors = lib.concatMap (
-    source:
-    let
-      hit = findCaptures "(pkgs-unstable)" (code source.path) != [ ];
-      exempt = source.path == "flake.nix" || source.path == "nix/pkgs.nix";
-    in
-    if hit && !exempt then
-      [ (error "legacy-unstable-arg" source.path "pkgs-unstable is a removed module argument") ]
-    else
-      [ ]
-  ) codeSources;
-  unstableErrors = lib.concatMap (
-    source:
-    let
-      text = code source.path;
-      selectedNames = findCaptures "pkgs\\.unstable\\.([A-Za-z_][A-Za-z0-9_-]*)" text;
-      names = filter (name: !(elem name unstableNames)) selectedNames;
-      # Only an explicit literal selection is auditable. This also catches
-      # inherit (pkgs.unstable), `with pkgs.unstable`, and aliases that would
-      # otherwise bypass the name whitelist.
-      withoutSelections = builtins.replaceStrings (map (name: "pkgs.unstable.${name}") selectedNames) (map
-        (_: "")
-        selectedNames
-      ) text;
-      nonDot = hasMatch ".*pkgs\\.unstable([^A-Za-z0-9_-]|$).*" withoutSelections;
-      dynamic = builtins.any (line: match ".*pkgs\\.unstable\\.\\$\\{.*" line != null) (
-        lib.splitString "\n" text
-      );
-    in
-    map (
-      name: error "unstable-not-whitelisted" source.path "pkgs.unstable.${name} is not in unstableNames"
-    ) names
-    ++ (
-      if dynamic then
-        [
-          (error "unstable-dynamic-access" source.path
-            "dynamic pkgs.unstable attribute cannot be checked against the whitelist"
-          )
-        ]
-      else
-        [ ]
-    )
-    ++ (
-      if nonDot && !(elem source.path unstableInspectors) then
-        [
-          (error "unstable-nondot-access" source.path
-            "pkgs.unstable must be followed by an explicit literal attribute selection"
-          )
-        ]
-      else
-        [ ]
-    )
-  ) codeSources;
-
   hasForceDirective =
     line:
     let
@@ -701,8 +645,6 @@ let
     paletteErrors
     ++ referenceErrors
     ++ inventoryErrors
-    ++ legacyErrors
-    ++ unstableErrors
     ++ forceErrors
     ++ registryErrors
     ++ readmeErrors
@@ -798,22 +740,6 @@ let
     (fixture "inventory imports" {
       "inventory/users/demo.nix" = "{ imports = [ ./implementation.nix ]; }";
     } { } "inventory-import")
-    (fixture "legacy unstable argument" {
-      "aspects/cli/shell/default.nix" = "{ pkgs-unstable, ... }: {};";
-    } { } "legacy-unstable-arg")
-    (fixture "unstable whitelist" { "aspects/cli/shell/default.nix" = "pkgs.unstable.secretPkg"; } {
-      unstableNames = [ "allowed" ];
-    } "unstable-not-whitelisted")
-    (fixture "unstable inherit bypass" {
-      "aspects/cli/shell/default.nix" = "{ inherit (pkgs.unstable) notAllowed; }";
-    } { unstableNames = [ "notAllowed" ]; } "unstable-nondot-access")
-    (fixtureAbsent "whitelisted literal unstable selection" {
-      "aspects/default.nix" = "imports = [ ./cli/shell ];";
-      "aspects/cli/shell/default.nix" = "pkgs.unstable.allowed";
-    } { unstableNames = [ "allowed" ]; } "unstable-nondot-access")
-    (fixture "dynamic unstable access" {
-      "aspects/cli/shell/default.nix" = "pkgs.unstable.\${ packageName };";
-    } { } "unstable-dynamic-access")
     (fixture "missing force reason" {
       "aspects/cli/shell/default.nix" = "x = lib.mkForce 1;";
     } { } "force-reason")
@@ -863,10 +789,6 @@ let
     (fixture "force directive inside a string is ignored" {
       "aspects/cli/shell/default.nix" = "note = \"# force: not a comment\";\nx = lib.mkForce 1;";
     } { } "force-reason")
-    (fixtureAbsent "commented legacy name is ignored" {
-      "aspects/default.nix" = "imports = [ ./cli/shell ];";
-      "aspects/cli/shell/default.nix" = "# pkgs-unstable is only a note\nx = 1;";
-    } { } "legacy-unstable-arg")
   ];
   allErrors = errors ++ (if includeFixtures then lib.concatLists fixtures else [ ]);
 in

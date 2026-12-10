@@ -4,9 +4,8 @@
 }:
 {
   # Bound journal rotation without removing existing logs during configuration work.
-  services.journald.extraConfig = ''
-    SystemMaxUse=1G
-  '';
+  # 26.11 replaced the freeform extraConfig with RFC42-style settings.
+  services.journald.settings.Journal.SystemMaxUse = "1G";
 
   nix = {
     channel.enable = false;

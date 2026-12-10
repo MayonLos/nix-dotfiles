@@ -19,9 +19,10 @@ let
         5
       ];
 in
-assert home.gtk.gtk2.theme.name == "Adwaita-dark";
-assert home.home.sessionVariables.GTK_PATH == "${home.gtk.gtk2.theme.package}/lib/gtk-2.0";
-assert home.systemd.user.sessionVariables.GTK_PATH == home.home.sessionVariables.GTK_PATH;
+# 26.11 removed the GTK2 theme packages; only the colour roles remain.
+assert home.gtk.gtk2.theme == null;
+assert !(home.home.sessionVariables ? GTK_PATH);
+assert !(home.systemd.user.sessionVariables ? GTK_PATH);
 assert
   home.home.sessionVariables.QT_PLUGIN_PATH
   == "${pkgs.qt6Packages.qt6ct}/${pkgs.qt6Packages.qtbase.qtPluginPrefix}";
@@ -97,8 +98,6 @@ pkgs.runCommand "application-portals-theme-check"
         assert f'string "{name}"' in names, (name, names)
     PYACTIVATION
     test -f ${home.home.sessionVariables.QT_PLUGIN_PATH}/platformthemes/libqt6ct.so
-    test -f ${home.gtk.gtk2.theme.package}/share/themes/Adwaita-dark/gtk-2.0/gtkrc
-    grep -F 'gtk-theme-name = "Adwaita-dark"' ${gtk2rc}
     grep -F 'bg[NORMAL] = "${appearance.bg}"' ${gtk2rc}
     cp ${gtk2rc} "$out/gtkrc-2.0"
     cp ${kdeglobals} "$out/kdeglobals"

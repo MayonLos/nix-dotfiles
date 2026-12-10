@@ -549,7 +549,7 @@ in
   # Noctalia release starts resolving local plugin manifests.
   noctalia-config-schema =
     let
-      noctalia = pkgs.local.noctaliaDesktop.noctalia;
+      inherit (pkgs) noctalia;
     in
     pkgs.runCommand "noctalia-config-schema-check"
       {

@@ -35,14 +35,11 @@ let
 
   openh264 = stdenv.mkDerivation {
     pname = "openh264";
-    version = "2.6.0";
-    src = fetchurl {
-      url = "https://codeload.github.com/cisco/openh264/tar.gz/refs/tags/v2.6.0";
-      # codeload URLs end in the tag name, so name the archive explicitly for
-      # the stdenv unpacker.
-      name = "openh264-2.6.0.tar.gz";
-      hash = "sha256-VYVErTWCg6erKTDWmpzt35E/SlHum/G/ueN3Mir4Gmk=";
-    };
+    # Reuse the source nixpkgs pins for the openh264 shared library: same
+    # v2.6.0 tree, already in the binary cache, so the static archive is built
+    # exactly once from the same bytes as the system package.
+    version = pkgs.openh264.version;
+    src = pkgs.openh264.src;
 
     nativeBuildInputs = [ nasm ];
 

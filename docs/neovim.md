@@ -54,9 +54,8 @@ OSC 11/DSR 阻塞探测），把 14 个 pinned 工具前置到 PATH，并关闭 
 palette 变体，两者都复用同一 config。Home Manager 构建还会生成 `nix_options`（flake 路径与宿主名）
 供 nixd 使用；独立 flake 包没有这份数据，因此两者 config 的差异只在 generated 的 nix_options。
 
-编辑器本体来自 `pkgs.unstable.neovim-unwrapped`，但 `lua` 固定为 stable `pkgs.luajit`；该组合与
-CodeCompanion 20.x 等 unstable 例外一起登记在 `nix/pkgs.nix` 的白名单中。其余插件、parser 与语言
-server 全部来自锁定 nixpkgs；运行期不下载、不安装、不自更新。
+编辑器本体来自 26.11 stable 的 `pkgs.neovim-unwrapped` 0.12.7，`lua` 固定为同一 nixpkgs 的
+`pkgs.luajit`。插件、parser 与语言 server 全部来自锁定 nixpkgs；运行期不下载、不安装、不自更新。
 
 **唯一受支持的入口是 wrapper**（`packages.neovim` / Home Manager 安装的 `neovim`）。Home Manager
 链接的 `~/.config/nvim/init.lua` 只是同一 config 的入口；直接用未包装的 nvim 运行它会因找不到
@@ -111,7 +110,7 @@ Minuet 提供 DeepSeek FIM 灰色幽灵文本；Copilot 通过原生 `vim.lsp.in
 inline 建议。三者都只输出幽灵文本，不进入补全菜单；菜单打开时隐藏幽灵文本。原生 LSP
 补全负责普通补全，Tab/Enter 契约见 [keymap.md](keymap.md#neovim-键位)。
 
-CodeCompanion 固定在 20.2.0（unstable 白名单，stable 版本缺少后续 ACP 修复），Plenary runtime
+CodeCompanion 固定在 20.2.0（26.11 stable 自带该版本），Plenary runtime
 保持 stable；history 扩展保持锁定版本并关闭上游 check。聊天是每次打开时按宽度重算的固定浮窗
 （上限 100 列），没有右侧栏路径；上游 ACP 预设被隐藏且不注册 Claude/Codex/Sidekick adapter，
 Claude Code、`claudecode.nvim` 与 ACP adapter 均未安装。AI 面板 winbar 只显示当前 adapter/模型
@@ -126,7 +125,7 @@ CodeCompanion 内联 diff 由 `cc_minidiff.lua` 桥接 mini.diff：接受保留�
 
 ## 原生能力替换
 
-依据是锁定 Neovim runtime（`pkgs.unstable.neovim-unwrapped`，见 `aspects/dev/neovim/package.nix`）
+依据是锁定 Neovim runtime（`pkgs.neovim-unwrapped` 0.12.7，见 `aspects/dev/neovim/package.nix`）
 的 doc/news.txt、doc/lsp.txt、doc/options.txt 及 pack/dist/opt；[上游原生 LSP 文档](https://neovim.io/doc/user/lsp/)
 只作背景，实际版本 API 以本机源码为准。
 

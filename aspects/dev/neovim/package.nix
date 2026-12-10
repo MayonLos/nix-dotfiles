@@ -15,11 +15,9 @@
 
 let
   sourceConfig = ./config;
-  # Keep stable plugins' Lua packages on one LuaJIT ABI/environment. This only
-  # selects the wrapper's Lua dependency set, preserving the upstream editor.
-  editor = pkgs.unstable.neovim-unwrapped // {
-    lua = pkgs.luajit;
-  };
+  # neovim-unwrapped already selects LuaJIT on x86_64-linux, which is the same
+  # Lua ABI the plugin dependencies are built against; no override is needed.
+  editor = pkgs.neovim-unwrapped;
   languages = (import ../languages/contract.nix { inherit (pkgs) lib; }).collect contributions;
   debugTools = import ./debug-tools.nix { inherit pkgs profile; };
   pluginSet = import ./plugins.nix { inherit pkgs; };
@@ -36,7 +34,7 @@ let
       sqlite3 = "${pkgs.lib.getLib pkgs.sqlite}/lib/libsqlite3.so";
     };
     versions = debugTools.versions // {
-      codecompanion = pkgs.unstable.codecompanion-nvim.version;
+      codecompanion = pkgs.vimPlugins.codecompanion-nvim.version;
       copilot = pkgs.copilot-language-server.version;
       codediff = pkgs.vimPlugins.codediff-nvim.version;
     };
@@ -69,7 +67,7 @@ let
     file:close()
     LUA
     MAYON_THEME_PLUGIN=${pkgs.vimPlugins.onedark-nvim} MAYON_THEME_CONFIG="$out" \
-      ${pkgs.unstable.neovim-unwrapped}/bin/nvim --headless -u NONE -i NONE -n \
+      ${pkgs.neovim-unwrapped}/bin/nvim --headless -u NONE -i NONE -n \
       -c "luafile $TMPDIR/compile.lua" -c 'qa!'
     test -s "$out/lua/mayon/generated_highlights.lua"
 

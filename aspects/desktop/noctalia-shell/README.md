@@ -7,7 +7,7 @@ shell and its companions from the compositor's session target.
 ## Inputs
 
 `user.appearance` (One Dark palette, fonts, cursor, `reducedMotion`); the
-upstream Noctalia package from `pkgs.local.noctaliaDesktop.noctalia`.
+upstream Noctalia package from 26.11 stable (`pkgs.noctalia`, 5.6.0).
 
 ## Outputs
 

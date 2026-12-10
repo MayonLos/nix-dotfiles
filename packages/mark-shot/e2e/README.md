@@ -36,9 +36,8 @@ PNG 完整性、尺寸与字节一致性。
 nix build --no-write-lock-file --print-out-paths --impure --expr '
   let f = builtins.getFlake (toString ./.);
       p = f.inputs.nixpkgs.legacyPackages.x86_64-linux;
-      u = f.inputs.nixpkgs-unstable.legacyPackages.x86_64-linux;
   in (import ./packages/mark-shot {
-       pkgs = p; inherit (u) rustc cargo;
+       pkgs = p; inherit (p) rustc cargo;
      }).passthru.tests.e2e'
 # -> /nix/store/<hash>-mark-shot-e2e
 MS_E2E_OUT=/tmp/mark-shot-e2e /nix/store/<hash>-mark-shot-e2e/bin/mark-shot-e2e --phase all

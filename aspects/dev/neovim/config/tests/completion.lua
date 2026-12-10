@@ -429,7 +429,7 @@ assert(
 )
 
 -- A slow native response must not reopen the menu after its request context
--- has been invalidated by clearing the input. Neovim 0.12.6 has no public
+-- has been invalidated by clearing the input. Neovim 0.12.7 has no public
 -- per-completion cancellation handle, so the auto-trigger adapter validates
 -- the request context before forwarding the response to Neovim's aggregator.
 fixture_delay = 300

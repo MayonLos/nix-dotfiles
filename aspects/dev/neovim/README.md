@@ -1,8 +1,8 @@
 # Neovim
 
-This feature installs a Nix-built Neovim 0.12.6 workspace. Den supplies the appearance and validated `editorLanguages` contributions. Plugins, parsers and executables are pinned; nothing is downloaded by the editor. Home Manager follows the NixOS rebuild and has no separate switch.
+This feature installs a Nix-built Neovim 0.12.7 workspace. Den supplies the appearance and validated `editorLanguages` contributions. Plugins, parsers and executables are pinned; nothing is downloaded by the editor. Home Manager follows the NixOS rebuild and has no separate switch.
 
-`default.nix` is the registration entry; `package.nix` is the public factory taking `pkgs`, `palette`, `contributions`, and optional `nixOptions = { flake; host; }`. It returns `normal`, `dev`, and `configDir`. `checks.nix` is the public test hook. `config/`, `plugins.nix` and `parsers.nix` are private. Standalone flake outputs use the same factory through `nix/outputs.nix`. The sole unstable package set remains in `nix/pkgs.nix`: its explicit exceptions provide Neovim 0.12.6 and CodeCompanion 20.2.0. Stable plugins share the stable LuaJIT package environment; the upstream editor derivation is preserved.
+`default.nix` is the registration entry; `package.nix` is the public factory taking `pkgs`, `palette`, `contributions`, and optional `nixOptions = { flake; host; }`. It returns `normal`, `dev`, and `configDir`. `checks.nix` is the public test hook. `config/`, `plugins.nix` and `parsers.nix` are private. Standalone flake outputs use the same factory through `nix/outputs.nix`. The editor and CodeCompanion 20.2.0 come from the single 26.11 nixpkgs instance. All plugins share the same LuaJIT package environment; the upstream editor derivation is preserved.
 
 ## Workspace
 

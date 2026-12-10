@@ -33,7 +33,7 @@ nix eval --no-write-lock-file --raw .#checks.x86_64-linux --apply 'c: builtins.c
 
 ## 应用与回滚
 
-- `nr`（`nh os switch`）或 `sudo nixos-rebuild switch --flake .#nixos-btw` 会改变运行系统，只有任务明确包含应用时才执行。需要在真实终端输入密码。
+- `nr`（`nh os switch`）或 `sudo nixos-rebuild switch --flake .#nixos-btw` 会改变运行系统，只有任务明确包含应用时才执行。需要在真实终端输入密码。内核或 NVIDIA 驱动的版本跨更新时先用 `sudo nixos-rebuild boot --flake .#nixos-btw` 暂存为默认 generation，重启后才生效：本机 eDP 由独显驱动，运行中切换会让旧内核模块与新用户态驱动不匹配。
 - Home Manager 随系统一起切换，没有独立 switch。`nixos-rebuild test` 也会激活配置，不是只读检查。
 - 应用后要手动处理的：合成器、greeter、内核相关改动要重新登录或重启。`noctalia.service` 用 `X-Restart-Triggers` 在生成的配置变化时重启；polkit agent 与 clipboard bridge 只随 `mango-session.target` 启动；`desktop-benchmark` 是登录后一次性采样，切 generation 不会重跑。
 - 应用后核对两件事：`readlink /run/current-system` 是新 toplevel，且 `systemctl status home-manager-mayon.service` 为 `active (exited)`。系统 generation 提升但 HM activation 失败时，用户配置仍是旧的；失败原因与恢复见 [desktop.md 排障](desktop.md#排障)。

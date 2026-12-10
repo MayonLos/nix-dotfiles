@@ -20,8 +20,8 @@ checks: [architecture, deadnix, statix, treefmt]
    共享支持在最后一个消费者退出后消失，用户数据保留。
 2. **事实与实现分离**：inventory 只描述有什么、谁选择什么；实现全部在功能里。
 3. **只依赖公开接口**：功能之间只经 §4 列出的通道与 §5 的公开入口交换数据。
-4. **保留 Den，保持身份稳定**：实体、aspect、includes、class 分发由 Den 负责。剖析显示求值 16s 中 Home Manager 占 63%、
-   nixpkgs-unstable 19%，Den 本身可忽略；性能工作不针对组合机制。
+4. **保留 Den，保持身份稳定**：实体、aspect、includes、class 分发由 Den 负责。剖析显示求值中 Home Manager 占大头，
+   Den 本身可忽略；性能工作不针对组合机制。
 5. **规则可执行**：能静态判断的规则自动检查；其余写成语义测试。
 
 ## 2. 顶层布局
@@ -30,7 +30,7 @@ checks: [architecture, deadnix, statix, treefmt]
 flake.nix                 # inputs 与 mkFlake ./nix；follows 策略注释在此
 nix/                      # flake 管线，无业务配置
   default.nix             # 导入下列文件
-  pkgs.nix                # 每个 system 一组 stable 与 unstable 实例；overlay（见 §8）
+  pkgs.nix                # 每个 system 唯一 nixpkgs 实例；包替换与本地 overlay（见 §8）
   hosts.nix               # den.schema.host 默认：instantiate、Home Manager 全局接线（见 §6）
   den.nix                 # Den 导入、schema 类注册、quirk 注册
   outputs.nix             # flake packages（neovim、neovim-dev）
@@ -182,16 +182,18 @@ inventory/
 
 ### 8.1 nixpkgs 实例 [硬]
 
-- 每个 system 只在 `nix/pkgs.nix` 实例化一组 stable 与一组 unstable（参数：`inherit system; config.allowUnfree = true;`）。
+- 每个 system 只在 `nix/pkgs.nix` 实例化一个 nixpkgs（26.11 stable，参数：`inherit system; config.allowUnfree = true;`）。
   除此之外**禁止** `import inputs.nixpkgs*`；新增实例或新增自带 nixpkgs 的输入必须记录求值代价。
 - 实例经 `nixosSystem { inherit pkgs; }` 传入；**禁止**在任何模块使用 `nixpkgs.overlays`/`nixpkgs.config`（HM `useGlobalPkgs` 下亦禁用）。
 
 ### 8.2 overlay [硬]
 
-- `pkgs.unstable`：一个**白名单 attrset**，每项来自同一 unstable 实例并写明理由，例如
-  `unstable = { qq = u.qq; /* 理由 */ jdk26 = u.javaPackages.compiler.temurin-bin.jdk-26; … };`。
-  功能只能访问 `pkgs.unstable.<白名单名>`；检查比对用法与白名单。
-- 包替换 overlay（如 `xdg-desktop-portal-wlr` 取 unstable）保留原位置与顺序，并注释理由。
+- 不再保留第二套 nixpkgs：26.11 stable 已覆盖原先从 nixpkgs-unstable 白名单取的 Neovim、CodeCompanion、QQ/微信、
+  Lenovo Legion、JDK 26、Noctalia 与 xdg-desktop-portal-wlr。需要更新版本时先按源码核验 stable 是否已满足，
+  再决定是否新增输入；不得为单个包恢复整套 unstable 实例。
+- 包替换 overlay 与上游同名包保持同位置、同顺序，并注释理由：`gamemode`（PPD governor / D-Bus 断连补丁）、
+  `tumbler`（D-Bus 文件名与 bus name 对齐）。私有程序通过 overlay 暴露为 `pkgs.bilitui`、`pkgs.mayonTui`、
+  `pkgs.mayonVoice`。
 - `pkgs.local.<名>`：第三方 flake 包只做**别名** `inputs.<x>.packages.${system}.<y>`，不得用上游 overlay 或以本仓库 nixpkgs 重新 callPackage（会改 drv 并丢缓存）。HM/NixOS 模块形式的输入（如 mango 的 HM 模块）照常导入。
 
 ### 8.3 配方位置
@@ -209,7 +211,7 @@ inventory/
 
 ### 8.5 输入管理 [硬]
 
-- `flake.nix` 中每个输入注明 follows 策略与理由；`mango`、`llm-agents` **不加 follows**（源码依赖组合或预构建缓存依赖其 pin）。登录屏默认是 Noctalia Greeter（`packages/noctalia-desktop/noctalia-greeter.nix` 固定上游 rev），可切回 nixpkgs 的 gtkgreet，两者都不是 flake 输入。截图工具从上游 `v0.2.6` tag 取源码、在 `packages/mark-shot` 应用本仓库补丁，没有单独 flake 输入；Noctalia 与 Noctalia Greeter 的 pin 在 `packages/noctalia-desktop/`。
+- `flake.nix` 中每个输入注明 follows 策略与理由；`mango`、`llm-agents` **不加 follows**（源码依赖组合或预构建缓存依赖其 pin）。Noctalia 与 Noctalia Greeter 直接取 26.11 stable 的 `pkgs.noctalia`、`pkgs.noctalia-greeter`（5.6.0 / 1.7.1），没有单独 flake 输入；登录屏默认是 Noctalia Greeter，可切回 nixpkgs 的 gtkgreet。截图工具从上游 `v0.2.6` tag 取源码、在 `packages/mark-shot` 应用本仓库补丁，没有单独 flake 输入。
 - 架构重构期间冻结 `flake.lock`、`stateVersion`、包版本与依赖组合。
 - 更新输入后必须：构建 toplevel、`nix store diff-closures` 摘要、对照 workaround 原因复核。
 
@@ -242,7 +244,7 @@ tests 只能经 §5.1 公开入口组合功能。
 
 1. 跨功能引用非公开入口（静态解析路径字面量与 `${…}` 插值；例外显式登记）。
 2. inventory 违禁项（§6）。
-3. `pkgs.unstable` 访问名不在白名单；`pkgs-unstable` 旧参数残留；`mkForce`/`mkOverride` 缺 `# force:` 注释。
+3. `mkForce`/`mkOverride` 缺 `# force:` 注释；多余模块参数与重复实例声明。
 4. 功能目录与 `aspects/` 登记表、Den aspect 名不一致；实体保留名被功能占用。
 5. 应有 README 的功能缺 README。
 6. `lib/` 文件零消费者。

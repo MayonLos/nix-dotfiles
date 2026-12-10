@@ -54,7 +54,7 @@ assert builtins.any (package: (package.name or "") == "qq-with-pipewire") home.h
     PROBE
     chmod +x probe
     substitute ${wechat}/bin/wechat launcher \
-      --replace-fail '${pkgs.unstable.wechat}/bin/wechat' "$PWD/probe"
+      --replace-fail '${pkgs.wechat}/bin/wechat' "$PWD/probe"
     chmod +x launcher
     QT_QPA_PLATFORM=wayland QT_IM_MODULE=fcitx IBUS_USE_PORTAL=0 \
       ./launcher 'weixin://example?a=1&b=2' 'argument with spaces' "" > actual
@@ -66,7 +66,7 @@ assert builtins.any (package: (package.name or "") == "qq-with-pipewire") home.h
 
     # Comparing the full file also protects icons, MIME/URL handlers, field
     # codes and translated metadata when the underlying package changes.
-    substitute ${pkgs.unstable.wechat}/share/applications/wechat.desktop expected.desktop \
+    substitute ${pkgs.wechat}/share/applications/wechat.desktop expected.desktop \
       --replace-fail 'Exec=wechat ' 'Exec=${wechat}/bin/wechat '
     cmp expected.desktop ${wechat}/share/applications/wechat.desktop
     grep -Fxq 'Exec=${wechat}/bin/wechat %U' ${wechat}/share/applications/wechat.desktop

@@ -3,9 +3,7 @@
 
   inputs = {
     # Root stable channel; no follows. Used once per system in nix/pkgs.nix.
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    # Independent channel for the explicit pkgs.unstable whitelist and portal replacement.
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     # Framework pin: preserve its library dependency combination, no follows.
     den.url = "github:denful/den/37eb88ce28a9e42d5b367b967a9097030ff4f665"; # v0.19.0
@@ -18,14 +16,15 @@
 
     # HM modules follow the host stable channel.
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # MangoWC: the compositor this host runs (aspects/desktop/mango-session/host/mango.nix,
-    # aspects/desktop/mango-session/), a dwl derivative. It is in
-    # nixpkgs-unstable, but the flake is what carries the home-manager module
-    # that renders ~/.config/mango/config.conf from Nix, so we take the flake.
+    # aspects/desktop/mango-session/), a dwl derivative. Stable nixpkgs ships
+    # 0.18.6 while this host runs 0.19.x features, and the flake is what
+    # carries the Home Manager module that renders ~/.config/mango/config.conf
+    # from Nix, so we take the flake.
     #
     # Deliberately NOT `follows`-ed. mango pins its own `scenefx` against its
     # own nixpkgs-unstable, and mango/scenefx/wlroots are a version-tight

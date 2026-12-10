@@ -6,7 +6,7 @@
 let
   # The Noctalia shell owns launcher, clipboard, OSD, lock, wallpaper and
   # screenshots in every session; Mango only forwards verbs to it.
-  noctalia = lib.getExe pkgs.local.noctaliaDesktop.noctalia;
+  noctalia = lib.getExe pkgs.noctalia;
   defaultBinds = [
     # Expand only after helpText is rendered, so its own path is not recursive.
     "SUPER,F1,spawn,__MANGO_HELP__"

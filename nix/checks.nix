@@ -65,9 +65,6 @@
       architecture = import ../tests/architecture {
         inherit lib;
         root = ../.;
-        unstableNames = builtins.attrNames pkgs.unstable;
-        # Pipeline inspection derives the whitelist from the actual overlay.
-        unstableInspectors = [ "nix/checks.nix" ];
         evaluatedAspectIds = dynamicAspectIds;
         publicFiles = [
           "aspects/appearance/appearance/onedark.nix"
@@ -196,11 +193,6 @@
             ".worktrees"
           ])
           && !(lib.hasPrefix "result" name)
-          # Vendored upstream Nix recipes/modules are kept byte-for-byte from
-          # the pinned Noctalia tag; repository lint and formatting
-          # rules would rewrite provenance. The mark-shot Rust tree has the
-          # analogous rustfmt exclusion in nix/dev.nix.
-          && !(lib.hasInfix "/packages/noctalia-desktop/" path)
           # No formatter or linter consumes media or binary assets. Excluding
           # them keeps the filtered source small instead of hashing ~100 MiB of
           # wallpapers on every evaluation.

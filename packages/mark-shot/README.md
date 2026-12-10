@@ -42,7 +42,7 @@ Nix 打包（`packaging/nix/`），并且已经覆盖了下面这些旧本地改
 
 ## 打包
 
-- 系统库用仓库 stable nixpkgs，Rust 工具链用 unstable（`rust-toolchain.toml` 固定 1.99.1）。
+- 系统库与 Rust 工具链都用仓库 stable nixpkgs（26.11 的 rustc 是 1.99.1，与 `rust-toolchain.toml` 一致）。
 - `cargoHash` 而不是 `cargoLock.lockFile`：lock 文件在拉取的源码树里，flake 求值期不能
   import-from-derivation。
 - `media.nix` 从 `crates/shot-media/native` 编译 `libmarkshot-media.so`，FFmpeg 9.0.2 是
@@ -63,14 +63,12 @@ Nix 打包（`packaging/nix/`），并且已经覆盖了下面这些旧本地改
 nix build --no-link --no-write-lock-file .#nixosConfigurations.nixos-btw.config.system.build.toplevel
 nix build --no-link --no-write-lock-file --impure --expr \
   'let f = builtins.getFlake (toString ./.); p = f.inputs.nixpkgs.legacyPackages.x86_64-linux;
-        u = f.inputs.nixpkgs-unstable.legacyPackages.x86_64-linux;
-   in import ./packages/mark-shot { pkgs = p; inherit (u) rustc cargo; }'
+   in import ./packages/mark-shot { pkgs = p; inherit (p) rustc cargo; }'
 
 # 真实运行时套件（私有 D-Bus + headless Mango 2560x1600@1.5）
 nix build --no-write-lock-file --print-out-paths --impure --expr \
   'let f = builtins.getFlake (toString ./.); p = f.inputs.nixpkgs.legacyPackages.x86_64-linux;
-        u = f.inputs.nixpkgs-unstable.legacyPackages.x86_64-linux;
-   in (import ./packages/mark-shot { pkgs = p; inherit (u) rustc cargo; }).passthru.tests.e2e'
+   in (import ./packages/mark-shot { pkgs = p; inherit (p) rustc cargo; }).passthru.tests.e2e'
 MS_E2E_OUT=/tmp/mark-shot-e2e /nix/store/<hash>-mark-shot-e2e/bin/mark-shot-e2e --phase all
 ```
 

@@ -522,11 +522,11 @@ in
         "--prompt='❯ '"
         "--marker=✓"
       ];
-      historyWidgetOptions = [
+      historyWidget.options = [
         "--prompt='History ❯ '"
         "--border-label=' history '"
       ];
-      fileWidgetOptions = [
+      fileWidget.options = [
         "--prompt='Files ❯ '"
         "--border-label=' files '"
         "--preview='bat --color=always --style=plain -- {}'"
@@ -534,7 +534,7 @@ in
         "--preview-label=' preview '"
         "--bind=ctrl-/:toggle-preview"
       ];
-      changeDirWidgetOptions = [
+      changeDirWidget.options = [
         "--prompt='Directories ❯ '"
         "--border-label=' directories '"
         "--preview='eza --color=always --icons --group-directories-first -- {}'"

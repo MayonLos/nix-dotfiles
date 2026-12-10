@@ -59,11 +59,11 @@ let
     export LD_LIBRARY_PATH="${
       lib.makeLibraryPath [ pkgs.pipewire ]
     }''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-    exec ${pkgs.unstable.qq}/bin/qq --ozone-platform=wayland --xdg-portal-required-version=3 "$@"
+    exec ${pkgs.qq}/bin/qq --ozone-platform=wayland --xdg-portal-required-version=3 "$@"
   '';
   qq = pkgs.symlinkJoin {
     name = "qq-with-pipewire";
-    paths = [ pkgs.unstable.qq ];
+    paths = [ pkgs.qq ];
     postBuild = ''
       rm "$out/bin/qq"
       cp ${qqLauncher} "$out/bin/qq"
@@ -76,7 +76,7 @@ let
       fi
     '';
   };
-  # WeChat 4.1.13.26 bundles Qt: its non-portal IBus context requires an
+  # WeChat 4.1.13.29 bundles Qt: its non-portal IBus context requires an
   # ibus-daemon executable even when Fcitx serves IBus. Portal mode skips that
   # discovery check and uses Fcitx5's existing org.freedesktop.portal.IBus.
   # Verified with actual Chinese input in Mango; keep these app-local.
@@ -84,24 +84,25 @@ let
     export QT_QPA_PLATFORM=xcb
     export QT_IM_MODULE=ibus
     export IBUS_USE_PORTAL=1
-    exec ${pkgs.unstable.wechat}/bin/wechat "$@"
+    exec ${pkgs.wechat}/bin/wechat "$@"
   '';
   wechat = pkgs.symlinkJoin {
     name = "wechat-with-fcitx-ibus";
-    paths = [ pkgs.unstable.wechat ];
+    paths = [ pkgs.wechat ];
     postBuild = ''
       rm "$out/bin/wechat"
       cp ${wechatLauncher} "$out/bin/wechat"
       # Pin the desktop entry to this wrapper; preserve %U and all metadata.
       rm "$out/share/applications/wechat.desktop"
-      substitute ${pkgs.unstable.wechat}/share/applications/wechat.desktop \
+      substitute ${pkgs.wechat}/share/applications/wechat.desktop \
         "$out/share/applications/wechat.desktop" \
         --replace-fail "Exec=wechat " "Exec=$out/bin/wechat "
     '';
   };
 in
 {
-  # Both from unstable — these chase upstream closely and stable lags.
+  # Both ship in stable 26.11; QQ 3.2.34 and WeChat 4.1.13.29 are the
+  # current official Linux clients.
   home.packages = [
     # Passes --enable-wayland-ime --wayland-text-input-version=3 when
     # NIXOS_OZONE_WL and WAYLAND_DISPLAY are both set in Mango, so fcitx5's
