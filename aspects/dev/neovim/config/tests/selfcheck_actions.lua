@@ -203,7 +203,6 @@ local function safe_map(map)
 		"run",
 		"insert",
 		"surround",
-		"multicursor",
 		"macro",
 		"stage",
 		"reset",

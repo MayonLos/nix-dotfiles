@@ -55,7 +55,6 @@ local explicit_pack = {
 	"mini.ai",
 	"mini.diff",
 	"mini.sessions",
-	"multicursor.nvim",
 	"nvim-dap-view",
 	"nvim-dap-virtual-text",
 	"nvim-jdtls",

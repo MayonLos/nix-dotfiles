@@ -405,11 +405,11 @@ let
 
   # Manifest: Nix-side inventory assertions plus the Lua spec/payload closed
   # loop and test coverage report. The expected counts are the P2 inventory:
-  # 45 configured plugin roots (manifest), 122 closure payloads (47 roots +
+  # 44 configured plugin roots (manifest), 121 closure payloads (46 roots +
   # 73 parser/query resources + plenary/nui), 33 shipped grammars and zero
   # nvim-treesitter pack dependencies (parserRuntime replaces the 76 packadds).
   nixManifestData = {
-    # The 45 configured roots plus the parser/query runtime plugin parsers.nix
+    # The 44 configured roots plus the parser/query runtime plugin parsers.nix
     # contributes to the wrapper closure.
     configured = map lib.getName plugins.configured;
     manifest = map (record: {
@@ -514,13 +514,13 @@ let
     {
       # Deliberate inventory changes must update this number and the manifest
       # baseline together; re-adding dead roots then cannot slip through.
-      # 45 hand-configured roots plus the merged parser/query runtime plugin.
-      message = "configured plugin count is 46 (45 manifest roots + parser runtime)";
-      ok = lib.length configuredNames == 46;
+      # 44 hand-configured roots plus the merged parser/query runtime plugin.
+      message = "configured plugin count is 45 (44 manifest roots + parser runtime)";
+      ok = lib.length configuredNames == 45;
     }
     {
-      message = "the manifest covers the 45 configured plugin roots";
-      ok = lib.length manifestRecords == 45;
+      message = "the manifest covers the 44 configured plugin roots";
+      ok = lib.length manifestRecords == 44;
     }
     {
       message = "manifest pack names are unique and are configured payloads";
@@ -547,13 +547,13 @@ let
       ok = startupStageNames == expectedStartup;
     }
     {
-      message = "the payload inventory has 122 entries (47 roots + 73 parser resources + 2 implicit)";
-      ok = lib.length nixManifestData.payloads == 122;
+      message = "the payload inventory has 121 entries (46 roots + 73 parser resources + 2 implicit)";
+      ok = lib.length nixManifestData.payloads == 121;
     }
     {
-      message = "the packable payload map holds the 49 lz.n-addressable names";
+      message = "the packable payload map holds the 48 lz.n-addressable names";
       ok =
-        lib.length dependencyNames == 49
+        lib.length dependencyNames == 48
         &&
           lib.sort (left: right: left < right) dependencyNames
           == lib.sort (left: right: left < right) nixManifestData.packable;

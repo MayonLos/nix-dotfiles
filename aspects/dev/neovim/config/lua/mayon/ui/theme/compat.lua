@@ -81,8 +81,7 @@ function M.apply(ctx)
 		set(group, { fg = c.fg, bg = "NONE", underline = true, sp = blend(c.blue, c.bg, 0.28) })
 	end
 	set("LspReferenceWrite", { fg = c.fg, bg = "NONE", underline = true, sp = blend(c.blue, c.bg, 0.38) })
-	set("MultiCursorCursor", { fg = c.bg, bg = c.cyan, bold = true })
-	set("MultiCursorDisabledCursor", { fg = c.bg, bg = c.muted })
+	set("MCursor", { fg = c.bg, bg = c.cyan, bold = true })
 
 	-- Treesitter context header.
 	set("TreesitterContext", { bg = c.bg })
@@ -91,11 +90,7 @@ function M.apply(ctx)
 	local links = {
 		TroubleNormal = "NormalFloat",
 		TroubleNormalNC = "NormalFloat",
-		MultiCursorVisual = "Visual",
-		MultiCursorSign = "SignColumn",
-		MultiCursorMatchPreview = "Search",
-		MultiCursorDisabledVisual = "Folded",
-		MultiCursorDisabledSign = "SignColumn",
+		MCursorVisual = "Visual",
 		SnacksIndent = "MayonIndentGuide",
 		SnacksIndentScope = "MayonIndentScope",
 	}

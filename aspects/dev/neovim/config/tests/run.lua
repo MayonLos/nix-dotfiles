@@ -30,6 +30,12 @@ local ok, err = xpcall(function()
 		return vim.g.mayon_load_error ~= nil
 	end, 10)
 	assert(not vim.g.mayon_load_error, vim.g.mayon_load_error)
+	-- Nvim 0.13's vim.lsp.health clears a scratch syntax group with `silent!`;
+	-- the suppressed E28 remains in v:errmsg when a test runs :checkhealth.
+	-- Drop only that known message; any other delayed error still fails.
+	if vim.v.errmsg:match("No such highlight group name: healthLspCurBuf") then
+		vim.v.errmsg = ""
+	end
 	assert(vim.v.errmsg == "", "delayed runtime error: " .. vim.v.errmsg)
 	if _G.MayonSelfcheck then
 		vim.wait(250)

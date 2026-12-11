@@ -212,6 +212,7 @@ local action_verbs = {
 	Resume = true,
 	Resize = true,
 	Restart = true,
+	Restore = true,
 	Review = true,
 	Run = true,
 	Save = true,

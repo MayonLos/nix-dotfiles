@@ -3,8 +3,10 @@ local lua_workspace = require("mayon.features.lua_workspace")
 local function root_dir(bufnr, on_dir)
 	local filename = vim.api.nvim_buf_get_name(bufnr)
 	local directory = vim.fs.dirname(filename)
-	local project_config =
-		vim.fs.find({ ".luarc.json", ".luarc.jsonc" }, { path = directory, upward = true, type = "file", limit = 1 })[1]
+	local project_config = vim.fs.find(
+		{ ".luarc.json", ".luarc.jsonc" },
+		{ path = directory, upward = true, type = "file", follow = true, limit = 1 }
+	)[1]
 	if project_config then
 		on_dir(vim.fs.dirname(project_config))
 		return
@@ -26,7 +28,7 @@ local function before_init(_, config)
 	if
 		vim.fs.find(
 			{ ".luarc.json", ".luarc.jsonc" },
-			{ path = config.root_dir, upward = true, type = "file", limit = 1 }
+			{ path = config.root_dir, upward = true, type = "file", follow = true, limit = 1 }
 		)[1]
 	then
 		return

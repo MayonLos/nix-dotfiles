@@ -63,14 +63,14 @@ checks: []
 
 | 应用 | 判断 | 更优解、收益和代价 |
 |---|---|---|
-| Blender | 保留 | 通用 3D 创作没有直接等价的轻量替代。Cycles CUDA/OptiX 选择应结合实际 GPU/显存测试，不能把 NVIDIA 存在当成最佳后端已配置。 |
+| Blender | 保留 | 通用 3D 创作没有直接等价的轻量替代。26.11 的 nixpkgs 默认不编译 Cycles CUDA/OptiX，走 CPU 渲染；需要 GPU 渲染时在 [media feature](../aspects/apps/media/blender.nix) 用 `pkgs.blender.override { cudaSupport = true; }` 局部重建（代价是较大的本地构建），并实际测试显存与驱动。不能把 NVIDIA 存在当成最佳后端已配置。 |
 | GIMP | 保留，已补 One Dark | 通用位图编辑；`gimp-user.css` 以受管 marker 块 seed 到个人 `gimp.css`，只覆盖 `@define-color` 语义色（deep/bg/surface/selection/border/fg/muted/brightFg 等），GIMP 自带结构仍归其主题；无 marker 的用户文件原样保留，首次运行 GIMP 后才创建配置树。26.11 升到 3.2.8 后目录从 `GIMP/3.0` 变为 `GIMP/3.2`；首次运行 3.2 后再执行一次 switch/重启让 activation 写入 `gimp.css`（seed 脚本刻意不创建配置树）。Krita 更偏绘画，darktable 偏 RAW，不是等价替代。 |
 | Inkscape | 保留 | 矢量示意图、流程图和插图；与 GIMP 的位图编辑、Blender 的 3D 分工。没有矢量工作流时再考虑删除。 |
 | OBS Studio | 保留，比较捕获源 | 已配 wlrobs 与 obs-vkcapture；新增受管 One Dark 主题（Yami variant，`obs-onedark.ovt`），首次启动仅当 `user.ini` 缺少 Theme 时 seed 为 `com.mayon.OneDark`，显式选择不被覆盖。可在 Mango 上比较原生 PipeWire 与 wlrobs 的画面、帧率和卡顿，再决定是否移除插件；游戏捕获也需单独验证。 |
 | Kdenlive | 2026-11-27 删除 | 清理审计无使用证据：recently-used 0 次、配置停在 2026-10-18、无 MIME 关联；只撤回包声明，项目文件保留，需要时间线剪辑时重装即可。只做裁剪/转码时 FFmpeg 够用。 |
-| Thunderbird | 保留，完整 One Dark chrome | 邮件、日历、联系人集中入口不变；`thunderbird-userChrome.css` 把 TB160 Bolt token 映射到 One Dark，统一主窗口/消息列表/线程/文件夹树/菜单/附件区，未读/标记等状态色保持语义。网页邮箱会改变离线和多账户流程，没有明确替换收益。 |
+| Thunderbird | 保留，完整 One Dark chrome | 邮件、日历、联系人集中入口不变；`thunderbird-userChrome.css` 把 TB161 Bolt token 映射到 One Dark，统一主窗口/消息列表/线程/文件夹树/菜单/附件区，未读/标记等状态色保持语义。网页邮箱会改变离线和多账户流程，没有明确替换收益。 |
 | LibreOffice | 保留，应用色已补 Dark | DOC/DOCX、XLS/XLSX、PPT/PPTX 与 ODT/ODS/ODP 均由 LibreOffice 默认打开，分别使用 Writer、Calc、Impress。界面经 qt6ct 继承共享 One Dark palette；wrapper 默认 `VCL_ICONS_FOR_DARK_THEME=1`，图标样式明确为 `colibre_dark_svg`。activation 仅在已有 `registrymodifications.xcu` 且 `Common/Appearance/ApplicationAppearance` 缺失时写入 `2`（Dark），保留显式值、检测到 soffice 运行时跳过；`LibreOfficeTheme` 的启用/Dark 选择仍属用户档案，需要时在「工具 → 选项 → LibreOffice → 外观」手动开启。复杂文档仍应使用真实文件检查排版，不凭格式支持宣称兼容性普遍更好。 |
-| Zotero | 保留；已补 Connector 与 One Dark 界面 | 文献库和论文注释已有一体化流程；Connector 已随 Firefox 策略安装。Zotero 9 内嵌 Firefox ESR，现有 profile 通过受管 `chrome/userChrome.css` + `user.js` 默认块获得 One Dark chrome（`aspects/apps/documents/zotero.nix`；不改 `prefs.js`、不建 profile，显式用户 prefs 优先）。内置 PDF 阅读器仍是独立深色主题设置，不在 userChrome 覆盖范围。不要用普通文件同步器同步正在使用的数据目录。 |
+| Zotero | 保留；已补 Connector 与 One Dark 界面 | 文献库和论文注释已有一体化流程；Connector 已随 Firefox 策略安装。Zotero 10.0.10 内嵌 Firefox ESR 140，现有 profile 通过受管 `chrome/userChrome.css` + `user.js` 默认块获得 One Dark chrome（`aspects/apps/documents/zotero.nix`；不改 `prefs.js`、不建 profile，显式用户 prefs 优先）。内置 PDF 阅读器仍是独立深色主题设置，不在 userChrome 覆盖范围。不要用普通文件同步器同步正在使用的数据目录。 |
 | Obsidian | 保留，One Dark 阅读面 | 本地 Markdown 知识库、链接和检索有明确角色；受管 snippet 把标签页/侧栏/代码块/引用/callout/表格/滚动条/选中映射到 One Dark，`appearance.json` 按既有 seed 机制启用，不改用户主题/插件。无需为减少应用数量直接并入单文档编辑器。 |
 | Typora | 已移除声明 | 用户确认删除包与受管主题；Markdown 默认跟随 default-tools 的 GUI 文本编辑器，CLI 编辑仍遵循 default-tools。Typora 配置、文档与历史保留。 |
 | Zathura | 保留，One Dark 加载/签名细节 | 键盘式 PDF 阅读与 SyncTeX；加载页用 deep/fg，签名徽章用 palette green/red，状态栏按 F4 切换；PDF 批注使用 Zotero 内置阅读器。若另有手写批注需求，再评估 Xournal++，不安装 Okular。 |
@@ -88,7 +88,7 @@ checks: []
 
 2026-11-23 补齐：按用户要求安装 Wireshark 4.6.10（[packet-capture](../aspects/network/packet-capture/README.md)，`programs.wireshark` + dumpcap capability wrapper）、Inkscape 1.4.4、Audacity 3.7.7（media）、GParted 1.8.1（extra-tools）、Meld 3.23.1（file-manager），并重新安装 Octave 11.1.0（science）。构建到 toplevel，捕获与 GUI 运行行为未实测。
 
-资料：[Blender GPU](https://docs.blender.org/manual/en/5.0/render/cycles/gpu_rendering.html)、[OBS 捕获源](https://obsproject.com/kb/display-capture-sources)、[wlrobs](https://github.com/zsien-debian-repo/wlrobs)、[Thunderbird](https://www.thunderbird.net/en-GB/)、[LibreOffice 格式](https://help.libreoffice.org/latest/ug/text/shared/guide/ms_user.html)、[Zotero Connector](https://www.zotero.org/support/connector)、[Typora](https://support.typora.io/Quick-Start/)。
+资料：[Blender GPU](https://docs.blender.org/manual/en/5.2/render/cycles/gpu_rendering.html)、[OBS 捕获源](https://obsproject.com/kb/display-capture-sources)、[wlrobs](https://github.com/zsien-debian-repo/wlrobs)、[Thunderbird](https://www.thunderbird.net/en-GB/)、[LibreOffice 格式](https://help.libreoffice.org/latest/ug/text/shared/guide/ms_user.html)、[Zotero Connector](https://www.zotero.org/support/connector)、[Typora](https://support.typora.io/Quick-Start/)。
 
 ## 编辑器、终端与 Git
 
@@ -164,7 +164,7 @@ checks: []
 | 格式化与检查 | 保留 clang-format、google-java-format、nixfmt、shfmt、stylua、luacheck、ruff、shellcheck；它们与完整 IDE 并非所有调用方都相同。暂不为统一品牌换一整套。 |
 | trash-cli | 保留，Neovim 文件树的安全适配需要回收站命令；不是无消费者的杂项。 |
 | MATLAB | 保留课程/工具箱/Simulink 工作流；Python 科学计算不保证等价。 |
-| Octave | 2026-11-23 按用户要求重新安装：`pkgs.octaveFull`（Qt 5 GUI），用于 .m 课程和免登录的快速启动。nixpkgs 的 `octaveFull` 只比 `octave` 多 GUI，不包含 62 个 `octavePackages` 工具箱；需要 signal/control 等 toolbox 时在 [science feature](../aspects/apps/science/README.md) 里改用 `octaveFull.withPackages`，它们针对该 Octave 本地编译。GUI 由 qt5ct 读取共享 One Dark palette。 |
+| Octave | 2026-11-23 按用户要求重新安装：`pkgs.octaveFull`（26.11 起为 Qt 6 GUI），用于 .m 课程和免登录的快速启动。nixpkgs 的 `octaveFull` 只比 `octave` 多 GUI，不包含 62 个 `octavePackages` 工具箱；需要 signal/control 等 toolbox 时在 [science feature](../aspects/apps/science/README.md) 里改用 `octaveFull.withPackages`，它们针对该 Octave 本地编译。GUI 使用会话的 qt6ct 与共享 One Dark palette，不再需要 qt5ct 包装。 |
 | CUDA toolkit / cuDNN | 继续放 `.#cuda`，不迁入全局。重复 nvcc 声明已经精简，不把共享闭包去重说成额外释放空间。 |
 | llama.cpp（CUDA） | 2026-12-01 按用户要求清理：移除 `local-inference` aspect（CUDA llama.cpp）与本地 AI 实验数据；模型与项目数据已删除，不再随系统安装。 |
 | sccache / mold | 只进 `nix develop` 默认 shell：`RUSTC_WRAPPER=sccache`（缓存库/proc-macro crate，最终 bin crate 按设计不缓存）、`CARGO_INCREMENTAL=0`、原生目标 `-fuse-ld=mold` 负责链接。nix 构建在沙箱内，不经过这两个缓存。实测 C 与 Rust 库 crate 都是首次 miss、再次 hit。 |

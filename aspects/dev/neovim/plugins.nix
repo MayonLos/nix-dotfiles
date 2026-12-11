@@ -230,12 +230,6 @@ let
       stage = "eager";
     }
     {
-      attr = "multicursor-nvim";
-      pkg = vimPlugins.multicursor-nvim;
-      group = "editing";
-      stage = "explicit";
-    }
-    {
       attr = "nvim-surround";
       pkg = vimPlugins.nvim-surround;
       group = "editing";

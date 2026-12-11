@@ -80,7 +80,6 @@ local deferred = {
 	[" ch"] = "mayon.lsp.keymaps setup on the first document with a language server",
 	[" ll"] = "mayon.lsp.diagnostics setup on the first document with a language server",
 	[" lr"] = "mayon.lsp.keymaps setup on the first document with a language server",
-	[" mx"] = "multicursor.nvim active keymap layer (only while cursors exist)",
 }
 
 local docs_path = vim.env.NVIM_KEYMAP_DOCS

@@ -14,6 +14,8 @@ local sandbox_errors = {
 	{ pattern = "None of the tools found: 'magick', 'convert'", reason = "sandbox: no image tools" },
 	{ pattern = "`magick` is required to convert images", reason = "sandbox: no image tools" },
 	{ pattern = "Tool not found: 'gs'", reason = "sandbox: no ghostscript" },
+	{ pattern = "Graphics protocol", reason = "headless: no terminal UI graphics" },
+	{ pattern = "`unzip` executable not found", reason = "sandbox: host PATH provides unzip" },
 }
 
 -- Accepted WARNING set; mirrors the README accepted-health-warnings list. These
@@ -27,6 +29,9 @@ local accepted_warnings = {
 	"dashboard did not open",
 	-- devicons is the selected icon provider; mini.icons is not installed.
 	"|mini%.icons| is not installed",
+	-- plenary.nvim (pinned by nixpkgs 26.11) still calls the deprecated
+	-- vim.F.if_nil; the API remains functional in 0.13.
+	"vim.F.if_nil is deprecated",
 }
 
 -- Warnings that only the headless build sandbox produces: no host tools, no
@@ -40,6 +45,7 @@ local sandbox_warnings = {
 	"'docker-langserver' is not executable",
 	"'matlab-ls' is not executable",
 	"No clipboard tool found",
+	"ssh not found",
 }
 
 vim.api.nvim_exec_autocmds("UIEnter", {})

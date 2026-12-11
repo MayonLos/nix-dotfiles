@@ -148,7 +148,8 @@ function M.setup()
 			end
 		end, "Jump to Buffer " .. index)
 	end
-	map("n", "<leader>qr", "<cmd>restart<cr>", "Restart Neovim")
+	-- Nvim 0.13's :restart saves/restores the session; keep a fresh restart.
+	map("n", "<leader>qr", "<cmd>restart!<cr>", "Restart Neovim")
 	map("n", "<leader>e", function()
 		local root = project_root()
 		Snacks.explorer({ cwd = root, focus = "list" })
@@ -270,6 +271,18 @@ function M.setup()
 	map("n", "<leader>ud", function()
 		Snacks.toggle.diagnostics():toggle()
 	end, "Toggle Diagnostics")
+
+	-- Builtin multicursor (Nvim 0.13). Q/q=/gQ/[C/]C/zq stay as native commands;
+	-- these leader aliases cover the operations and the <C-l> conflict with
+	-- the window-navigation mapping above.
+	local function multicursor_clear()
+		vim.api.nvim_buf_clear_namespace(0, vim.api.nvim_create_namespace("nvim.multicursor"), 0, -1)
+	end
+	map("n", "<leader>mt", "<cmd>normal! Q<cr>", "Toggle Multicursor")
+	map("n", "<leader>mf", "<cmd>normal! q=<cr>", "Toggle Multicursor Follow")
+	map("n", "<leader>mr", "<cmd>normal! gQ<cr>", "Restore Multicursors")
+	map({ "n", "x" }, "<leader>mc", multicursor_clear, "Clear Multicursors")
+
 	map("n", "<leader>un", toggle_option("relativenumber", "相对行号"), "Toggle Relative Numbers")
 	map("n", "<leader>ua", function()
 		require("mayon.features.ai_completion").cycle()

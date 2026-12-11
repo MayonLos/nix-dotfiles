@@ -200,8 +200,9 @@ Leader 为 Space（下表 `␣`），localleader 为逗号。which-key 分组为
 | `af/if`、`ac/ic`、`aa/ia`、`al/il`、`ai/ii`（可视/操作符） | 函数、类、参数、循环、条件块文本对象（mini.ai；f/c/l/i 用 Tree-sitter） |
 | `aq/iq`、`ab/ib`、`at/it`、`aF/iF`、`ag/ig`；`aN`/`aL` 前缀；`g[` / `g]` | 任意引号、任意括号、标签、函数调用、整个缓冲；下一个 / 上一个对象；跳到对象左右边缘 |
 | `Ctrl+a` / `Ctrl+x`（普通/可视，`g` 前缀递增） | 数字、十六进制、日期、`true/false`、semver、`&&/\|\|`、`and/or`、`yes/no`、`on/off`、Markdown 标题级别（dial）；tmux 内按两次 `Ctrl+a` |
-| `␣mn/mN` / `ms/mS` / `mj/mk` | 下/上匹配加光标 / 跳过匹配 / 下/上行加光标 |
-| `␣ma` / `mt` / `mq` / `mg`；多光标层 `␣mx`、左右箭头、Esc | 所有匹配 / 光标开关 / 清空 / 动作添加；删主光标、切换、退出 |
+| `Q` / `q=` / `gQ` / `zq{motion}` | 原生多光标（Nvim 0.13）：增删光标 / 跟随模式 / 恢复 / 批量放置（`zqw`、`zqgn`） |
+| `v Q` / `<C-LeftMouse>` / `]C` `[C` / `g<C-A>` | 按行添加 / 点击添加 / 光标间跳转 / 递增计数 |
+| `␣mt` / `␣mf` / `␣mr` / `␣mc` | 多光标开关 / 跟随开关 / 恢复 / 清空（`<C-l>` 保留给窗口导航） |
 | `gd` / `gD` / `grt` / `gi` / `K` / `grx` | LSP 定义 / 声明 / 类型 / 实现 / 文档 / codelens |
 | `␣ll` / `␣lr` | 诊断虚拟行 / 重启当前缓冲的语言服务 |
 | `,ll` / `,lv` / `,lc`；`:TexlabToggleBuildOnSave` | TeX 构建 / SyncTeX 正向搜索 / 清理；可选保存时构建 |

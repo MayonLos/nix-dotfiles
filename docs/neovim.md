@@ -19,7 +19,7 @@ Lua 拥有行为，lz.n 只负责按事件/命令/键位触发加载。用户键
 `profile = "full" | "minimal"`，返回 `normal`、`dev`、`configDir`；`checks.nix` 是公开检查钩子，
 `config/`、`plugins.nix`、`parsers.nix`、`debug-tools.nix` 是私有实现。独立 flake 输出经
 `nix/outputs.nix` 调用同一工厂（`neovim`、`neovim-dev`，以及只去掉 debug 工具闭包的
-`neovim-minimal`）。46 个插件/parser 配置根（45 个 manifest root 加 parser runtime）的清单与依赖图在 `plugins.nix`；LSP 的 server
+`neovim-minimal`）。45 个插件/parser 配置根（44 个 manifest root 加 parser runtime）的清单与依赖图在 `plugins.nix`；LSP 的 server
 数据来自 generated languages，编辑器侧适配按 server 放在
 `config/lua/mayon/lsp/servers/<server>.lua`，生命周期拆为 attach/progress/capabilities/
 keymaps/diagnostics，texlab 命令与 jdtls adapter 分别在 `lsp/commands/texlab.lua`、
@@ -48,13 +48,13 @@ theme/plugins/runtime，languages 段在首次建立 LSP 数据时加载。开�
 行为与 store 版本一致。
 
 wrapper 的 `VIMINIT` 把 `configDir`、generated 数据目录与 `parser_runtime` 加入 runtimepath 后
-`dofile` 同一份 `init.lua`；它设置 `NVIM_CONFIG_DIR`、`NVIM_NOTTYFAST=1`（跳过 0.12 早于配置的
+`dofile` 同一份 `init.lua`；它设置 `NVIM_CONFIG_DIR`、`NVIM_NOTTYFAST=1`（跳过 0.12/0.13 早于配置的
 OSC 11/DSR 阻塞探测），把 14 个 pinned 工具前置到 PATH，并关闭 Ruby/Python/Node/Perl provider。
 `dev` wrapper 只把 `NVIM_CONFIG_DIR` 改为 `--set-default`，`reduced` 变体只是 reduced-motion 的
 palette 变体，两者都复用同一 config。Home Manager 构建还会生成 `nix_options`（flake 路径与宿主名）
 供 nixd 使用；独立 flake 包没有这份数据，因此两者 config 的差异只在 generated 的 nix_options。
 
-编辑器本体来自 26.11 stable 的 `pkgs.neovim-unwrapped` 0.12.7，`lua` 固定为同一 nixpkgs 的
+编辑器本体在 26.11 的 `pkgs.neovim-unwrapped` 0.12.7 recipe 上覆盖上游 0.13.0 tag（同一 nixpkgs 实例，`aspects/dev/neovim/package.nix`），`lua` 固定为同一 nixpkgs 的
 `pkgs.luajit`。插件、parser 与语言 server 全部来自锁定 nixpkgs；运行期不下载、不安装、不自更新。
 
 **唯一受支持的入口是 wrapper**（`packages.neovim` / Home Manager 安装的 `neovim`）。Home Manager
@@ -83,7 +83,7 @@ AI provider 与 Git 分支一起显示成六项。
 （`nvim-lspconfig` 只是配置载体而非 packadd 根：LSP 图由首个带已配置 server 的 filetype 触发，
 `.txt` 不初始化；原生补全只在首次 `InsertEnter` 安装插入契约）：
 flash 随首个文件；surround 由 FileType 白名单、textobjects 由 `]m`/`[m`/`]]`/`[[`/`<leader>c]`、
-treesitter-context 由 `[c`、multicursor 由 `<leader>m*`、mini.ai 由 Visual/Operator-pending 的
+treesitter-context 由 `[c`、mini.ai 由 Visual/Operator-pending 的
 `a`/`i` 前缀触发；aerial 由 `<leader>o`（`<leader>co`/Alt-7 走同一 toggle 入口）加载；
 gitsigns 先 `vim.fs.root(buf,{".git"})` 判断，仓库外只在按 `<leader>g*`/`]h` 时提示，不加载；
 conform/nvim-lint 移到首次保存的 `BufWritePre`（加载后第一个 `BufWritePost` 即 lint，保存仍先
@@ -91,6 +91,11 @@ conform/nvim-lint 移到首次保存的 `BufWritePre`（加载后第一个 `BufW
 首个文档或 UIEnter 加载。少数入口用显式 `loader.pack()`：DAP view/virtual text、heirline、
 devicons、CodeCompanion history、mini.diff、mini.sessions、one-small-step、nvim-jdtls；原生
 `:DiffTool`、`:Undotree`、matchit 直接使用 Neovim runtime。
+
+原生多光标来自 Neovim 0.13（不再使用 multicursor.nvim）：`Q` 增删光标、`q=` 跟随模式、
+`gQ` 恢复、`zq{motion}` 批量放置（`zqw`/`zqgn`）、`]C`/`[C` 跳转、`g<C-A>` 递增、`v Q` 按行、
+`<C-LeftMouse>` 点击添加；`<C-l>` 让给窗口导航，因此由 `<leader>mc/mt/mf/mr` 提供清空、开关、
+跟随和恢复。光标是 `nvim.multicursor` extmark，主题使用原生 `MCursor`/`MCursorVisual`。
 
 启动预算用 `tests/measure_startup.sh` 的固定协议（5 次独立 HOME/XDG 的 `NVIM STARTED` 中位数，
 check 沙箱 PATH 不含 LSP server）：check 实测中位空启动 9.90 ms、首个 `.txt` 32.29 ms、
@@ -100,7 +105,7 @@ check 沙箱 PATH 不含 LSP server）：check 实测中位空启动 9.90 ms、�
 再从空启动/首 `.txt`/首 `.lua` 三个全新进程断言：空启动 0 个插件根、`package.loaded` ≤88、
 autocmd ≤450、`:EditorStartup` 六字段；首个 `.txt` 插件根 ≤8 且不初始化 LSP 图，首个 `.lua`
 插件根 ≤10 且启动 LSP 图；打开文档不加载补全，`InsertEnter` 才安装补全契约；defer 列表
-（aerial/gitsigns/mini.ai/multicursor/textobjects/context/conform/lint）仍为惰性。插件仍由 Nix
+（aerial/gitsigns/mini.ai/textobjects/context/conform/lint）仍为惰性。插件仍由 Nix
 管理：不使用 lazy.nvim、vim.pack、mason 或 `:TSInstall`，不允许运行期 git 拉取或下载。
 
 ## AI 三层与补全
@@ -125,7 +130,7 @@ CodeCompanion 内联 diff 由 `cc_minidiff.lua` 桥接 mini.diff：接受保留�
 
 ## 原生能力替换
 
-依据是锁定 Neovim runtime（`pkgs.neovim-unwrapped` 0.12.7，见 `aspects/dev/neovim/package.nix`）
+依据是锁定 Neovim runtime（0.13.0，见 `aspects/dev/neovim/package.nix`）
 的 doc/news.txt、doc/lsp.txt、doc/options.txt 及 pack/dist/opt；[上游原生 LSP 文档](https://neovim.io/doc/user/lsp/)
 只作背景，实际版本 API 以本机源码为准。
 
@@ -140,7 +145,7 @@ CodeCompanion 内联 diff 由 `cc_minidiff.lua` 桥接 mini.diff：接受保留�
 | 手动 LSP 扩展 | 原生 CodeLens/linked editing/on-type/document color | 按 supports_method；`␣uL` 按需打开 CodeLens |
 | colorizer 包含 CSS/HTML | LSP 处理支持的 document color | colorizer 只负责 Lua/Nix，避免重复覆盖 |
 | 单一诊断列表 | 原生 workspace_diagnostics | `␣xw` 收集工作区诊断，Trouble 入口仍保留 |
-| 无原生 restart/目录比较入口 | `:restart` / `:DiffTool` | `␣qr` / `␣gT`；关闭迁到 `␣qq` 避免 leader 前缀冲突 |
+| 原 `:restart` 语义为全新启动 | `:restart!` / `:restart` / `ZR` | `␣qr` 改用 `:restart!`（0.13 起 `:restart` 保存/恢复会话）；目录比较用 `:DiffTool`（`␣gT`）；关闭迁到 `␣qq` |
 | 默认字符 diff | `diffopt+=inline:word` | CodeCompanion 与其它 diff 保持统一配色 |
 | 自维护 Git fork | codediff 2.45.0 + libvscode_diff | Nix 构建原生库，禁止在线安装 |
 

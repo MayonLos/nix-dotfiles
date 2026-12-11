@@ -143,15 +143,21 @@ function M.setup()
 	ready = true
 	vim.o.tabline = "%!v:lua.require'mayon.ui.tabline'.render()"
 	local group = vim.api.nvim_create_augroup("MayonDocumentHeader", { clear = true })
-	vim.api.nvim_create_autocmd(
-		{ "BufEnter", "BufWinEnter", "WinEnter", "TabEnter", "BufFilePost", "BufModifiedSet", "UIEnter" },
-		{
-			group = group,
-			callback = function()
-				vim.schedule(M.refresh)
-			end,
-		}
-	)
+	vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter", "WinEnter", "TabEnter", "BufFilePost", "UIEnter" }, {
+		group = group,
+		callback = function()
+			vim.schedule(M.refresh)
+		end,
+	})
+	-- Neovim 0.13 removed BufModifiedSet; its replacement is OptionSet for
+	-- 'modified'. Keep the buffer-header refresh tied to the same transitions.
+	vim.api.nvim_create_autocmd("OptionSet", {
+		group = group,
+		pattern = "modified",
+		callback = function()
+			vim.schedule(M.refresh)
+		end,
+	})
 	vim.api.nvim_create_autocmd("DirChanged", {
 		group = group,
 		callback = function()

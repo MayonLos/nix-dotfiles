@@ -15,9 +15,27 @@
 
 let
   sourceConfig = ./config;
-  # neovim-unwrapped already selects LuaJIT on x86_64-linux, which is the same
-  # Lua ABI the plugin dependencies are built against; no override is needed.
-  editor = pkgs.neovim-unwrapped;
+  # nixpkgs 26.11 froze Neovim at 0.12.7 before upstream released 0.13.0 on
+  # 2026-12-09. A second nixpkgs instance is not allowed here, so reuse the
+  # 26.11 recipe with the upstream tag; the cmake inputs and the
+  # system_rplugin_manifest patch are unchanged in 0.13.0. The runtime checks
+  # below exercise the resulting binary. Upstream's bundled functional tests
+  # are skipped: they are heavy and do not cover this repository's config.
+  neovimVersion = "0.13.0";
+  editor = pkgs.neovim-unwrapped.overrideAttrs (_old: {
+    version = neovimVersion;
+    src = pkgs.fetchurl {
+      url = "https://github.com/neovim/neovim/archive/refs/tags/v${neovimVersion}.tar.gz";
+      hash = "sha256-HyyiTRKGthFADW24Pt9G2Y1nwKUvpn0Xkp1a80NuVeM=";
+    };
+    doCheck = false;
+    # wrapNeovimUnstable in 26.11 reads the pre-0.13 desktop file name; 0.13
+    # renamed it to the reverse-DNS ID. Keep a compatibility entry until the
+    # nixpkgs wrapper catches up.
+    postInstall = (_old.postInstall or "") + ''
+      ln -s org.neovim.nvim.desktop $out/share/applications/nvim.desktop
+    '';
+  });
   languages = (import ../languages/contract.nix { inherit (pkgs) lib; }).collect contributions;
   debugTools = import ./debug-tools.nix { inherit pkgs profile; };
   pluginSet = import ./plugins.nix { inherit pkgs; };
@@ -67,7 +85,7 @@ let
     file:close()
     LUA
     MAYON_THEME_PLUGIN=${pkgs.vimPlugins.onedark-nvim} MAYON_THEME_CONFIG="$out" \
-      ${pkgs.neovim-unwrapped}/bin/nvim --headless -u NONE -i NONE -n \
+      ${editor}/bin/nvim --headless -u NONE -i NONE -n \
       -c "luafile $TMPDIR/compile.lua" -c 'qa!'
     test -s "$out/lua/mayon/generated_highlights.lua"
 
@@ -137,7 +155,7 @@ let
             ]
         )
         ++ [
-          # 0.12 probes OSC 11 + DSR before --cmd/user config and blocks the
+          # 0.12/0.13 probe OSC 11 + DSR before --cmd/user config and block the
           # first frame. This editor fixes dark/truecolor explicitly and owns
           # a non-blocking OSC 11 lifecycle, so the native probe is redundant.
           "--set-default"

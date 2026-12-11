@@ -1,5 +1,5 @@
 local runtime = vim.env.VIMRUNTIME
-assert(runtime:find("neovim%-unwrapped%-0%.12%.7"), "native feature checks target the locked Neovim 0.12.7 runtime")
+assert(runtime:find("neovim%-unwrapped%-0%.13%.0"), "native feature checks target the locked Neovim 0.13.0 runtime")
 assert(package.loaded["vim._core.ui2"], "bootstrap should enable native ui2")
 assert(type(vim.ui.progress_status) == "function")
 assert(type(vim.lsp.codelens.enable) == "function")
@@ -90,7 +90,9 @@ if not has_progress_bridge or #progress_bridge == 0 then
 end
 
 vim.ui.progress_status() -- initializes Neovim's native Progress event collector.
-assert(vim.tbl_contains(vim.opt.messagesopt:get(), "progress:"), "progress must stay out of the message area")
+-- Nvim 0.13 drops progress messages from the cmdline when the progress value
+-- is empty; the option parses to a table instead of a string list.
+assert(vim.opt.messagesopt:get().progress == "", "progress must stay out of the message area")
 local message_ns = vim.api.nvim_create_namespace("NativeProgressMessagesTest")
 local messages = {}
 vim.ui_attach(message_ns, { ext_messages = true }, function(event, kind, chunks)
@@ -150,7 +152,9 @@ for _, width in ipairs({ 80, 120, 180 }) do
 	vim.o.columns = width
 	local rail = vim.api.nvim_eval_statusline(vim.o.statusline, { maxwidth = width }).str
 	assert(not rail:find("55%(1)", 1, true), "compact status should not duplicate native LSP progress: " .. rail)
-	assert(vim.ui.progress_status():find("55%%(1)", 1, true), "native progress collector lost its escaped percent")
+	-- Nvim 0.13 returns the literal percent (the statusline expression result is
+	-- not re-parsed), where 0.12 returned the statusline-escaped "%%".
+	assert(vim.ui.progress_status():find("55%(1)", 1, true), "native progress collector lost its percentage")
 end
 vim.o.columns = columns
 vim.lsp.get_clients = get_clients
@@ -192,7 +196,8 @@ vim.cmd.packadd("nvim.undotree")
 vim.cmd.packadd("nvim.difftool")
 assert(vim.fn.exists(":Undotree") == 2 and vim.fn.exists(":DiffTool") == 2)
 assert(vim.fn.exists(":restart") == 2)
-assert(vim.tbl_contains(vim.opt.diffopt:get(), "inline:word"))
+-- Nvim 0.13 parses diffopt into typed fields: inline = "word".
+assert(vim.opt.diffopt:get().inline == "word")
 assert(vim.o.pumborder == require("mayon.util").border and vim.o.pumheight <= 10)
 local muted = tonumber(require("mayon.generated.theme").palette.muted:sub(2), 16)
 for _, name in ipairs({ "MinuetVirtualText" }) do

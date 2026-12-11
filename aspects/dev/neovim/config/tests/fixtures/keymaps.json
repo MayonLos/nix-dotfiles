@@ -415,48 +415,18 @@
     "mode": "n"
   },
   {
-    "desc": "Add Cursor at Prev Match",
-    "lhs": " mN",
+    "desc": "Clear Multicursors",
+    "lhs": " mc",
     "mode": "n"
   },
   {
-    "desc": "Skip Prev Match",
-    "lhs": " mS",
+    "desc": "Toggle Multicursor Follow",
+    "lhs": " mf",
     "mode": "n"
   },
   {
-    "desc": "Add Cursors to All Matches",
-    "lhs": " ma",
-    "mode": "n"
-  },
-  {
-    "desc": "Add Cursor with Operator",
-    "lhs": " mg",
-    "mode": "n"
-  },
-  {
-    "desc": "Add Cursor to Next Line",
-    "lhs": " mj",
-    "mode": "n"
-  },
-  {
-    "desc": "Add Cursor to Prev Line",
-    "lhs": " mk",
-    "mode": "n"
-  },
-  {
-    "desc": "Add Cursor at Next Match",
-    "lhs": " mn",
-    "mode": "n"
-  },
-  {
-    "desc": "Clear Multicursor",
-    "lhs": " mq",
-    "mode": "n"
-  },
-  {
-    "desc": "Skip Next Match",
-    "lhs": " ms",
+    "desc": "Restore Multicursors",
+    "lhs": " mr",
     "mode": "n"
   },
   {
@@ -807,6 +777,26 @@
   {
     "desc": "",
     "lhs": "<Plug>(MatchitNormalMultiForward)",
+    "mode": "n"
+  },
+  {
+    "desc": "Open directory entry",
+    "lhs": "<Plug>(nvim-dir-open)",
+    "mode": "n"
+  },
+  {
+    "desc": "Reload directory",
+    "lhs": "<Plug>(nvim-dir-reload)",
+    "mode": "n"
+  },
+  {
+    "desc": "Open parent directory",
+    "lhs": "<Plug>(nvim-dir-up)",
+    "mode": "n"
+  },
+  {
+    "desc": "Extract zip archive entry",
+    "lhs": "<Plug>(nvim-zip-extract)",
     "mode": "n"
   },
   {
@@ -1235,6 +1225,11 @@
     "mode": "v"
   },
   {
+    "desc": "Clear Multicursors",
+    "lhs": " mc",
+    "mode": "v"
+  },
+  {
     "desc": ":help v_#-default",
     "lhs": "#",
     "mode": "v"
@@ -1256,11 +1251,6 @@
   },
   {
     "desc": "vim.lsp.buf.signature_help()",
-    "lhs": "<C-S>",
-    "mode": "v"
-  },
-  {
-    "desc": "Save Buffer",
     "lhs": "<C-S>",
     "mode": "v"
   },
@@ -1307,11 +1297,6 @@
   {
     "desc": ":help v_@-default",
     "lhs": "@",
-    "mode": "v"
-  },
-  {
-    "desc": ":help v_Q-default",
-    "lhs": "Q",
     "mode": "v"
   },
   {
@@ -1465,6 +1450,11 @@
     "mode": "x"
   },
   {
+    "desc": "Clear Multicursors",
+    "lhs": " mc",
+    "mode": "x"
+  },
+  {
     "desc": ":help v_#-default",
     "lhs": "#",
     "mode": "x"
@@ -1522,11 +1512,6 @@
   {
     "desc": ":help v_@-default",
     "lhs": "@",
-    "mode": "x"
-  },
-  {
-    "desc": ":help v_Q-default",
-    "lhs": "Q",
     "mode": "x"
   },
   {

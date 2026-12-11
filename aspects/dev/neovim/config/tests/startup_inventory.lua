@@ -118,6 +118,10 @@ local allowed_other = {
 	["lz.n.handler.state"] = true,
 	["lz.n.loader"] = true,
 	["lz.n.spec"] = true,
+	-- Nvim 0.13 runtime rewrites loaded by default (autoread watcher,
+	-- matchparen); they are runtime modules, not plugin leaks.
+	["nvim.autoread"] = true,
+	["nvim.matchparen"] = true,
 	math = true,
 	mpack = true,
 	onedark = true,
@@ -227,7 +231,6 @@ for _, lazy in ipairs({
 	"aerial.nvim",
 	"gitsigns.nvim",
 	"mini.ai",
-	"multicursor.nvim",
 	"nvim-treesitter-context",
 	"nvim-treesitter-textobjects",
 }) do

@@ -14,7 +14,8 @@ local cases = {
 		{ "export function square(value: number): number { return value * value; }" },
 	},
 	c = { "main.c", "c", "clangd", { "int square(int value) { return value * value; }" } },
-	h = { "main.h", "cpp", "clangd", { "#pragma once", "int square(int value);" } },
+	-- Nvim 0.13 detects .h from content: a C++ header keeps the cpp case.
+	h = { "main.h", "cpp", "clangd", { "#pragma once", "class Square { public: int value; };" } },
 	nix = { "default.nix", "nix", "nixd", { "let answer = 42; in answer" } },
 	lua = { "main.lua", "lua", "lua_ls", { "local answer = 42", "return answer" } },
 	md = { "README.md", "markdown", "marksman", { "# Fixture", "", "A local document." } },

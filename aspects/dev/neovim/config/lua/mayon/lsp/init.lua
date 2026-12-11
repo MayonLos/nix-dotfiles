@@ -12,8 +12,11 @@ function M.setup()
 	require("mayon.lsp.servers").setup()
 	require("mayon.lsp.commands.texlab").setup()
 	require("mayon.features.ai_completion").copilot_setup()
-	-- Parameter names are opt-in with <leader>uh.
-	vim.lsp.inlay_hint.enable(false)
+	-- Parameter names stay opt-in with <leader>uh. Nvim 0.13 keeps inlay hints
+	-- disabled per buffer by default through its capability marker; setting a
+	-- global `enable(false)` would make the per-buffer toggle ineffective
+	-- because the global marker dominates `is_enabled()`.
+
 	require("mayon.lsp.diagnostics").setup()
 	require("mayon.lsp.progress").setup()
 	require("mayon.lsp.keymaps").setup()

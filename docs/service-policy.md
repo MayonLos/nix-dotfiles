@@ -59,7 +59,7 @@ Portal 与 D-Bus：GTK 提供 FileChooser/Settings，移除需要 Mutter 的 GNO
 
 内存与 Nix：Legion 保留 earlyoom 的 RAM 5% / swap 10% 阈值，关闭没有监控 cgroup 的 systemd-oomd；保留 zstd / 50% RAM 的 zram 容量，设置 swappiness 100、page-cluster 0。该笔记本的 Nix 并行度改为 2 个构建、每个 8 个 worker，nix-daemon 使用 `idle` CPU 策略与 `idle` I/O 类（`aspects/hardware/legion-laptop/memory.nix`）；ext4 根挂载使用 noatime。维护显式保持 keep-outputs=false，删除上游已提供的重复 root trust/官方 cache key。SSH socket 改为仅 loopback；远程访问仍需明确授权与接线。生成配置和构建不能证明应用后的内存峰值、启动时间或功耗改善。
 
-保留项：Mango 下的 xrdb-merge 服务承担 Xwayland DPI/根光标设置，不能因 Xorg 会话移除而误删。Docker 使用官方 rootless daemon unit，但没有登录 wants，由按需 `docker.socket` 经 `docker-proxy.service` 拉起（见上表“本地容器”）；不能直接用 fd:// 绕过 RootlessKit 的文件描述符边界。NVIDIA persistence 保留原关机崩溃规避；fine-grained PM 保持关闭以沿用 595 开源驱动默认（offload GPU 运行期 suspend，不当作已验证 D3cold），外屏、CUDA、游戏、电源 profile 与网络后端未改。
+保留项：Mango 下的 xrdb-merge 服务承担 Xwayland DPI/根光标设置，不能因 Xorg 会话移除而误删。Docker 使用官方 rootless daemon unit，但没有登录 wants，由按需 `docker.socket` 经 `docker-proxy.service` 拉起（见上表“本地容器”）；不能直接用 fd:// 绕过 RootlessKit 的文件描述符边界。NVIDIA persistence 保留原关机崩溃规避；fine-grained PM 保持关闭以沿用 620 开源驱动默认（offload GPU 运行期 suspend，不当作已验证 D3cold），外屏、CUDA、游戏、电源 profile 与网络后端未改。
 
 性能与游戏：rootless Docker 使用 systemd-socket-proxyd 转发至私有 daemon socket，避免 RootlessKit 的 fd:// 边界；weekly builder prune 保留且可触发 daemon。GameMode 首/末客户端钩子保存并恢复 PPD 原 profile，CPU governor 仅由 PPD 管理（锁定 1.8.2 包补充 ignore 开关）；关闭 GPU 调频、split-lock 和 ioprio 改写，按需持有独立 logind idle inhibitor，gamemoded 退出时执行恢复；不阻止手动锁屏/显式休眠，也不重启 scx。Steam 不再全局 preload（该方式会使 steam-runtime lsof 崩溃）；每个游戏设置 `gamemoderun %command%`，helper blacklist 只处理显式包装链；Prism 在实际游戏启动边界包装 game-run。NVIDIA 模块加载与 persistence 关机规避保持。隔离测试不等同应用后冷登录、真实游戏与容器验证，细节见 [Gaming](../aspects/apps/gaming/README.md) 与 [Containers](../aspects/dev/containers/README.md)。
 
