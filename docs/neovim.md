@@ -160,6 +160,8 @@ palette 唯一来源是 `aspects/appearance/appearance/onedark.nix`；高亮在�
 bytecode，主题覆盖只使用 palette 派生色。视觉契约为单画布、圆角细边框、`transparent=false`：
 透明度由 Kitty（`background_opacity 0.96`）承担，Neovim 只在 UIEnter/ColorScheme/VimResume 同步
 OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 README](../aspects/dev/neovim/README.md)。
+0.13 的标准组 `Dimmed` 映射为 muted 前景，`Added`/`Changed`/`Removed` 使用语义色；`previewpopup`
+把 `:ptag`/`CTRL-W }` 预览变成共享圆角边框的浮窗，`scrolloffpad=1` 允许文件末尾的光标保持居中。
 
 用户数据路径与格式不随重构改变：undo、shada、session、CodeCompanion history 都在原 `stdpath`
 位置，会话命名、恢复、工具 buffer 过滤与多实例并发保护见功能 README 的 Runtime self-check。

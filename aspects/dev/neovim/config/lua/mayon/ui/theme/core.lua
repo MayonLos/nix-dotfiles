@@ -30,6 +30,12 @@ function M.apply(ctx)
 	set("WinSeparator", { fg = blend(c.border, c.bg, 0.42), bg = c.bg })
 	set("NonText", { fg = blend(c.muted, c.bg, 0.62) })
 	set("MatchParen", { fg = c.blue, bg = "NONE", bold = true, underline = true, sp = c.blue })
+	-- Nvim 0.13 standard groups: de-emphasized text and the generic diff roles
+	-- used by builtin viewers.
+	set("Dimmed", { fg = c.muted })
+	set("Added", { fg = c.green })
+	set("Changed", { fg = c.blue })
+	set("Removed", { fg = c.red })
 	set("TabLine", { bg = c.bg, fg = c.fg })
 	set("TabLineSel", { bg = c.selection, fg = c.brightFg, bold = true })
 	set("TabLineFill", { bg = c.bg, fg = c.fg })

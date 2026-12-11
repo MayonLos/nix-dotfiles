@@ -217,6 +217,10 @@ assert(not vim.lsp.inlay_hint.is_enabled({ bufnr = 0 }), "inlay hints should sta
 require("lz.n").trigger_load("nvim-treesitter")
 assert(not package.loaded["blink.cmp"] and not package.loaded.copilot)
 assert(vim.opt.completeopt:get() and vim.tbl_contains(vim.opt.completeopt:get(), "noselect"))
+-- Nvim 0.13 UI options: previews float with the shared border and EOF keeps
+-- the cursor centered instead of pinning it above scrolloff lines.
+assert(vim.o.previewpopup == "height:10,width:60", "preview windows should be floats")
+assert(vim.o.scrolloffpad == 1, "scrolloff should be allowed to center at EOF")
 assert(package.loaded["vim._core.ui2"])
 assert(require("mayon.lsp.servers").servers.ruff, "Ruff LSP missing")
 for _, lang in ipairs({ "lua", "nix", "javascript", "tsx", "cpp", "matlab", "latex", "markdown", "markdown_inline" }) do

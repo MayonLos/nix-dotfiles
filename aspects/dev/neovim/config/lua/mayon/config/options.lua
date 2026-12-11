@@ -24,6 +24,9 @@ function M.setup()
 		-- Keep the block/beam/bar shapes aligned with the mode-color palette.
 		guicursor = "n:block-Cursor,v-ve:block-Cursor,i-ci:ver25-Cursor,r-cr-o:hor20-Cursor,c:ver25-Cursor,sm:block-Cursor",
 		pumborder = require("mayon.util").border,
+		-- 0.13: render :ptag/CTRL-W } preview windows as floats using the
+		-- shared rounded 'winborder' instead of stealing a split.
+		previewpopup = "height:10,width:60",
 		pumwidth = 28,
 		pummaxwidth = 52,
 		pumheight = 9,
@@ -49,6 +52,8 @@ function M.setup()
 		-- Absolute numbers match the preview and keep line references stable.
 		relativenumber = false,
 		scrolloff = 8,
+		-- 0.13: with scrolloff=8 this lets the cursor center at end-of-file.
+		scrolloffpad = 1,
 		shiftwidth = 4,
 		showmode = false,
 		showbreak = "↳ ",
