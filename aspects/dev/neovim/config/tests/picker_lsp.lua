@@ -42,7 +42,7 @@ local client_id = vim.lsp.start({
 							name = "symbol_" .. i,
 							kind = 12,
 							location = {
-								uri = vim.uri_from_fname(path),
+								uri = vim.uri.from_fname(path),
 								range = {
 									start = { line = i - 1, character = 0 },
 									["end"] = { line = i - 1, character = 8 },
@@ -55,7 +55,7 @@ local client_id = vim.lsp.start({
 						{
 							name = "entry",
 							kind = 12,
-							uri = vim.uri_from_fname(path),
+							uri = vim.uri.from_fname(path),
 							range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 8 } },
 							selectionRange = {
 								start = { line = 0, character = 0 },
@@ -71,7 +71,7 @@ local client_id = vim.lsp.start({
 						local item = {
 							name = "symbol_" .. i,
 							kind = 12,
-							uri = vim.uri_from_fname(path),
+							uri = vim.uri.from_fname(path),
 							range = range,
 							selectionRange = range,
 						}
@@ -81,7 +81,7 @@ local client_id = vim.lsp.start({
 					result = {}
 					for i = 1, 250 do
 						result[i] = {
-							uri = vim.uri_from_fname(path),
+							uri = vim.uri.from_fname(path),
 							range = {
 								start = { line = i - 1, character = 0 },
 								["end"] = { line = i - 1, character = 8 },

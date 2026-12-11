@@ -95,7 +95,9 @@ devicons、CodeCompanion history、mini.diff、mini.sessions、one-small-step、
 原生多光标来自 Neovim 0.13（不再使用 multicursor.nvim）：`Q` 增删光标、`q=` 跟随模式、
 `gQ` 恢复、`zq{motion}` 批量放置（`zqw`/`zqgn`）、`]C`/`[C` 跳转、`g<C-A>` 递增、`v Q` 按行、
 `<C-LeftMouse>` 点击添加；`<C-l>` 让给窗口导航，因此由 `<leader>mc/mt/mf/mr` 提供清空、开关、
-跟随和恢复。光标是 `nvim.multicursor` extmark，主题使用原生 `MCursor`/`MCursorVisual`。
+跟随和恢复。光标是 `nvim.multicursor` extmark，主题使用原生 `MCursor`/`MCursorVisual`；
+`tests/multicursor.lua` 用真实按键断言 `Q`/`1Q`/`2Q` 的放置与移除、`q=` 跟随开关、`zqj`/`v Q`
+批量放置以及 `]C`/`[C` 跳转。
 
 启动预算用 `tests/measure_startup.sh` 的固定协议（5 次独立 HOME/XDG 的 `NVIM STARTED` 中位数，
 check 沙箱 PATH 不含 LSP server）：check 实测中位空启动 9.90 ms、首个 `.txt` 32.29 ms、
@@ -175,7 +177,7 @@ OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 READM
 | 检查 | 覆盖 |
 |---|---|
 | `neovim-core` | 负向 selfcheck、7 条全新进程启动路径、运行期 selfcheck/actions 清单、空启动/首文件加载清单、`keymap_discovery`、normal/dev/reduced wrapper |
-| `neovim-editing` | 文件安全、会话、文本编辑、Markdown 写作、Lua workspace、嵌入式/串口 |
+| `neovim-editing` | 文件安全、会话、文本编辑、原生多光标、Markdown 写作、Lua workspace、嵌入式/串口 |
 | `neovim-completion` | 原生补全、AI 幽灵文本与插入契约 |
 | `neovim-ui` | dashboard、panels/picker、outline、视觉表面 |
 | `neovim-lsp` | 13-filetype 矩阵、9 个语言 samples、pinned server 集成、首文件 argv 路径、enabled config 清单、原生默认键审计、`:checkhealth vim.lsp` headless 白名单 |

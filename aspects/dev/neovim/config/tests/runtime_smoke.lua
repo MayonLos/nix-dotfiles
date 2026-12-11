@@ -31,7 +31,7 @@ local next_id, pending, closing, requested, callback_results = 0, {}, false, {},
 local responses = {
 	["textDocument/definition"] = function()
 		local range = { start = { line = 4, character = 0 }, ["end"] = { line = 4, character = 4 } }
-		return { uri = vim.uri_from_fname(path), range = range }
+		return { uri = vim.uri.from_fname(path), range = range }
 	end,
 	["textDocument/hover"] = function()
 		return { contents = { kind = "markdown", value = "Fixture hover documentation" } }
@@ -46,7 +46,7 @@ local responses = {
 	["textDocument/rename"] = function()
 		return {
 			changes = {
-				[vim.uri_from_fname(path)] = {
+				[vim.uri.from_fname(path)] = {
 					{
 						range = { start = { line = 2, character = 0 }, ["end"] = { line = 2, character = 9 } },
 						newText = "renamed",
@@ -62,7 +62,7 @@ local responses = {
 				kind = "quickfix",
 				edit = {
 					changes = {
-						[vim.uri_from_fname(path)] = {
+						[vim.uri.from_fname(path)] = {
 							{
 								range = { start = { line = 3, character = 0 }, ["end"] = { line = 3, character = 9 } },
 								newText = "action_applied",

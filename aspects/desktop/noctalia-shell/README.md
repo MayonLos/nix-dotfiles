@@ -42,12 +42,18 @@ works for the session.
   accepted for the GPU panels.
 - Animations follow `palette.reducedMotion`.
 - Bar remains 30px, One Dark palette v2; the same widgets serve the Mango
-  session. It is a restrained glass strip: `background_opacity = 0.78` with the
-  shell down-shadow, and Mango's `blur_layer` blurs only the `noctalia-bar-*`
-  layer because the bar reserves its height (the optimized wallpaper cache is
-  the correct backdrop there). `compositor_blur = true` is future-proofing: the
-  pinned Mango has no ext-background-effect-v1, so the shell cannot publish a
-  blur region. Floating panels use `transparency_mode = "soft"` (0.80 panel,
+  session. It is an edge-to-edge transparent minimal strip:
+  `background_opacity = 0.0`, no capsules, `compositor_blur = false`, no border,
+  shadow or radius; Mango keeps every Noctalia layer surface `no_blur:1`, so
+  the wallpaper shows directly behind the text. The right cluster keeps the
+  system glyphs (`cpu`/`ram` sysmon labels) and adds Noctalia 5.7's
+  `color_picker` bar widget between them and the notification/control-center
+  pair: clicking it starts the shell's frozen-screen picker and copies the
+  sampled `#RRGGBB`, and Noctalia hides the widget itself when the compositor
+  exposes no screen capture. Its explicit `[widget.color_picker] type` is what
+  the offline config validator resolves, so the 5.7-only type is build-checked
+  rather than an implicit bar name. Floating panels use
+  `transparency_mode = "soft"` (0.80 panel,
   0.88 cards), notifications and the OSD 0.90, all with the 1px neutral border;
   `glass` is not used because those surfaces cannot be blurred under Mango.
   The palette maps `on_surface`/`on_surface_variant` to
@@ -55,7 +61,15 @@ works for the session.
   dims unoccupied tags) with the focused tag using the `blue` token, and the
   clock shows `%m月%d日 %H:%M`. The active-window title keeps Noctalia's
   upstream 80/260 px length cap; those settings are pixel widths, not character
-  counts.
+  counts. v5.7's unified focus/selection/hover coloring needs no extra keys:
+  focus rings and current-item markers already use `secondary` (the shared
+  blue), large fills use the desaturated `primary` mix, and hover maps
+  `hover`/`on_hover` to the One Dark selection/brightFg tokens.
+- The 5.7 media widget's `circular_album_art` is intentionally not enabled:
+  this shell has no bar media widget to apply it to (the Control Center Media
+  tab is independent of the widget and keeps `show_visualizer = false`), so the
+  key alone would be dead config and adding a media capsule would change the
+  chosen bar layout.
 - The shell `primary` is a 60/40 mix of `blue` and `fg` (the 0.4 ratio weights
   `fg`): Noctalia derives large
   fills (launcher selection, control-center tiles, sliders) from it, and the raw

@@ -18,7 +18,7 @@ local function is_dir(path)
 end
 
 local function file_uri(path)
-	return vim.uri_from_fname(path)
+	return vim.uri.from_fname(path)
 end
 
 local function stat_fingerprint(path)

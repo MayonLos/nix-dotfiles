@@ -25,7 +25,7 @@ local function source_header()
 			vim.notify("clangd: no matching source/header", vim.log.levels.WARN)
 			return
 		end
-		vim.cmd.edit(vim.fn.fnameescape(vim.uri_to_fname(result)))
+		vim.cmd.edit(vim.fn.fnameescape(vim.uri.to_fname(result)))
 	end, 0)
 end
 

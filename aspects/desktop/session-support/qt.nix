@@ -20,8 +20,9 @@
       qt6ctConfig = "${qt6ctDir}/qt6ct.conf";
       colorScheme = "${qt6ctDir}/colors/one-dark.conf";
       # qt5ct reads the same palette file: the QSettings colour roles did not
-      # change between Qt 5 and Qt 6. Octave is the only Qt 5 application and
-      # pins QT_QPA_PLATFORMTHEME to qt5ct in its own wrapper.
+      # change between Qt 5 and Qt 6. Native nixpkgs GUI applications are Qt 6
+      # on 26.11 (Octave 11.3 is Qt 6 and runs native Wayland); qt5ct remains
+      # for legacy bundled-Qt 5 applications such as MATLAB.
       qt5ctDir = "${configHome}/qt5ct";
       qt5ctConfig = "${qt5ctDir}/qt5ct.conf";
       # qt6ct 0.11's stylesheet picker scans userStyleSheetPath(), which is

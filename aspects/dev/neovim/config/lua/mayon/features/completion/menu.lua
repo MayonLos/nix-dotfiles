@@ -124,11 +124,13 @@ local function get_guarded(buf, changedtick)
 	end
 end
 
+-- The 0.13 API takes a { row, col } pair and returns CaptureInfo tables whose
+-- `capture` field is the same string the old positional helper returned.
 local function in_comment(buf, row, col)
 	if col <= 0 then
 		return false
 	end
-	local ok, captures = pcall(vim.treesitter.get_captures_at_pos, buf, row, col - 1)
+	local ok, captures = pcall(vim.treesitter.get_captures, buf, { row, col - 1 })
 	if ok then
 		for _, capture in ipairs(captures) do
 			if capture.capture:lower():find("comment", 1, true) then

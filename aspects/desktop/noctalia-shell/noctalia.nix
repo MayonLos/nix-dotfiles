@@ -362,6 +362,12 @@ in
           "battery"
           "cpu"
           "ram"
+          # Noctalia 5.7's screen color picker: click freezes the screen and
+          # copies the sampled #RRGGBB. It sits with the sysmon glyphs rather
+          # than the notification/clock cluster because it is an on-demand
+          # capture action; Noctalia hides it itself when the compositor
+          # exposes no screen capture, so no dead glyph is left behind.
+          "color_picker"
           "notifications"
           "control-center"
           "clock"
@@ -421,6 +427,12 @@ in
         show_glyph = false;
         label_show_units = true;
       };
+      # The explicit type (instead of the widget-name default) makes the
+      # offline `noctalia config validate` in noctalia-config-schema resolve
+      # the 5.7-only type, so a future Noctalia that drops it fails the build
+      # instead of rendering an unknown widget. Picker options stay at the
+      # upstream defaults.
+      color_picker.type = "color_picker";
       # Local plugin placement; the counter hides itself until a Mango window
       # is minimized.
       hideclients.type = "nix-dotfiles/hideclients:indicator";

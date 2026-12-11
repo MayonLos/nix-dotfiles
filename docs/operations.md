@@ -60,6 +60,14 @@ Git flake 只包含已跟踪文件，新文件 `git add` 后才进入求值。`p
 | 终端界面 | 必须用真实 Kitty（放进上面的无头 sway）。tmux→HTML 转换看不出内边距、字体图标、背景色差异 |
 | 设计稿 | HTML 用 nixpkgs chromium `--headless=new --screenshot` 渲染；`html{zoom:1.5}` 对应实机 1.5 缩放 |
 
+无头 GUI 验证的已知坑（2026-12-11 审计确认）：
+
+- 启动私有 sway 前必须 `unset DISPLAY WAYLAND_DISPLAY`；否则应用可能连到真实会话，窗口不会出现在私有 sway 里。
+- `WLR_RENDERER=gles2` 与 `pixman` 都能映射 GTK3/GTK4/Qt Quick/Electron 窗口（gles2 打开真实 render node）；渲染器不是窗口缺失的原因。
+- X11 路径必须让 **sway 自己管理 Xwayland**（config 里 `xwayland force`）；手工启动 `Xwayland :N -rootless` 没有 sway 的 XWM fd，窗口永远不会进入 sway 树。
+- 判定“是否渲染”要看 `grim` 截图的字节数/颜色数，不能只看 `swaymsg -t get_tree`：旧一轮曾把已渲染的窗口误判为不映射。
+- Electron 的 `'--ozone-platform=wayland' is not compatible with Vulkan` 警告是 Chromium GPU 后端探测，不是打包/配置缺陷；窗口仍正常映射。Audacity 4 默认强制 xcb，真实会话经 Xwayland 运行。
+
 验证要先在旧版本上复现问题：新版“通过”本身不是证据。
 
 ## 启动与关闭检查

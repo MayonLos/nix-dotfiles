@@ -458,7 +458,7 @@ vim.lsp.get_clients = function(opts)
 				name = "clangd",
 				request = function(_, method, _, callback)
 					assert(method == "textDocument/switchSourceHeader")
-					callback(nil, vim.uri_from_fname(switched_header))
+					callback(nil, vim.uri.from_fname(switched_header))
 					return true
 				end,
 			},
