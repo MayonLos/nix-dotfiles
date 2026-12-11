@@ -82,6 +82,7 @@ mayon-doctor      # 只读体检：generation、服务、磁盘、内存、电�
 桌面相关陷阱（锁屏、主题、服务）见 [desktop.md](desktop.md#排障)。
 
 - **补丁型美化**（Mango 源码补丁）每个都配构建期检查，上游升级时失败而不是静默退化。
+- **跨频道输入与图形栈**：compositor/GPU 用户态（如 Mango）的 `nixpkgs` 必须 follows 主机频道。它链接主机 glibc，并在运行时从 `/run/opengl-driver` 加载系统 Mesa/GBM；独立 pin 的旧 glibc 会报 `version GLIBC_2.xx not found` 并让 compositor 以 `Failed to create GBM device` 退出。日志由 greetd 吞掉，需在会话启动脚本里落盘才能看到。
 - **独显断电**：用户常主动给 NVIDIA 断电，`nvidia-smi` 报 No devices 属正常。
 - **zsh**：交互 shell 是 zsh，`$var` 不按空格拆分；管道状态用 `$pipestatus`（没有 bash 的 `$PIPESTATUS`）；交互 shell 已显式 `setopt interactive_comments`，粘贴带行内 `#` 注释的命令不会再把注释当参数；`pkill -f`/`pgrep -f` 的模式会匹配自己的命令行。多 PID 操作用 bash 脚本。
 - **`git worktree remove --force`** 会删掉其中被忽略的 `.work/`，要保留的产物先拷出。

@@ -211,7 +211,7 @@ inventory/
 
 ### 8.5 输入管理 [硬]
 
-- `flake.nix` 中每个输入注明 follows 策略与理由；`mango`、`llm-agents` **不加 follows**（源码依赖组合或预构建缓存依赖其 pin）。Noctalia 与 Noctalia Greeter 直接取 26.11 stable 的 `pkgs.noctalia`、`pkgs.noctalia-greeter`（5.6.0 / 1.7.1），没有单独 flake 输入；登录屏默认是 Noctalia Greeter，可切回 nixpkgs 的 gtkgreet。截图工具从上游 `v0.2.6` tag 取源码、在 `packages/mark-shot` 应用本仓库补丁，没有单独 flake 输入。
+- `flake.nix` 中每个输入注明 follows 策略与理由；`mango` 的 `nixpkgs` **必须 follows 主机频道**（compositor 链接主机 glibc 并在运行时 dlopen `/run/opengl-driver` 的 Mesa/GBM，跨频道会在频道升级后因 glibc ABI 失败），`llm-agents` **不加 follows**（预构建缓存依赖其 pin）。Noctalia 与 Noctalia Greeter 直接取 26.11 stable 的 `pkgs.noctalia`、`pkgs.noctalia-greeter`（5.6.0 / 1.7.1），没有单独 flake 输入；登录屏默认是 Noctalia Greeter，可切回 nixpkgs 的 gtkgreet。截图工具从上游 `v0.2.6` tag 取源码、在 `packages/mark-shot` 应用本仓库补丁，没有单独 flake 输入。
 - 架构重构期间冻结 `flake.lock`、`stateVersion`、包版本与依赖组合。
 - 更新输入后必须：构建 toplevel、`nix store diff-closures` 摘要、对照 workaround 原因复核。
 
