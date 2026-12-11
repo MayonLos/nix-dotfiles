@@ -51,7 +51,7 @@ Mango 和会话服务只消费 [白名单投影](../aspects/desktop/mango-sessio
 
 长期不可恢复任务可由用户选择 sleep inhibitor；配置不自动阻止休眠、杀游戏、暂停/关闭 VM 或容器。未来服务器另按[真实实例规划](server-plan.md)确定服务账号、端口、数据保护和部署。
 
-源码依据为当前 `flake.lock` 的 Mango C/HM、Noctalia 5.6.0 上游模块和 stable nixpkgs 的 docker-rootless/libvirtd/pipewire 模块；以锁定源码核实，不沿用旧注释推断启动行为。
+源码依据为当前 `flake.lock` 的 Mango C/HM、Noctalia 5.7.0 上游模块和 stable nixpkgs 的 docker-rootless/libvirtd/pipewire 模块；以锁定源码核实，不沿用旧注释推断启动行为。
 
 执行操作与回滚见[操作说明](operations.md)。
 

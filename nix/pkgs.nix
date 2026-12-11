@@ -74,6 +74,34 @@
                     ${final.curl}/bin/curl -fL --retry 3 -o "$out" "$signedUrl"
                   '';
             });
+            # Noctalia 5.7.0 (2026-12-08) and Greeter 1.7.2 (2026-12-02) landed
+            # after 26.11 froze at 5.6.0/1.7.1. Both are small Meson builds, so
+            # override the stable recipes with the release tags instead of
+            # adding another nixpkgs instance. The greeter release waits for a
+            # display GPU held by another DRM master, which is the handoff
+            # stall behind the Mango startup EBUSY burst. Upstream test suites
+            # are skipped (they build against newer test-only deps); the
+            # install check still runs the packaged binaries.
+            noctalia = previous.noctalia.overrideAttrs (_: {
+              version = "5.7.0";
+              src = final.fetchFromGitHub {
+                owner = "noctalia-dev";
+                repo = "noctalia";
+                tag = "v5.7.0";
+                hash = "sha256-cYii5OGvs1KscSM72T1zr0BuTxSM6OyaRiGtIzCTwxs=";
+              };
+              doCheck = false;
+            });
+            noctalia-greeter = previous.noctalia-greeter.overrideAttrs (_: {
+              version = "1.7.2";
+              src = final.fetchFromGitHub {
+                owner = "noctalia-dev";
+                repo = "noctalia-greeter";
+                tag = "v1.7.2";
+                hash = "sha256-Hjn3k+JTBRZ7vXgnxw2tZkDrAMn65BHLzw8M1KjBKxM=";
+              };
+              doCheck = false;
+            });
           })
           (final: _: {
             # Local programs have a separate public entry; local remains upstream aliases.
