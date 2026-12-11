@@ -10,6 +10,9 @@
   nix = {
     channel.enable = false;
     optimise.automatic = true;
+    # /nix/var/log/nix accumulates one directory per failed or kept build and
+    # nothing prunes it; nh only removes generations. 26.11 added retention.
+    buildLogRetention = "30d";
     settings = {
       # NixOS supplies root trust and the official cache signing key. Keep
       # only additional keys here, avoiding duplicate generated declarations.

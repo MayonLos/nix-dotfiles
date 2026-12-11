@@ -39,6 +39,7 @@ nix eval --no-write-lock-file --raw .#checks.x86_64-linux --apply 'c: builtins.c
 - 应用后核对两件事：`readlink /run/current-system` 是新 toplevel，且 `systemctl status home-manager-mayon.service` 为 `active (exited)`。系统 generation 提升但 HM activation 失败时，用户配置仍是旧的；失败原因与恢复见 [desktop.md 排障](desktop.md#排障)。
 - 从代理或自动化会话执行 `switch`：它会重启用户会话单元，可能中断正在运行的 GUI/代理。用 `systemd-run` 之类的分离方式执行并写日志，再从日志和上面两项核对结果，不要依赖发起的那个会话存活。Noctalia 以 `shell.launch_apps_as_systemd_services` 启动的应用有自己的 user service cgroup，shell 重启不会带走；修改前从 Noctalia 启动的旧进程仍继承 `noctalia.service` cgroup，需重启一次。
 - 回滚：启动菜单选上一代，或 `sudo nixos-rebuild switch --rollback`。之后核对 system 和 Home Manager generation。回滚不能替代应用数据备份。
+- `boot.loader.systemd-boot.bootCounting.enable = true`（26.11 起）：新 generation 连续 3 次未能启动会被 systemd-boot 自动跳过，回退到上一代；正常启动后计数器清零。它不改变 `timeout = 0` 的默认直启行为。
 - 清理：`nc`（`nh clean all --keep 5 --keep-since 14d --keep-one`）会删旧 generation，确认不再需要回退和诊断后再用。`--keep-one` 为每个 direnv 项目保留一个 gcroot，避免项目 devshell 的源码（如 HAL flake inputs）被回收后 clangd 找不到头文件。
 
 ## 未跟踪文件
@@ -76,6 +77,13 @@ mayon-doctor      # 只读体检：generation、服务、磁盘、内存、电�
 已修的仓库侧问题：`mayon-voice.socket` 的隐式 `Before=sockets.target` 曾在关机时造成 ordering cycle，现由 `DefaultDependencies=false` 只保留 session 顺序；Tumbler 的 D-Bus 文件名与 bus name 不一致会产生 dbus-broker 警告，现由 `nix/pkgs.nix` 重命名；`pwvucontrol` 启动崩溃已移除；`checks.greeter-tech` 曾在求值期 `readFile` 一个生成文件形成 IFD，`nix store gc` 后 `nix flake check` 会永久失败，现改为把生成文件作为构建输入在 builder 内读取。
 
 仍会出现在 journal 里的固件/驱动噪声：ACPI `AE_ALREADY_EXISTS`/`AE_AML_PACKAGE_LIMIT`、`spd5118` 的 PM 读写错误、`hci0` 的 BlueZ 默认配置、NVRM 的 SBIOS/GSP 断言，以及关机时 `iTCO_wdt` 的 `watchdog did not stop`。这些不是仓库配置能修的行为，不能用清空日志代替。`boot.consoleLogLevel = 0` 只把它们从启动控制台移开（`journalctl -b -p 3` 仍可查），BIOS/驱动更新要单独实测。
+
+26.11 新栈带来的上游噪声（已核对，均不影响功能，修在 nixpkgs/上游而不是本仓库）：
+- `gvfsd-fuse` 每次开机在 Home Manager `dconfSettings` activation 期间 SIGSEGV 一次（gvfs 1.62 + glib 2.90 的 mount tracker 初始化竞态）；随后 gvfs-daemon 会重新拉起的实例工作正常，`~/.gvfs` 与 `/run/user/1000/gvfs` 都挂载。
+- `systemd-logind` 每次扫描启动项会打印 `Version string 'Generation N NixOS ...' is not a valid version, accepting anyway`：systemd 262 开始校验 boot entry 的 version 字段，而 nixpkgs 仍写入 `Generation N ...`。
+- `fcitx5` 启动时一条 `config does not conform to schema` 警告来自 librime 1.17 对 Rime-Ice `opencc/emoji.json` 的校验；部署继续成功。
+- `nvidia-persistenced.service` 的 `PIDFile=/var/run/...` 被 systemd 262 提示 legacy 路径（nixpkgs 单元，服务本身正常）。
+- Mango 会话启动后约 30–60 秒可能出现一小段 `Atomic commit failed: Device or resource busy`（eDP-1），之后自行消失，显示与输入正常；原因未定位，不作为配置缺陷处理。
 
 ## 已知陷阱
 

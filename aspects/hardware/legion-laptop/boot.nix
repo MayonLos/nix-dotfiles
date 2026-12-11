@@ -37,6 +37,10 @@
         configurationLimit = 30;
         consoleMode = "max";
         editor = false;
+        # 26.11 exposes systemd-boot's boot counting. A generation that fails
+        # to reach userspace is retried twice and then skipped automatically,
+        # which keeps kernel/driver bumps recoverable without the boot menu.
+        bootCounting.enable = true;
       };
       efi.canTouchEfiVariables = true;
     };

@@ -140,7 +140,7 @@ let
       # libxcb-present, libxcb-sync) all come from libxcb, already here.
 
       # The X libraries. All of these were moved out of the `xorg` attribute
-      # set in nixos-26.05; reaching them through xorg.* still resolves but
+      # set in nixos-26.11; reaching them through xorg.* still resolves but
       # warns on every single evaluation, and this file was the only place in
       # the repo still doing it. libXfont2 keeps its capitals at the top level,
       # the rest are lowercase.

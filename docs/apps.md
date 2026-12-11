@@ -64,7 +64,7 @@ checks: []
 | 应用 | 判断 | 更优解、收益和代价 |
 |---|---|---|
 | Blender | 保留 | 通用 3D 创作没有直接等价的轻量替代。Cycles CUDA/OptiX 选择应结合实际 GPU/显存测试，不能把 NVIDIA 存在当成最佳后端已配置。 |
-| GIMP | 保留，已补 One Dark | 通用位图编辑；`gimp-user.css` 以受管 marker 块 seed 到个人 `gimp.css`，只覆盖 `@define-color` 语义色（deep/bg/surface/selection/border/fg/muted/brightFg 等），GIMP 自带结构仍归其主题；无 marker 的用户文件原样保留，首次运行 GIMP 后才创建配置树。Krita 更偏绘画，darktable 偏 RAW，不是等价替代。 |
+| GIMP | 保留，已补 One Dark | 通用位图编辑；`gimp-user.css` 以受管 marker 块 seed 到个人 `gimp.css`，只覆盖 `@define-color` 语义色（deep/bg/surface/selection/border/fg/muted/brightFg 等），GIMP 自带结构仍归其主题；无 marker 的用户文件原样保留，首次运行 GIMP 后才创建配置树。26.11 升到 3.2.8 后目录从 `GIMP/3.0` 变为 `GIMP/3.2`；首次运行 3.2 后再执行一次 switch/重启让 activation 写入 `gimp.css`（seed 脚本刻意不创建配置树）。Krita 更偏绘画，darktable 偏 RAW，不是等价替代。 |
 | Inkscape | 保留 | 矢量示意图、流程图和插图；与 GIMP 的位图编辑、Blender 的 3D 分工。没有矢量工作流时再考虑删除。 |
 | OBS Studio | 保留，比较捕获源 | 已配 wlrobs 与 obs-vkcapture；新增受管 One Dark 主题（Yami variant，`obs-onedark.ovt`），首次启动仅当 `user.ini` 缺少 Theme 时 seed 为 `com.mayon.OneDark`，显式选择不被覆盖。可在 Mango 上比较原生 PipeWire 与 wlrobs 的画面、帧率和卡顿，再决定是否移除插件；游戏捕获也需单独验证。 |
 | Kdenlive | 2026-11-27 删除 | 清理审计无使用证据：recently-used 0 次、配置停在 2026-10-18、无 MIME 关联；只撤回包声明，项目文件保留，需要时间线剪辑时重装即可。只做裁剪/转码时 FFmpeg 够用。 |
@@ -75,8 +75,8 @@ checks: []
 | Typora | 已移除声明 | 用户确认删除包与受管主题；Markdown 默认跟随 default-tools 的 GUI 文本编辑器，CLI 编辑仍遵循 default-tools。Typora 配置、文档与历史保留。 |
 | Zathura | 保留，One Dark 加载/签名细节 | 键盘式 PDF 阅读与 SyncTeX；加载页用 deep/fg，签名徽章用 palette green/red，状态栏按 F4 切换；PDF 批注使用 Zotero 内置阅读器。若另有手写批注需求，再评估 Xournal++，不安装 Okular。 |
 | Quill | 已移除 | 快记/todo 面板原为 Noctalia 社区插件；现行 shell 只启用仓库自有插件（`nix-dotfiles/hideclients`），插件运行数据未删除。长期笔记与待办以 Obsidian 为准，避免两处维护。 |
-| Musicfox | 保留，One Dark accent | 网易云终端入口；锁定 4.8.1 只有 `[theme] primaryColor`，activation 仅当该值仍是上游默认红色时替换为共享 blue，显式自定义值/其余配置字节保留；不承担通用本地音乐库，无需因为已有 mpv 就删除。 |
-| Audacity | 保留，默认深色 | 多轨录音、降噪与波形剪辑；受管 activation 仅在 `audacity.cfg` 的 `[GUI] Theme` 缺失时写入 `dark`，已有显式主题不被覆盖；FFmpeg 仍是转码后端，`wl-screenrec` 只负责录制。 |
+| Musicfox | 保留，One Dark accent | 网易云终端入口；锁定 5.1.0 只有 `[theme] primaryColor`，activation 仅当该值仍是上游默认红色时替换为共享 blue，显式自定义值/其余配置字节保留；不承担通用本地音乐库，无需因为已有 mpv 就删除。 |
+| Audacity | 保留，跟随系统 Qt 深色 | 多轨录音、降噪与波形剪辑；26.11 起为 Qt/MuseScore 框架的 4.0 重写，主题在应用内选择（浅色/深色/系统），旧的 `audacity.cfg` `[GUI] Theme` 已不存在，feature 只安装包、不写配置；会话的 qt6ct 深色调色板使默认 system 主题为深色。FFmpeg 仍是转码后端，`wl-screenrec` 只负责录制。 |
 | FFmpeg | 保留 | 视频/音频转换、截取和工作流后端；OBS 自带库不等于 shell 有可用命令。 |
 | ImageMagick | 保留 | Thunar 图片动作及编辑器 PDF/图像处理有消费者；不要因存在 GIMP 就删命令行图像后端。 |
 

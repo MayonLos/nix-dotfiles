@@ -11,7 +11,7 @@ let
     mkdir -p "$out/share/rime-data"
     ln -s ${model} "$out/share/rime-data/wanxiang-lts-zh-hans.gram"
   '';
-  # nixpkgs 26.05 merges both plugins into librime.so, rather than installing
+  # nixpkgs 26.11 merges both plugins into librime.so, rather than installing
   # separate plugin .so files. Keep Lua explicit: Rime-Ice uses Lua processors.
   engine = pkgs.librime.override {
     plugins = [

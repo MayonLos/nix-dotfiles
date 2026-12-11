@@ -5,7 +5,7 @@ _: {
         (import ./mpv.nix { palette = user.appearance; })
         (import ./musicfox.nix { palette = user.appearance; })
         (import ./obs-studio.nix { palette = user.appearance; })
-        (import ./audacity.nix { palette = user.appearance; })
+        ./audacity.nix
         ./blender.nix
         (import ./images.nix { palette = user.appearance; })
       ];

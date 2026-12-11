@@ -8,7 +8,7 @@ general-purpose dictionary.
 
 `rime_ice_technical.dict.yaml` explicitly lists the five pinned upstream
 `cn_dicts/*` tables in their original order, then the `rime_ice` body and
-`nixdotfiles_technical`. librime 1.16 does not recursively import a child's
+`nixdotfiles_technical`. librime 1.17 does not recursively import a child's
 `import_tables`, so importing only `rime_ice` would lose its Chinese tables.
 When updating Rime-Ice, compare this list to its current dictionary header.
 The schema selects that composed

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Seed the One Dark accent into an existing go-musicfox config.toml.
 
-The locked go-musicfox 4.8.1 exposes a single theme color: [theme]
+The locked go-musicfox 5.1.0 exposes a single theme color: [theme]
 primaryColor, which its own config template generates as the NetEase red
 #ea403f. The config is application-owned and may be rewritten when the user
 changes settings, so this helper only replaces that documented stock default

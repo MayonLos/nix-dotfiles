@@ -17,7 +17,7 @@
       modesetting.enable = true;
       powerManagement.enable = true;
       # nixpkgs only emits an explicit NVreg_DynamicPowerManagement=0x02 when
-      # this is true. The locked 595 open modules default the parameter to 3
+      # this is true. The 620 open modules shipped by 26.11 default the parameter to 3
       # and already runtime-suspend this offload GPU (/proc/driver/nvidia/params
       # and /sys/bus/pci/devices/0000:01:00.0/power/runtime_status); false keeps
       # the driver default instead of overriding it, pending external-monitor,

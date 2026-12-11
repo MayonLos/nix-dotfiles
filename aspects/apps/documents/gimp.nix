@@ -44,9 +44,10 @@ let
       )
     else
       null;
-  # GIMP derives its per-user config directory from major.minor: the locked
-  # 3.0.x package reads and rewrites GIMP/3.0/theme.css, while gimp.css is the
-  # documented personal override that GIMP itself never rewrites.
+  # GIMP derives its per-user config directory from major.minor: 26.11 ships
+  # 3.2.x and reads/rewrites GIMP/3.2/theme.css, while gimp.css is the
+  # documented personal override that GIMP itself never rewrites. Deriving the
+  # directory keeps the seed correct across minor bumps.
   gimpVersion = lib.versions.majorMinor pkgs.gimp.version;
   target = "${config.xdg.configHome}/GIMP/${gimpVersion}/gimp.css";
 in
