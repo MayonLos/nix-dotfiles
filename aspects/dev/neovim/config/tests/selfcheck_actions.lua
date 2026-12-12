@@ -181,6 +181,7 @@ local function safe_map(map)
 		"url",
 		"remote",
 		"assistant",
+		"opencode",
 		"copilot",
 		"deepseek",
 		"claude",

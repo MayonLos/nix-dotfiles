@@ -126,7 +126,7 @@ checks: []
 
 ## AI 应用与编辑器集成
 
-入口：[AI agents](../aspects/dev/ai-agents/ai-agents.nix)、[CodeCompanion](../aspects/dev/neovim/config/lua/mayon/plugins/ai.lua)。当前安装 DeepSeek Harness（`dsh` 与 `dsh-desktop`）、Google Antigravity（`antigravity`/`agy`）和 CodeCompanion；Grok Build、Grok Bot 于 2026-12-02 按用户要求移除，OpenCode（2026-10-20）、Codex 与 `codex-acp`（2026-11-06）、Claude Code（2026-11-15）、MCPHub 已按用户决定移除，Quill 面板随 2026-10-30 的 Noctalia 社区插件清理移除。决策与执行记录见[历史索引](history/README.md)。
+入口：[AI agents](../aspects/dev/ai-agents/ai-agents.nix)、[CodeCompanion](../aspects/dev/neovim/config/lua/mayon/plugins/ai.lua)。当前安装 DeepSeek Harness（`dsh` 与 `dsh-desktop`）、Google Antigravity（`antigravity`/`agy`）、OpenCode（`opencode` CLI + Neovim 的 opencode.nvim，2026-12-12 按用户要求恢复）和 CodeCompanion；Grok Build、Grok Bot 于 2026-12-02 按用户要求移除，Codex 与 `codex-acp`（2026-11-06）、Claude Code（2026-11-15）、MCPHub 已按用户决定移除，Quill 面板随 2026-10-30 的 Noctalia 社区插件清理移除。决策与执行记录见[历史索引](history/README.md)。
 
 | 项目 | 当前定位与建议 | 代价或边界 |
 |---|---|---|
@@ -134,15 +134,15 @@ checks: []
 | Claude Code | 用户于 2026-11-15 决定删除 | `claude`、`claude-agent-acp`、状态栏脚本、`NVIM_CLAUDE_ACP` 与 Neovim 的 Claude 面板已从配置移除。 |
 | Grok Build | 用户于 2026-12-02 决定删除 | 包与文档已移除；用户数据 `~/.grok` 保留（约 709 MB，确认后可删）。 |
 | Google Antigravity | 保留 | `pkgs.local.antigravity-hub` 提供桌面命令 `antigravity`，`pkgs.local.antigravity-cli` 提供命令 `agy`。两者都是 `llm-agents` 的原始 derivation，登录态不进 Nix。 |
-| OpenCode | 用户于 2026-10-20 决定删除 | 包、命令兼容 wrapper 与 CodeCompanion CLI 入口已从配置移除；保留其他应用及用户数据。 |
+| OpenCode | 保留（2026-12-12 按用户要求恢复，仅 Neovim 集成） | Neovim 安装 `opencode.nvim`；nixpkgs 的插件 override 自带 `opencode`/`lsof`/`curl` runtimeDeps，wrapper 自动把它们放进编辑器 PATH，因此不单独安装用户级 `opencode` CLI。插件按需启动 `opencode --port` 的本地 server；登录和 provider 凭据留在 CLI 自己的用户状态，不写入 Nix。旧的 CodeCompanion CLI 兼容入口不恢复。 |
 | DeepSeek Harness 桌面入口 | 保留为实验性图形入口 | 当前是官方 Web UI + Chromium 应用窗口和私有后端，不是官方 Linux Electron 安装包。预览版变化与自维护包装有成本，不引入同名第三方桌面客户端。 |
 | Grok Bot | 用户于 2026-12-02 决定删除 | 包、`grokbot://`/`sand://` handler 与文档已移除；`~/.config/Grok Bot` 用户数据保留，确认后可删。 |
 | CodeCompanion | 保留 | Nvim 内联/聊天/选区上下文有独立价值；聊天默认 DeepSeek，不再注册 ACP adapter。原生 Lua 配置保留现有历史和快捷键；插件由 `aspects/dev/neovim/plugins.nix` 固定提供。 |
 | MCPHub | 用户确认删除 | 编辑器面板、CodeCompanion 扩展、专用输入与二次 nixpkgs 接线移除；各 agent 的独立 MCP 设置保留。 |
 
-当前保留的本地编码入口是 DSH headless 与 Antigravity（桌面 `antigravity`、命令行 `agy`），图形入口按需打开。进程数、模型费用和实际速度取决于使用方式，单纯安装多个 CLI 不等于全部常驻。各工具的账号/密钥及运行时状态不强制合并进 Nix。
+当前保留的本地编码入口是 DSH headless、Antigravity（桌面 `antigravity`、命令行 `agy`）与 OpenCode（仅在 Neovim 的包装器内提供，按需启动），图形入口按需打开。进程数、模型费用和实际速度取决于使用方式，单纯安装多个 CLI 不等于全部常驻。各工具的账号/密钥及运行时状态不强制合并进 Nix。
 
-资料：[DeepSeek Harness 官方仓库](https://github.com/deepseek-ai/deepseek-harness)、[Antigravity](https://antigravity.google/)。
+资料：[DeepSeek Harness 官方仓库](https://github.com/deepseek-ai/deepseek-harness)、[Antigravity](https://antigravity.google/)、[OpenCode](https://opencode.ai/)、[opencode.nvim](https://github.com/nickjvandyke/opencode.nvim)。
 
 ## 语言工具链、工程与虚拟化
 

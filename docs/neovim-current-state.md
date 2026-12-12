@@ -20,7 +20,7 @@ checks: [neovim]
 | 插件根 | **39** 个配置根 = 38 个 manifest root + parser runtime | `plugins.nix`、`checks.nix` 计数断言 |
 | 闭包 payload | **115** 个 = 40 roots + 73 parser/query 资源 + 2 implicit | `checks.nix` 清单断言 |
 | lz.n 可寻址名字 | **42** | `mayon.generated.plugins.dependencyMap` |
-| wrapper 闭包 | 2 025 529 960 B（1.89 GiB） | `nix path-info -S` |
+| wrapper 闭包 | 2 284 852 720 B（2.13 GiB） | `nix path-info -S` |
 | Treesitter | 33 个打包 grammar（`parsers.nix`）+ Neovim runtime 自带 c/lua/markdown/markdown_inline/query | `parsers.nix` |
 | 入口 | 只支持 wrapper；Home Manager 另把 `~/.config/nvim/init.lua` 链到同一 config | `default.nix`、`package.nix` |
 
@@ -34,9 +34,10 @@ checks: [neovim]
    `lua/mayon/generated/{theme,plugins,languages,runtime}.lua`（每段 <8 KiB，生成器断言），
    再用锁定的 onedark 与 palette 把高亮编译成 `generated_highlights.lua`（LuaJIT bytecode）。
 4. wrapper 通过 `VIMINIT` 把 config、generated 数据、parser runtime 加入 `runtimepath` 后
-   `dofile(init.lua)`；设置 `NVIM_CONFIG_DIR`、`NVIM_NOTTYFAST=1`，前置 10 个 PATH 工具
-   （`file`、`curl`、`tree-sitter`、`fd`、`ripgrep`、`lazygit`、`trash-cli`、`tmux`、
-   `wl-clipboard`、`sqlite`），关闭 Ruby/Python/Node/Perl provider。
+   `dofile(init.lua)`；设置 `NVIM_CONFIG_DIR`、`NVIM_NOTTYFAST=1`，前置 11 个 PATH 工具
+   （`file`、`curl`、`tree-sitter`、`procps`、`fd`、`ripgrep`、`lazygit`、`trash-cli`、`tmux`、
+   `wl-clipboard`、`sqlite`），并由 nixpkgs 的 opencode-nvim runtimeDeps 自动加入
+   `opencode`/`lsof`；关闭 Ruby/Python/Node/Perl provider。
    `dev` wrapper 只把 `NVIM_CONFIG_DIR` 改成 `--set-default`；两者复用同一 config。
 5. `init.lua` 做配置幂等与 runtimepath 去重后执行 `mayon.config.bootstrap.setup()`。
 
@@ -84,8 +85,8 @@ Lua 侧 `lua/mayon` 当前 93 个文件、约 11 100 行；`plugins/*.lua` 只�
   无脚本的 parser/query runtime。
 - **eager**：由事件自动加载，无需用户操作（devicons、rainbow、highlight-colors、
   tiny-inline-diagnostic、tiny-glimmer、flash、autopairs、conform、gitsigns、aerial、
-  smart-splits、nvim-lint、todo-comments、which-key）。
-- **lazy**：由 keys/cmd/ft 触发（oil、dial、codecompanion、minuet、codediff、neogit、
+  smart-splits、nvim-lint、which-key）。
+- **lazy**：由 keys/cmd/ft 触发（oil、dial、codecompanion、minuet、opencode、codediff、neogit、
   trouble、lazydev、img-clip、render-markdown、vim-table-mode、grug-far）。
 - **explicit**：没有 lz.n spec，由 feature/UI 代码 `loader.pack()`（codecompanion-history、
   mini.diff、mini.sessions、mini.ai、nvim-surround、nvim-treesitter-context、
@@ -123,15 +124,15 @@ Lua 侧 `lua/mayon` 当前 93 个文件、约 11 100 行；`plugins/*.lua` 只�
 | `aerial-nvim` 4.0.0 | layout | eager | 符号大纲；toggle 键 |
 | `smart-splits-nvim` 3.0.0 | layout | eager | nvim/tmux 跨层窗口导航；VeryLazy |
 | `nvim-lint` 05 | lint | eager | 异步 lint；BufWritePre |
-| `todo-comments-nvim` 1.5.0 | utility | eager | TODO 高亮/搜索；BufReadPost |
 | `which-key-nvim` 3.17.0 | utility | eager | 键位提示面板；VeryLazy |
 | `oil-nvim` 2.16.0 | navigation | lazy | 目录编辑；`-`/`:Oil` |
 | `dial-nvim` 0.5.1 | editing | lazy | 数字/日期/布尔递增；`Ctrl+a/x`、`g` 前缀 |
 | `codecompanion-nvim` 20.2.0 | ai | lazy | DeepSeek 聊天/内联/命令；`:CodeCompanion*`、`␣a*` |
 | `minuet-ai-nvim` 0.10.0 | ai | lazy | DeepSeek FIM 幽灵文本；`:Minuet`/provider 切换 |
+| `opencode-nvim` 1.0.2 | ai | lazy | OpenCode CLI 集成；`␣ao/␣aO/␣aT` |
 | `codediff-nvim` 4.0.8 | git | lazy | 工作区/文件/历史 diff 审阅；`:CodeDiff`、`␣g*` |
 | `neogit` 3.0.0 | git | lazy | Git 操作 UI；`:Neogit` |
-| `trouble-nvim` 3.7.1 | languages | lazy | 诊断/quickfix/loclist/TODO 列表；`:Trouble`、`␣x*` |
+| `trouble-nvim` 3.7.1 | languages | lazy | 诊断/quickfix/loclist 列表；`:Trouble`、`␣x*` |
 | `lazydev-nvim` 1.10.0 | lua | lazy | Lua LSP 的 Neovim 运行库补全；ft lua |
 | `img-clip-nvim` 0.6.0 | markdown | lazy | 粘贴图片；`:PasteImage`、`␣n` 区 |
 | `render-markdown-nvim` 8.14.0 | markdown | lazy | Markdown 渲染；ft markdown/codecompanion |
@@ -212,6 +213,9 @@ fixture、`tests/keymap_discovery.lua`（描述必须是英文动词开头且 �
   接受保留未保存内容、拒绝还原；`␣gd` 打开 CodeDiff 做工作区审阅。
 - **AI 面板**：`ui/panels/ai.lua`；winbar 只显示当前 adapter/模型与密钥配置状态，无 provider
   tabs；聊天为按宽度重算的浮窗（上限 100 列）。
+- **OpenCode**：AI agents 功能提供 `opencode` CLI；`opencode.nvim` 按需启动 `opencode --port`
+  server，TUI 在 Snacks 右侧终端；`␣ao` 询问、`␣aO` 选择 prompt/命令/server、`␣aT` 切换终端。
+  登录/凭据留在 CLI 用户状态，Nix 不读取；与 CodeCompanion 独立。
 
 ## 10. 主题与 UI
 
@@ -246,6 +250,7 @@ fixture、`tests/keymap_discovery.lua`（描述必须是英文动词开头且 �
 | `ime.lua` | Fcitx5 按编辑模式切换中/英，Prose buffer 记忆状态 |
 | `lua_workspace.lua` | 托管 Lua 配置根与 lazydev/lua_ls 协作 |
 | `math_preview.lua` | 光标下 LaTeX 公式的 live PNG 预览（复用 Snacks 渲染/缓存） |
+| `opencode.lua` | OpenCode server 启动/终端切换，注入到 lz.n spec 的 `before` |
 | `oil.lua` | Oil 文件操作守卫与集成 |
 | `scratch.lua` | 持久 scratch buffer |
 | `sessions/` | 按 cwd/分支命名、保存过滤工具 buffer、mtime 跨实例保护、直接 source 恢复 |

@@ -131,7 +131,9 @@ function M.setup()
 	map("n", "<leader>w", "<cmd>write<cr>", "Save Buffer")
 	-- Replaces Neovim's insert-mode <C-s> signature help default; signature
 	-- help stays on gK, and Copilot-only buffers would otherwise just error.
-	map({ "n", "i", "x" }, "<C-s>", "<cmd>write<cr>", "Save Buffer")
+	-- 0.13 keeps a visual-mode <C-S> signature-help default; leave that native
+	-- owner alone and scope saving to Normal and Insert.
+	map({ "n", "i" }, "<C-s>", "<cmd>write<cr>", "Save Buffer")
 	map("n", "<leader>qq", close_smart, "Close Window or Buffer")
 	map("n", "<leader>bd", function()
 		Snacks.bufdelete()

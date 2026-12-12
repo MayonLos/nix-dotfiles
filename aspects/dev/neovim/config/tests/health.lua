@@ -46,6 +46,9 @@ local sandbox_warnings = {
 	"'matlab-ls' is not executable",
 	"No clipboard tool found",
 	"ssh not found",
+	-- opencode.nvim reports its build commit only inside a Git checkout; the
+	-- check sandbox runs from a plain build directory.
+	"opencode.nvim git commit",
 }
 
 vim.api.nvim_exec_autocmds("UIEnter", {})

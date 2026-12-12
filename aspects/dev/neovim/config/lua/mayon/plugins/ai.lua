@@ -173,6 +173,23 @@ local function map(lhs, rhs, desc, mode)
 end
 return {
 	{
+		"opencode.nvim",
+		keys = {
+			map("<leader>ao", function()
+				require("opencode").ask("@this: ")
+			end, "Ask OpenCode", { "n", "x" }),
+			map("<leader>aO", function()
+				require("opencode").select()
+			end, "Select OpenCode Action"),
+			map("<leader>aT", function()
+				require("mayon.features.opencode").toggle()
+			end, "Toggle OpenCode Terminal"),
+		},
+		before = function()
+			require("mayon.features.opencode").setup()
+		end,
+	},
+	{
 		"codecompanion.nvim",
 		cmd = { "CodeCompanion", "CodeCompanionChat", "CodeCompanionActions", "CodeCompanionCmd" },
 		keys = {

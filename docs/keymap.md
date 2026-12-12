@@ -165,7 +165,7 @@ Leader 为 Space（下表 `␣`），localleader 为逗号。which-key 分组为
 | `␣o` / `Alt-7` / `␣co` | 切换当前文档的 Aerial 符号大纲 |
 | `␣;` / `␣ss` / `␣sS` | 文档符号 / 文档符号 / 工作区符号 |
 | `␣w` / `␣qq` | 保存 / 智能关闭窗口或缓冲（保留未保存确认） |
-| `Ctrl+S`（普通 / 插入 / 可视） | 保存；覆盖插入模式原生的签名帮助，签名帮助用 `gK` |
+| `Ctrl+S`（普通 / 插入） | 保存；覆盖插入模式原生的签名帮助，签名帮助用 `gK`；可视模式保留原生的签名帮助 |
 | `␣bd` / `␣bo` | 关闭当前缓冲 / 关闭其他缓冲 |
 | `␣1`…`␣9` | 跳到对应编号的文档缓冲 |
 | `␣fr` / `␣fn` | 最近文件 / 新建 |
@@ -184,9 +184,10 @@ Leader 为 Space（下表 `␣`），localleader 为逗号。which-key 分组为
 | `␣ad` / `␣ai` | DeepSeek 对话 / 内联改写（普通或可视） |
 | `␣ae` / `␣at`（可视）/ `␣am` | 解释诊断 / 为选区写测试 / 起草提交信息 |
 | `␣ap` / `␣ah` | 中文 prompt library / 对话历史 |
+| `␣ao` / `␣aO` / `␣aT` | 询问 OpenCode（注入 `@this` 上下文）/ 选择 OpenCode prompt、命令或 server / 切换 OpenCode TUI 终端 |
 | `␣au` 或 `␣ua`；`:AICompletion copilot\|deepseek\|off` | copilot → deepseek → off 补全切换 |
 | 内联改写 buffer `,a` / `,r` | mini.diff 接受保留未保存内容 / 拒绝还原 |
-| `␣xx` / `␣xX` / `␣xq` / `␣xl` / `␣xt` | Trouble 工作区诊断 / 当前文件 / quickfix / loclist / TODO |
+| `␣xx` / `␣xX` / `␣xq` / `␣xl` | Trouble 工作区诊断 / 当前文件 / quickfix / loclist |
 | `␣uw` / `␣us` / `␣uh` / `␣uz` | 折行 / 拼写 / inlay hints / zen |
 | `␣uf` / `␣ud` / `␣un` | 保存格式化 / 诊断显示 / 相对行号 |
 | `␣ui` / `:EditorStatus` / `:EditorStartup` | 显示 attached LSP、AI provider 与 Git branch；`EditorStartup` 额外显示启动耗时与 payload/spec 统计 |
@@ -195,7 +196,7 @@ Leader 为 Space（下表 `␣`），localleader 为逗号。which-key 分组为
 | `␣rt` / `␣rr` / `␣rs` | 选择任务 / 重跑上次任务 / 显式串口终端 |
 | `Ctrl+h/j/k/l`；`Alt+h/j/k/l` | smart-splits 移动至 nvim/tmux 面板；调整大小 |
 | `s`；可视 `an/in`、`]n/[n`、`]N/[N` | Flash 跳转；原生 Treesitter 节点选择/导航，无 parser 时 an/in 使用 LSP selectionRange |
-| `[d ]d` / `[h ]h` / `[t ]t` / `[q ]q` | 上下诊断 / hunk / TODO / quickfix |
+| `[d ]d` / `[h ]h` / `[q ]q` | 上下诊断 / hunk / quickfix |
 | `[c`；`[m ]m [M ]M`；`[[ ]]` | 上层上下文；函数首尾；类开头 |
 | `af/if`、`ac/ic`、`aa/ia`、`al/il`、`ai/ii`（可视/操作符） | 函数、类、参数、循环、条件块文本对象（mini.ai；f/c/l/i 用 Tree-sitter） |
 | `aq/iq`、`ab/ib`、`at/it`、`aF/iF`、`ag/ig`；`aN`/`aL` 前缀；`g[` / `g]` | 任意引号、任意括号、标签、函数调用、整个缓冲；下一个 / 上一个对象；跳到对象左右边缘 |

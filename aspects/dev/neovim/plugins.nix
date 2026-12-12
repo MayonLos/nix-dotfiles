@@ -28,12 +28,6 @@ let
       stage = "lazy";
     }
     {
-      attr = "todo-comments-nvim";
-      pkg = vimPlugins.todo-comments-nvim;
-      group = "utility";
-      stage = "eager";
-    }
-    {
       attr = "rainbow-delimiters-nvim";
       pkg = vimPlugins.rainbow-delimiters-nvim.overrideAttrs (old: {
         # Upstream 0.12 health returns before its default-config report, so 0.12
@@ -79,6 +73,12 @@ let
     {
       attr = "minuet-ai-nvim";
       pkg = vimPlugins.minuet-ai-nvim;
+      group = "ai";
+      stage = "lazy";
+    }
+    {
+      attr = "opencode-nvim";
+      pkg = vimPlugins.opencode-nvim;
       group = "ai";
       stage = "lazy";
     }

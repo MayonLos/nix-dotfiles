@@ -103,6 +103,7 @@ let
     file # CodeCompanion attachment MIME detection
     curl # CodeCompanion/minuet HTTP transport and nvim-treesitter health
     tree-sitter # nvim-treesitter health requirement (no install API is exposed)
+    procps # opencode.nvim server/health detection (pgrep, ps)
     fd # Snacks picker file/explorer source
     ripgrep # Snacks grep, :Urls and project text search
     toolPackages.lazygit # <leader>gg through Snacks.lazygit

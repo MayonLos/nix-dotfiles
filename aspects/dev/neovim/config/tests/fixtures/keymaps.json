@@ -100,6 +100,16 @@
     "mode": "n"
   },
   {
+    "desc": "Select OpenCode Action",
+    "lhs": " aO",
+    "mode": "n"
+  },
+  {
+    "desc": "Toggle OpenCode Terminal",
+    "lhs": " aT",
+    "mode": "n"
+  },
+  {
     "desc": "Open DeepSeek Chat",
     "lhs": " ad",
     "mode": "n"
@@ -122,6 +132,11 @@
   {
     "desc": "Draft Commit Message",
     "lhs": " am",
+    "mode": "n"
+  },
+  {
+    "desc": "Ask OpenCode",
+    "lhs": " ao",
     "mode": "n"
   },
   {
@@ -510,11 +525,6 @@
     "mode": "n"
   },
   {
-    "desc": "Find TODO comments",
-    "lhs": " xt",
-    "mode": "n"
-  },
-  {
     "desc": "Collect Project Diagnostics",
     "lhs": " xw",
     "mode": "n"
@@ -780,7 +790,7 @@
     "mode": "n"
   },
   {
-    "desc": "Jump to previous TODO",
+    "desc": ":tprevious",
     "lhs": "[t",
     "mode": "n"
   },
@@ -885,7 +895,7 @@
     "mode": "n"
   },
   {
-    "desc": "Jump to next TODO",
+    "desc": ":tnext",
     "lhs": "]t",
     "mode": "n"
   },
@@ -1057,6 +1067,11 @@
   {
     "desc": "Review Inline Edit",
     "lhs": " ai",
+    "mode": "v"
+  },
+  {
+    "desc": "Ask OpenCode",
+    "lhs": " ao",
     "mode": "v"
   },
   {
@@ -1285,6 +1300,11 @@
     "mode": "x"
   },
   {
+    "desc": "Ask OpenCode",
+    "lhs": " ao",
+    "mode": "x"
+  },
+  {
     "desc": "Browse Prompt Library",
     "lhs": " ap",
     "mode": "x"
@@ -1332,11 +1352,6 @@
   {
     "desc": "Increment",
     "lhs": "<C-A>",
-    "mode": "x"
-  },
-  {
-    "desc": "Save Buffer",
-    "lhs": "<C-S>",
     "mode": "x"
   },
   {
