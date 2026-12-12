@@ -8,7 +8,7 @@ greetd login screen with two selectable backends (`nixDotfiles.greeterBackend`):
   `share/wayland-sessions` entries (Mango), so the old
   `/etc/greetd/environments` list is not used. The generated
   `/var/lib/noctalia-greeter/greeter.toml` pins the One Dark palette, factory
-  wallpaper, `eDP-1` output at 1.5 scale, US keyboard, cursor theme and Mango as
+  wallpaper, `eDP-1` output at 1.5 scale, US keyboard, cursor theme and Umbriel as
   the default session. The login screen layers a heavily blurred/tinted
   wallpaper (`blur = 0.8`, `tint = 0.45`), `corner_radius_scale = 1.0` and a
   56/15 px clock; these values are the visible login-screen hierarchy and are

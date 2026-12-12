@@ -1,5 +1,10 @@
 { palette }:
-{ hostFacts, pkgs, ... }:
+{
+  hostFacts,
+  lib,
+  pkgs,
+  ...
+}:
 let
   inherit (hostFacts) display;
   alpha = color: opacity: "${color}${opacity}";
@@ -38,6 +43,34 @@ let
       action = "spawn herdr-terminal";
       repeat = false;
     };
+    "Super+Shift+Return" = {
+      action = "spawn kitty --class=mayon-scratch";
+      repeat = false;
+    };
+    "Super+Shift+E" = {
+      action = "spawn kitty --class=mayon-files yazi";
+      repeat = false;
+    };
+    "Ctrl+Shift+Escape" = {
+      action = "spawn kitty --class=mayon-monitor btop";
+      repeat = false;
+    };
+    "Super+Shift+C" = {
+      action = "spawn kitty --class=mayon-clash clashtui-mayon";
+      repeat = false;
+    };
+    "Super+Shift+D" = {
+      action = "spawn kitty --class=mayon-tools mayon-tools";
+      repeat = false;
+    };
+    "Super+Shift+B" = {
+      action = "spawn kitty --class=mayon-bili bilitui";
+      repeat = false;
+    };
+    "Super+F1" = {
+      action = "cheatsheet-toggle";
+      repeat = false;
+    };
     "Super+Q" = {
       action = "window-close";
       repeat = false;
@@ -47,7 +80,19 @@ let
     "Super+V" = "spawn noctalia msg panel-toggle clipboard";
     "Super+W" = "spawn noctalia msg panel-toggle wallpaper";
     "Super+0" = "overview-toggle";
-    "Super+Tab" = "overview-toggle";
+    "Super+Tab" = "window-focus-last";
+    "Super+U" = "workspace-next";
+    "Super+I" = "workspace-previous";
+    "Super+Alt+J" = "window-focus-next";
+    "Super+Alt+K" = "window-focus-previous";
+    "Super+C" = "column-center";
+    "Super+Home" = "column-focus-first";
+    "Super+End" = "column-focus-last";
+    "Super+Shift+I" = "layout-master-count-increase";
+    "Super+Shift+U" = "layout-master-count-decrease";
+    "Super+Alt+R" = "config-reload";
+    "Super+Shift+P" = "dpms-off";
+    "Super+Shift+O" = "dpms-on";
 
     "Super+Left" = "window-focus-left";
     "Super+J" = "window-focus-down";
@@ -104,6 +149,7 @@ let
     "Super+Period" = "window-consume-right";
     "Super+O" = "overview-toggle";
     "Super+R" = "workspace-set-layout toggle";
+    "Super+Shift+R" = "window-cycle-primary-extent-back";
     "Super+Minus" = "window-modify-primary-extent -0.05";
     "Super+Equal" = "window-modify-primary-extent +0.05";
     "Super+Ctrl+Minus" = "window-modify-secondary-extent -0.05";
@@ -133,6 +179,9 @@ let
     "Super+Print" = "spawn ocr-region";
     "Super+Shift+Print" = "spawn ocr-screen";
     "Super+Shift+N" = "spawn headset-mic toggle";
+    "Super+Shift+XF86Assistant" = {
+      release = "spawn ${lib.getExe pkgs.mayonVoice} toggle";
+    };
 
     "XF86AudioRaiseVolume" = {
       action = "spawn noctalia msg volume-up";
@@ -193,6 +242,7 @@ let
       ];
       inherit (display) scale;
       focus_at_startup = true;
+      workspaces = 9;
       vrr = "disabled";
       hdr = "off";
     };
@@ -253,6 +303,22 @@ let
       {
         match.app_id = "^dev[.]noctalia[.]luciole-chooser$";
         default_floating = true;
+      }
+      {
+        match.app_id = "^(polkit-gnome-authentication-agent-1|lxqt-policykit-agent|org[.]kde[.]polkit-kde-authentication-agent-1|pinentry.*)$";
+        default_floating = true;
+      }
+      {
+        match.app_id = "^(xdg-desktop-portal-(gtk|gnome)|org[.]gtk[.]GtkFileChooserDialog)$";
+        default_floating = true;
+      }
+      {
+        match.app_id = "^mayon-(scratch|files|monitor|clash|tools|bili|herdr)$";
+        default_floating = true;
+        default_floating_size = {
+          width = 0.82;
+          height = 0.72;
+        };
       }
     ];
   };

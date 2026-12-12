@@ -81,7 +81,7 @@ else
       esac
       test -f ${greeterToml}
       grep -Fq '[appearance.palette]' ${greeterToml}
-      grep -Fq 'default = "Mango"' ${greeterToml}
+      grep -Fq 'default = "Umbriel"' ${greeterToml}
       grep -Fq 'primary = "${greeterPrimary}"' ${greeterToml}
       grep -Fq 'secondary = "${appearance.blue}"' ${greeterToml}
       grep -Fq 'on_surface = "${appearance.brightFg}"' ${greeterToml}

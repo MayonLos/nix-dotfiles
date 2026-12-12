@@ -5,7 +5,7 @@ Installs Kitty and renders its configuration from `user.appearance`, including t
 Owned files are `default.nix`, `kitty.nix`, and `tab-bar.nix`, all private. Outputs are the Kitty package, `kitty/kitty.conf`, and `kitty/tab_bar.py`. Removing the aspect removes those declarations in the next generation; Kitty scrollback files and other user data remain intact.
 
 The reading surface uses `deep` at 0.96 background opacity, `brightFg` text,
-11 pt Maple Mono NF CN and 10 pt padding.
+11 pt Maple Mono NF CN and 10 cells of padding.
 The character grid is anchored at the top left; fractional-scale remainder strips
 use the current terminal background so status markers cannot bleed into them. Neovim temporarily synchronizes the terminal
 background with its Normal highlight through OSC 11, including tmux passthrough,
@@ -16,9 +16,7 @@ text without duplicate numeric indices; the custom renderer draws a `border`
 underlines it in blue; inactive titles use `fg`, all on `deep`. Prefer one Kitty tab when tmux owns
 window navigation. Cursor, selection, underline and ANSI colors consume
 the same palette. The underline uses Kitty's custom Python tab-bar renderer
-because the built-in tab styles do not provide an active underline. Compositor blur must be supplied by the desktop owner (Mango); Kitty does not
-change compositor rules. Headless Sway verifies opacity, cells and padding but
-has no blur. Reduced motion disables cursor blinking and trail animation.
+because the built-in tab styles do not provide an active underline. Compositor blur must be supplied by the active session compositor: the Mango session blurs the translucent kitty/terminal windows and the Umbriel session enables window blur with the same radius/pass pair; Kitty itself does not change compositor rules. `command-line-runtime` parses this file with Kitty's own config loader and drives the custom tab renderer; build checks cannot observe compositor blur. Reduced motion disables cursor blinking and trail animation.
 OSC 11 changes the default background at the same 0.96 opacity, so equal
 application cells and padding remain seamless; it does not make Neovim opaque.
 

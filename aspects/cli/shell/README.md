@@ -65,9 +65,14 @@ purple hunk header and OSC-8 hyperlinks around paths/line numbers. Bat defaults
 to plain output; use `bat --style=full` or `delta --line-numbers --side-by-side`
 for detailed review.
 
-Fastfetch has no logo and reports title, System, Kernel, Terminal and Memory
-with gray labels and bright values. Its ten-cell label column accommodates
-Terminal. btop starts with CPU aggregate, memory and processes, without disk,
+Fastfetch prints the NixOS logo in alternating blue/cyan, then a title line and
+four sections under a blue `▎` rail: System (OS, host, kernel, uptime,
+packages), Desktop (WM, shell, terminal, font, theme, icons, display), Hardware
+(CPU, PCI-only GPU, memory, swap, disk, battery) and Network (Wi-Fi, local IP),
+followed by the 16-colour strip. Labels use `fg`, values `brightFg`, and the
+13-cell label column keeps the two-space separator aligned; GPU detection is
+PCI-only so the NVIDIA driver is not woken. btop starts with CPU aggregate,
+memory and processes, without disk,
 GPU, battery, frequency, power or temperature readouts. `3` toggles the native
 network panel, `p` cycles presets, and the local `v` key toggles individual
 CPU threads. `btop-package.nix` / `btop-compact.patch` adds `show_cpu_cores`
@@ -80,4 +85,4 @@ these generated configurations retain their existing Home Manager writer.
 `herdr` is selected independently by engineering-workbench. tmux continues to own
 the existing general terminal sessions, shortcuts and tmuxp layouts; herdr adds
 agent/project workspaces in a separate window. See [herdr](../herdr/README.md)
-for its single configuration writer, desktop entry and Mango shortcut.
+for its single configuration writer, desktop entry and Mango/Umbriel shortcut.

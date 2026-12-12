@@ -1,13 +1,13 @@
 ---
-summary: Mango、tmux、Neovim 与项目入口的按键和操作分层
+summary: Umbriel（默认）/Mango（回退）、tmux、Neovim 与项目入口的按键和操作分层
 read_when: 查某个快捷键、加改绑定、排查按键冲突；Neovim 用户键位以本文为唯一文档事实源
-code: [aspects/desktop/mango-session/mango/keybinds.nix, aspects/cli/shell/tmux.nix, aspects/dev/neovim/config/lua/mayon/config/keymaps.lua, aspects/dev/neovim]
-checks: [mango-bind-contract, keys-mayon-bindings, desktop-composition, neovim]
+code: [aspects/desktop/umbriel-session/home.nix, aspects/desktop/mango-session/mango/keybinds.nix, aspects/cli/shell/tmux.nix, aspects/dev/neovim/config/lua/mayon/config/keymaps.lua, aspects/dev/neovim]
+checks: [umbriel-session, mango-bind-contract, keys-mayon-bindings, desktop-composition, neovim]
 ---
 
 # 按键与操作
 
-**权威来源是源码**：Mango 按键在 `mango/keybinds.nix`，运行时用 `Super+F1` 或 `mayon-tools keys` 查看由它生成的完整列表。下表是分组速览，与源码矛盾时以源码为准并修正本文。
+**权威来源是源码**：默认 Umbriel 会话的按键在 `umbriel-session/home.nix` 生成；Mango 回退会话的按键在 `mango/keybinds.nix`，运行时用 `Super+F1` 或 `mayon-tools keys` 查看。下表是分组速览，与源码矛盾时以源码为准并修正本文。
 
 ## 自写工具入口
 
@@ -34,7 +34,31 @@ tmux 保留前缀窗口管理；无前缀 `Ctrl+h/j/k/l` 根据 smart-splits 维
 `@pane-is-vim` 转给 Neovim 或移动 tmux pane，`Alt+h/j/k/l` 同理调整大小（tmux 每次 3 cell）。
 其他无前缀 Alt 字母/数字绑定仍清理；`Alt+b/f`、`Alt+C` 保持应用行为。复制模式保留 tmux 原生 vi 光标与选区键；上述跨层方向绑定属于 root 键表。`Ctrl+a Ctrl+a` 仍发送字面 Ctrl+a 给 shell。
 
-## 桌面主要操作
+## Umbriel（默认会话）
+
+`~/.config/umbriel/config.toml` 由 `aspects/desktop/umbriel-session/home.nix` 生成，`umbriel-session` 检查会执行 `umbriel config validate`。eDP-1 使用 2560×1600@165 / scale 1.5，scrolling 布局、12 px gap、2 px border / 18 px 圆角。
+
+| 操作 | 按键 |
+|---|---|
+| 启动器 / 终端 / 文件 / 浏览器 | `Alt+Space` / `Super+Return` / `Super+E`（Luciole）/ `Super+B` |
+| herdr / 剪贴板 / 壁纸 | `Super+Alt+H` / `Super+V` / `Super+W` |
+| 会话面板 / 锁屏 | `Super+Shift+Escape` / `Super+Alt+L` |
+| 关闭 / 全屏 / 最大化 / 浮动 | `Super+Q` / `Super+F`（或 `Super+Shift+F`）/ `Super+M` / `Super+Space` |
+| 聚焦（H/J/K/L 或方向键） | `Super+…`；`Super+Alt+J/K` 上一个/下一个窗口 |
+| 移动窗口（H/J/K/L 或方向键） | `Super+Shift+…` |
+| 工作区 / 移动窗口到工作区 | `Super+1…9` / `Super+Shift+1…9` |
+| 上一个/下一个工作区 | `Super+U` / `Super+I` |
+| 概览 / 最近窗口 | `Super+0` 或 `Super+O` / `Super+Tab` |
+| 布局循环 / 主窗口数量 | `Super+R` / `Super+Shift+I`、`Super+Shift+U` |
+| 列宽 / 吞并列 | `Super+Minus`、`Super+Equal`、`Super+Ctrl+Minus`、`Super+Ctrl+Equal` / `Super+Comma`、`Super+Period` |
+| 居中 / 首末列 | `Super+C` / `Super+Home`、`Super+End` |
+| scratchpad | `Super+Space`（浮动）、`Super+Shift+Space`（放入）、`Super+Ctrl+Space`（取回）、`Super+Ctrl+Tab`（切换） |
+| 截图 / OCR | `Print`、`Ctrl+Print`、`Shift+Print`、`Super+Print`、`Super+Shift+Print` |
+| 媒体 / 亮度 / 麦克风 | 硬件键，全部走 Noctalia IPC |
+| 重载配置 / 显示器开关 | `Super+Alt+R` / `Super+Shift+P`、`Super+Shift+O` |
+| 窗口切换器 | `Alt+Tab` / `Alt+Shift+Tab` |
+
+## 桌面主要操作（Mango 回退会话）
 
 | 操作 | 按键 | 声明行为 |
 |---|---|---|
@@ -114,12 +138,15 @@ Kitty 新窗口默认进入普通 shell，不自动套 tmux。用户需要保持
 | 离开但不结束 | `d` |
 | 重载 | `r` |
 
-终端视觉采用 Astra 设计稿 §8：Kitty 使用不透明 deep 阅读面、brightFg 正文、12 padding，
-两个及以上标签才显示 separator 标签栏；当前标签 selection/blue，普通标签 deep/fg。
-无需 Mango 客户端透明/模糊规则。tmux 底部使用字体圆端胶囊，正常/前缀/复制/放大均保留中性底；
-窄于 100 列隐藏时间，窄于 80 列隐藏路径。圆端缺字时可设 tmux `@rounded-caps off` 回退方括号。
-Starship 为两行：目录、分支、变更计数、耗时与环境信息在首行，第二行 `❯`；失败显示退出码，
-用户/主机只在 SSH 或 root 会话出现。没有强制重载已有 Kitty/tmux/shell 实例。
+终端视觉沿用共享 One Dark：Kitty 阅读面是 deep、0.96 不透明度，正文 brightFg，内边距 10 格；
+透明窗口的模糊由当前会话合成器提供（Mango 对 kitty/终端窗口启用模糊，Umbriel 开启全局窗口模糊），
+Kitty 自身不写合成器规则。两个及以上标签才显示标签栏，整条在 deep 上：当前标签 brightFg 加粗并在 blue 下划线，
+普通标签 fg，标签间分隔符用 border。
+tmux 状态栏贴顶、背景继承终端默认、正文 brightFg：会话名前是 blue `▎`，当前窗口 brightFg 加粗并带 blue 下划线，
+非当前窗口降为 muted/fg；`PREFIX`、`COPY`、`ZOOM` 只在对应状态出现，没有常驻时钟或路径；pane 边框用 surface，
+当前 pane 用 blue，线型 heavy。
+Starship 为两行：首行依次是 root/SSH 标识、muted 时钟、blue 目录、Git 分支/状态/state 与 cyan 的 Nix shell，
+第二行是失败时的退出码和 blue `❯`；耗时只作为右侧提示，从 3 秒起显示。没有强制重载已有 Kitty/tmux/shell 实例。
 
 tmux 会话恢复继续保留布局与编辑会话，禁止保存 pane 滚屏文本。恢复不等于重启数据库、容器、SSH 或付费 AI 任务；不能把“恢复窗口”实现成无条件重放历史命令。见 [现有恢复设置](../aspects/cli/shell/tmux.nix)。
 

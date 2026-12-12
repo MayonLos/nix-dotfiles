@@ -30,7 +30,8 @@ in
     font_features MapleMono-NF-CN-SemiBoldItalic +calt +cv01 +zero
 
     # OSC 11 changes the default background, so application cells and padding
-    # retain the same color and opacity. Compositor blur belongs to Mango.
+    # retain the same color and opacity. Compositor blur belongs to the active
+    # session compositor (Mango blur rule or Umbriel's blur settings), not Kitty.
     background_opacity 0.96
     background ${palette.deep}
     foreground ${palette.brightFg}

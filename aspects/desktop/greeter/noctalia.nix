@@ -20,7 +20,7 @@ let
     }).default;
   format = pkgs.formats.toml { };
   greeterToml = format.generate "noctalia-greeter.toml" {
-    session.default = "Mango";
+    session.default = "Umbriel";
     user.default = "mayon";
 
     appearance = {
