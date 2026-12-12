@@ -6,6 +6,7 @@
 }:
 let
   umbriel = nixos.programs.umbriel.package;
+  configToml = home.xdg.configFile."umbriel/config.toml".source;
   noctalia = home.systemd.user.services.noctalia;
   sessionPackages = nixos.services.displayManager.sessionPackages;
 in
@@ -40,6 +41,8 @@ assert
         grep -Fx 'Name=Umbriel' ${umbriel}/share/wayland-sessions/umbriel.desktop
         grep -F 'Exec=${umbriel}/bin/start-umbriel' ${umbriel}/share/wayland-sessions/umbriel.desktop
         test -f ${umbriel}/share/umbriel/config.toml
+        test -f ${configToml}
+        ${umbriel}/bin/umbriel config validate -c ${configToml}
         grep -Fx 'DBusName=org.freedesktop.impl.portal.desktop.umbriel' \
           ${nixos.programs.umbriel.portalPackage}/share/xdg-desktop-portal/portals/*.portal
         touch "$out"

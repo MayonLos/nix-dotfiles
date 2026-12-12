@@ -20,7 +20,7 @@ checks: [desktop-composition, umbriel-session, mango-blur-sampling, unified-noct
 ## 会话
 
 - **Mango**：默认会话，保留 mark-shot 的 Mango 窗口识别与拖拽吸附（`mmsg`）。`mango.nix` 负责配置、键位和窗口规则；`screenshot.nix` 只有 mark-shot 与 OCR，全屏截图走 Noctalia。窗口规则见 `mango/window-rules.nix`（文件选择、设置、确认、进度窗按比例居中；聊天/IDE/办公继续平铺；只有可区分标题的子窗浮动；QQ/微信登录与主窗用 `Super+Space` 手动浮动）。超级键（Super+Shift+...）与 Mango 的 tag/scratchpad 语义保留。
-- **Umbriel**：Noctalia 家族合成器（nixpkgs 26.11 `programs.umbriel`，wlroots + SceneFX），作为额外 display-manager session 注册；使用上游打包 `config.toml`，键位/窗口规则尚未移植，Xwayland 懒启动；portal 由 `xdg-desktop-portal-umbriel` 提供。它不改变 Mango 默认会话，也不取代 Mango 键位契约，属于评估路径。
+- **Umbriel**：Noctalia 家族合成器（nixpkgs 26.11 `programs.umbriel`，wlroots + SceneFX），作为额外 display-manager session 注册；`home.nix` 按 host facts 生成 `config.toml`：eDP-1 2560×1600@165、**scale 1.5**、scrolling、12 px gap、2 px border/18 px radius、One Dark 派生色，以及 Mango 风格的 focus/workspace/layout/scratchpad 键位和 Noctalia IPC（launcher/clipboard/session/wallpaper、音量/亮度/媒体键）；配置在检查里用 `umbriel config validate` 验证。Xwayland 懒启动，portal 由 `xdg-desktop-portal-umbriel` 提供；Mango 的完整键位/窗口规则契约尚未移植，因此仍是评估路径。
 - **登录选择**：Noctalia Greeter 从 `share/wayland-sessions` 列出 Mango 与 Umbriel，Mango 为默认项；会话身份变量由各自登录脚本导出。
 
 ## 服务

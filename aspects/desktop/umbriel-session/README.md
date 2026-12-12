@@ -13,8 +13,13 @@ Greeter session list. Outputs are the `umbriel` compositor, its
 participation used by the shared session services (Noctalia shell, fcitx5,
 polkit agent and clipboard bridge).
 
-Owned files are `default.nix` and `host.nix`. The compositor configuration is
-the packaged upstream default for now; a Nix-generated `config.toml` and the
-Mango keybind/window-rule port are follow-up work, so this session is an
-evaluation path rather than a drop-in replacement. Removing the aspect removes
-the extra session and leaves Mango, user data and the Noctalia shell intact.
+Owned files are `default.nix`, `home.nix` and `host.nix`. `home.nix` generates
+`~/.config/umbriel/config.toml` from the shared One Dark palette and host
+display facts: eDP-1 at 2560×1600/165 Hz with **scale 1.5**, scrolling layout,
+12 px gaps, 2 px border / 18 px radius, Mango-like focus/workspace/layout/
+scratchpad keybinds, Noctalia IPC for launcher/clipboard/session/wallpaper and
+media/brightness keys, and the Luciole chooser float rule. The file is checked
+with `umbriel config validate` in `umbriel-session`; Mango's full 427-line bind
+and 173-line window-rule contract is not ported yet, so the session remains an
+evaluation path. Removing the aspect removes the extra session and the generated
+config; Mango, user data and the Noctalia shell stay intact.

@@ -1,0 +1,262 @@
+{ palette }:
+{ hostFacts, pkgs, ... }:
+let
+  inherit (hostFacts) display;
+  alpha = color: opacity: "${color}${opacity}";
+  toml = pkgs.formats.toml { };
+  # One Dark roles from the shared palette. Umbriel's own surfaces (panels,
+  # overview, borders) follow the same contract as Mango and the shell.
+  colors = {
+    background = alpha palette.bg "FF";
+    text_primary = alpha palette.brightFg "FF";
+    text_muted = alpha palette.muted "FF";
+    accent_primary = alpha palette.blue "FF";
+    accent_secondary = alpha palette.purple "FF";
+    warning = alpha palette.yellow "FF";
+    error = alpha palette.red "FF";
+    insert_hint = alpha palette.blue "80";
+    backdrop = alpha palette.black "FF";
+    shadow = alpha palette.black "66";
+  };
+  # The same chord vocabulary as the Mango session: launch/terminal/files,
+  # focus and movement, workspaces, layout, scratchpad and Noctalia panels.
+  keybinds = {
+    "Alt+Space" = "spawn noctalia msg panel-toggle launcher";
+    "Super+Return" = {
+      action = "spawn workspace-terminal";
+      repeat = false;
+    };
+    "Super+E" = {
+      action = "spawn workspace-files";
+      repeat = false;
+    };
+    "Super+B" = {
+      action = "spawn workspace-browser";
+      repeat = false;
+    };
+    "Super+Alt+H" = {
+      action = "spawn herdr-terminal";
+      repeat = false;
+    };
+    "Super+Q" = {
+      action = "window-close";
+      repeat = false;
+    };
+    "Super+Shift+Escape" = "spawn noctalia msg panel-toggle session";
+    "Super+Alt+L" = "spawn noctalia msg session lock";
+    "Super+V" = "spawn noctalia msg panel-toggle clipboard";
+    "Super+W" = "spawn noctalia msg panel-toggle wallpaper";
+    "Super+0" = "overview-toggle";
+    "Super+Tab" = "overview-toggle";
+
+    "Super+Left" = "window-focus-left";
+    "Super+J" = "window-focus-down";
+    "Super+Down" = "window-focus-down";
+    "Super+K" = "window-focus-up";
+    "Super+Up" = "window-focus-up";
+    "Super+L" = "window-focus-right";
+    "Super+Right" = "window-focus-right";
+
+    "Super+Shift+Left" = "column-move-left";
+    "Super+Shift+J" = "window-move-down";
+    "Super+Shift+Down" = "window-move-down";
+    "Super+Shift+K" = "window-move-up";
+    "Super+Shift+Up" = "window-move-up";
+    "Super+Shift+L" = "column-move-right";
+    "Super+Shift+Right" = "column-move-right";
+
+    "Super+1" = "workspace-switch 1";
+    "Super+2" = "workspace-switch 2";
+    "Super+3" = "workspace-switch 3";
+    "Super+4" = "workspace-switch 4";
+    "Super+5" = "workspace-switch 5";
+    "Super+6" = "workspace-switch 6";
+    "Super+7" = "workspace-switch 7";
+    "Super+8" = "workspace-switch 8";
+    "Super+9" = "workspace-switch 9";
+    "Super+Shift+1" = "window-move-to-workspace 1";
+    "Super+Shift+2" = "window-move-to-workspace 2";
+    "Super+Shift+3" = "window-move-to-workspace 3";
+    "Super+Shift+4" = "window-move-to-workspace 4";
+    "Super+Shift+5" = "window-move-to-workspace 5";
+    "Super+Shift+6" = "window-move-to-workspace 6";
+    "Super+Shift+7" = "window-move-to-workspace 7";
+    "Super+Shift+8" = "window-move-to-workspace 8";
+    "Super+Shift+9" = "window-move-to-workspace 9";
+
+    "Super+Space" = {
+      action = "window-toggle-floating";
+      repeat = false;
+    };
+    "Super+F" = {
+      action = "window-toggle-fullscreen";
+      repeat = false;
+    };
+    "Super+Shift+F" = {
+      action = "window-toggle-fullscreen";
+      repeat = false;
+    };
+    "Super+M" = {
+      action = "window-toggle-maximize";
+      repeat = false;
+    };
+    "Super+Comma" = "window-consume-left";
+    "Super+Period" = "window-consume-right";
+    "Super+O" = "overview-toggle";
+    "Super+R" = "workspace-set-layout toggle";
+    "Super+Minus" = "window-modify-primary-extent -0.05";
+    "Super+Equal" = "window-modify-primary-extent +0.05";
+    "Super+Ctrl+Minus" = "window-modify-secondary-extent -0.05";
+    "Super+Ctrl+Equal" = "window-modify-secondary-extent +0.05";
+
+    "Super+Shift+Space" = {
+      action = "window-move-to-scratchpad";
+      repeat = false;
+    };
+    "Super+Ctrl+Tab" = "scratchpad-focus-next";
+    "Super+Ctrl+Space" = {
+      action = "window-restore-from-scratchpad";
+      repeat = false;
+    };
+    "Super+H" = {
+      action = "window-minimize";
+      repeat = false;
+    };
+    "Super+Shift+H" = {
+      action = "window-restore-from-scratchpad";
+      repeat = false;
+    };
+
+    "Print" = "spawn mark-shot";
+    "Ctrl+Print" = "spawn noctalia msg screenshot-fullscreen";
+    "Shift+Print" = "spawn mark-shot --scroll";
+    "Super+Print" = "spawn ocr-region";
+    "Super+Shift+Print" = "spawn ocr-screen";
+    "Super+Shift+N" = "spawn headset-mic toggle";
+
+    "XF86AudioRaiseVolume" = {
+      action = "spawn noctalia msg volume-up";
+      repeat = true;
+    };
+    "XF86AudioLowerVolume" = {
+      action = "spawn noctalia msg volume-down";
+      repeat = true;
+    };
+    "XF86AudioMute" = {
+      action = "spawn noctalia msg volume-mute";
+      repeat = false;
+    };
+    "XF86AudioMicMute" = {
+      action = "spawn noctalia msg mic-mute";
+      repeat = false;
+    };
+    "XF86MonBrightnessUp" = {
+      action = "spawn noctalia msg brightness-up";
+      repeat = true;
+    };
+    "XF86MonBrightnessDown" = {
+      action = "spawn noctalia msg brightness-down";
+      repeat = true;
+    };
+    "XF86AudioPlay" = {
+      action = "spawn noctalia msg media toggle";
+      repeat = false;
+    };
+    "XF86AudioStop" = {
+      action = "spawn noctalia msg media stop";
+      repeat = false;
+    };
+    "XF86AudioPrev" = {
+      action = "spawn noctalia msg media previous";
+      repeat = false;
+    };
+    "XF86AudioNext" = {
+      action = "spawn noctalia msg media next";
+      repeat = false;
+    };
+  };
+  # A display section keyed by the connector keeps the panel configuration
+  # stable regardless of how the EDID identity is spelled by the compositor.
+  settings = {
+    general = {
+      mod_key = "Super";
+      xwayland = true;
+      xwayland_native_resolution = true;
+      xwayland_primary_output = display.name;
+      show_cheatsheet = false;
+    };
+    output.${display.name} = {
+      mode = "${toString display.width}x${toString display.height}@${toString (builtins.floor display.refresh)}";
+      position = [
+        0
+        0
+      ];
+      inherit (display) scale;
+      focus_at_startup = true;
+      vrr = "disabled";
+      hdr = "off";
+    };
+    layout = {
+      mode = "scrolling";
+      gap = 12;
+      extent_presets = [
+        0.5
+        0.8
+        1.0
+      ];
+    };
+    appearance = {
+      prefer_no_csd = true;
+      border_width = 2;
+      corner_radius = 18;
+      drag_opacity = 0.75;
+      opaque_fullscreen = true;
+      blur = {
+        enabled = true;
+        passes = 2;
+        radius = 7;
+      };
+      shadow = {
+        enabled = true;
+        softness = 24;
+        offset_x = 0;
+        offset_y = 8;
+      };
+    };
+    colors = colors // {
+      border = {
+        focused = alpha palette.blue "FF";
+        unfocused = alpha palette.border "FF";
+        outer = alpha palette.deep "FF";
+      };
+      overview = {
+        background_tint = alpha palette.black "30";
+        workspace_background = alpha palette.black "44";
+        badge = alpha palette.blue "FF";
+      };
+    };
+    inherit keybinds;
+    input = {
+      keyboard = {
+        layout = "us";
+        numlock_toggle = true;
+      };
+      touchpad = {
+        tap = true;
+        natural_scroll = true;
+        disable_while_typing = true;
+      };
+    };
+    # Noctalia portals, shell and scratch tools are layer-shell/regular
+    # clients; float the Luciole chooser like the Mango rule does.
+    window_rule = [
+      {
+        match.app_id = "^dev[.]noctalia[.]luciole-chooser$";
+        default_floating = true;
+      }
+    ];
+  };
+in
+{
+  xdg.configFile."umbriel/config.toml".source = toml.generate "umbriel-config.toml" settings;
+}
