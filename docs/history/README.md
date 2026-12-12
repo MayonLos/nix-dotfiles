@@ -178,6 +178,8 @@ git show history-archive-2026-11-06 --stat -- docs/history   # 列出全部原�
 
 | 2026-12-12 | 修复首轮 OpenCode 接入的版本不匹配（用户截图：`opencode --port` 打印 help 后退出 1）。nixpkgs 26.11 的 opencode-nvim 1.0.2 面向 OpenCode v1 的 `--port` server，而 nixpkgs 的 `opencode` CLI 已是 v2.3.0（后台 daemon；`--port` 只属于 `opencode serve`），两者无法连接。处理：`plugins.nix` 将 opencode-nvim 覆盖到上游 main `4851ae5`（2026-10-30，支持 v2 daemon）并登记到 `patches/README.md`；`features/opencode.lua` 改为在 Snacks 终端运行 `opencode`（不再追加 `--port`），由 CLI 启动/附着 daemon、插件自动发现；README/neovim/current-state/apps 文档同步。验证：wrapper 重建、11 个 neovim checks + 聚合、docs/treefmt/statix/deadnix 全过；隔离 HOME 中启动 v2 daemon 后，`opencode.server.discovery` 成功发现 `http://127.0.0.1:...` server；toplevel `/nix/store/2al6jm8scl1iyqmmxcwyl6psjh6jrikd-nixos-system-nixos-btw-26.11.20261208.4d32be5`，switch+boot 到 generation 122；实机确认 wrapper 内 `opencode v2.3.0`、插件可加载、`␣ao`=Ask OpenCode。 | 构建 + 应用 |
 
+| 2026-12-12 | 参考 devaslife（craftzdog）公开 dotfiles/频道做一轮 Neovim 体验对照。其当前配置使用 `vim.pack` + mason/treesitter-autoinstall、Solarized Osaka + 透明背景、blink.cmp、lualine/incline/tiny-cmdline、snacks、herdr；与仓库的 Nix 锁定、原生补全、One Dark 单画布架构不兼容的部分不照搬。采纳其面向 AI 工作流的实用小功能：`␣yf`/`␣yp` 复制相对/绝对路径 `#L行号`、可视 `␣yc` 复制带 filename+line 的 Markdown 代码块，`␣bD` 删除所有不可见且未修改的缓冲；新增 which-key Yank 组，keymap fixture/keymap_discovery/selfcheck_actions/docs/keymap 同步。验证：16 个 checks 全过、`nix flake check --no-build` 通过；toplevel `/nix/store/q3py1klrgnyczxzsncdy96z5q9jinr29-nixos-system-nixos-btw-26.11.20261208.4d32be5`，switch+boot 到 generation 123；实机确认新映射存在。未采纳项及原因：vim.pack/mason/treesitter-autoinstall 违反运行时零下载；Solarized Osaka/透明背景需改系统 palette/视觉契约；blink.cmp 与已测试的原生补全契约冲突；lualine/incline/tiny-cmdline 与现有 heirline/ui2 职责重叠；herdr 暂不引入（tmux + Snacks 终端已覆盖）。 | 构建 + 应用 |
+
 ## 被取代的规范全文
 
 | 日期 | 内容 | 原文件 |

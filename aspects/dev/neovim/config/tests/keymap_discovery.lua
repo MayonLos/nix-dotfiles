@@ -124,6 +124,7 @@ local expected_groups = {
 	List = true,
 	Multicursor = true,
 	Buffers = true,
+	Yank = true,
 	Quit = true,
 	Notes = true,
 	Code = true,
@@ -173,6 +174,7 @@ local action_verbs = {
 	Accept = true,
 	Add = true,
 	Ask = true,
+	Copy = true,
 	Apply = true,
 	Browse = true,
 	Build = true,
@@ -371,7 +373,7 @@ assert(
 
 vim.api.nvim_buf_delete(buf, { force = true })
 print(
-	("Keymap discovery passed: %d described mappings, 15 groups, discovery action, free leader prefixes, no virtual duplicates"):format(
+	("Keymap discovery passed: %d described mappings, 16 groups, discovery action, free leader prefixes, no virtual duplicates"):format(
 		keymaps
 	)
 )

@@ -150,6 +150,11 @@
     "mode": "n"
   },
   {
+    "desc": "Delete Hidden Buffers",
+    "lhs": " bD",
+    "mode": "n"
+  },
+  {
     "desc": "Close Buffer",
     "lhs": " bd",
     "mode": "n"
@@ -532,6 +537,16 @@
   {
     "desc": "Toggle Workspace Diagnostics",
     "lhs": " xx",
+    "mode": "n"
+  },
+  {
+    "desc": "Copy Relative Path",
+    "lhs": " yf",
+    "mode": "n"
+  },
+  {
+    "desc": "Copy Absolute Path",
+    "lhs": " yp",
     "mode": "n"
   },
   {
@@ -1105,6 +1120,11 @@
     "mode": "v"
   },
   {
+    "desc": "Copy Code Block",
+    "lhs": " yc",
+    "mode": "v"
+  },
+  {
     "desc": ":help v_#-default",
     "lhs": "#",
     "mode": "v"
@@ -1332,6 +1352,11 @@
   {
     "desc": "Clear Multicursors",
     "lhs": " mc",
+    "mode": "x"
+  },
+  {
+    "desc": "Copy Code Block",
+    "lhs": " yc",
     "mode": "x"
   },
   {

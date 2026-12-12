@@ -182,6 +182,7 @@ local function safe_map(map)
 		"remote",
 		"assistant",
 		"opencode",
+		"copy",
 		"copilot",
 		"deepseek",
 		"claude",

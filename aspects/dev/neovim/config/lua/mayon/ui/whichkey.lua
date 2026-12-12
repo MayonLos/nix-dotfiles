@@ -37,6 +37,7 @@ local groups = {
 	{ "<leader>m", "Multicursor", "󰗧", { "n", "x" } },
 	{ "<leader>c", "Code", "󰅩" },
 	{ "<leader>b", "Buffers", "󰈙" },
+	{ "<leader>y", "Yank", "󰆏" },
 	{ "<leader>q", "Quit", "󰗼" },
 	{ "<leader>n", "Notes", "󰎞" },
 }
