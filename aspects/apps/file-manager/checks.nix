@@ -22,7 +22,7 @@ let
     ${home.home.activation.seedThunarPreferences.data}
   '';
   mimeDefaults = home.xdg.mimeApps.defaultApplications or { };
-  serviceFile = "${fileManager.thunarWithPlugins}/share/dbus-1/services/org.freedesktop.FileManager1.service";
+  inherit (pkgs) luciole;
   archivePlugin = builtins.head fileManager.plugins;
 in
 assert !(builtins.elem fileManager.thunarWithPlugins home.home.packages);
@@ -100,7 +100,7 @@ assert cliLazygit.outPath != pkgs.lazygit.outPath;
         PY
 
         test '${builtins.head mimeDefaults."application/pdf"}' = 'org.pwmt.zathura-pdf-mupdf.desktop'
-        test '${builtins.head mimeDefaults."inode/directory"}' = 'thunar.desktop'
+        test '${builtins.head mimeDefaults."inode/directory"}' = 'dev.noctalia.luciole.desktop'
         ! printf '%s\n' '${builtins.toJSON mimeDefaults}' | grep -qi okular
 
         fixture="$TMPDIR/templates-home"
@@ -164,6 +164,16 @@ assert cliLazygit.outPath != pkgs.lazygit.outPath;
         touch "$out"
       '';
 
+  file-manager-luciole = pkgs.runCommand "file-manager-luciole-check" { } ''
+    test -x ${pkgs.luciole}/bin/luciole
+    test -f ${pkgs.luciole}/share/applications/dev.noctalia.luciole.desktop
+    test -f ${pkgs.luciole}/share/xdg-desktop-portal/portals/luciole.portal
+    grep -F 'Exec=' ${pkgs.luciole}/share/applications/dev.noctalia.luciole.desktop
+    grep -F 'DBusName=org.freedesktop.impl.portal.desktop.luciole' \
+      ${pkgs.luciole}/share/xdg-desktop-portal/portals/luciole.portal
+    touch "$out"
+  '';
+
   file-manager-dbus = pkgs.runCommand "file-manager-dbus-check" { } ''
     test -x ${fileManager.thunarWithPlugins}/bin/Thunar
     test -x ${fileManager.thunarWithPlugins}/bin/thunar-settings
@@ -175,9 +185,12 @@ assert cliLazygit.outPath != pkgs.lazygit.outPath;
       grep -F 'export LC_MESSAGES="zh_CN.UTF-8"' ${fileManager.thunarWithPlugins}/bin/$app
       ! grep -F 'LC_ALL=' ${fileManager.thunarWithPlugins}/bin/$app
     done
-    grep -Fx 'Name=org.freedesktop.FileManager1' ${serviceFile}
-    grep -Fx 'Exec=${fileManager.thunarWithPlugins}/bin/Thunar --gapplication-service' ${serviceFile}
-    grep -Fx 'SystemdService=thunar.service' ${serviceFile}
+    test ! -e ${fileManager.thunarWithPlugins}/share/dbus-1/services/org.xfce.Thunar.FileManager1.service
+    test -e ${fileManager.thunarWithPlugins}/share/dbus-1/services/org.xfce.FileManager.service
+    grep -Fx 'Name=org.freedesktop.FileManager1' \
+      ${luciole}/share/dbus-1/services/dev.noctalia.luciole.FileManager1.service
+    grep -Fx 'Exec=${luciole}/bin/luciole --file-manager-service' \
+      ${luciole}/share/dbus-1/services/dev.noctalia.luciole.FileManager1.service
     grep -Fx 'ExecStart=${fileManager.thunarWithPlugins}/bin/Thunar --daemon' \
       ${fileManager.thunarWithPlugins}/lib/systemd/user/thunar.service
     test -f ${archivePlugin}/libexec/thunar-archive-plugin/file-roller.tap

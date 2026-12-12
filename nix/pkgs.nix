@@ -104,6 +104,10 @@
             });
           })
           (final: _: {
+            # Noctalia's native Wayland file manager. The flake input follows
+            # this host's nixpkgs (see flake.nix), so this is a source build
+            # against the same glibc/EGL/GTK stack, not a second package set.
+            luciole = inputs.luciole.packages.${system}.default;
             # Local programs have a separate public entry; local remains upstream aliases.
             bilitui = import ../packages/bilitui { pkgs = final; };
             mayonTui = import ../packages/mayon-tui { pkgs = final; };

@@ -13,10 +13,12 @@ in
     config.mango = {
       # Mango already routes capture through wlr; it does not implement the
       # Mutter ScreenCast interface used by GNOME. Keep only additional keys.
-      # The locked GNOME backend delegates FileChooser to Nautilus. This
-      # desktop uses Thunar, so GTK is the functioning chooser without adding
-      # a second FileManager1 owner. GTK 3 cannot match fractional output DPI.
-      "org.freedesktop.impl.portal.FileChooser" = "gtk";
+      # The Noctalia family file manager (Luciole) serves the FileChooser
+      # portal; GTK remains the fallback.
+      "org.freedesktop.impl.portal.FileChooser" = [
+        "luciole"
+        "gtk"
+      ];
       "org.freedesktop.impl.portal.Settings" = "gtk";
       "org.freedesktop.impl.portal.OpenURI" = "gtk";
     };

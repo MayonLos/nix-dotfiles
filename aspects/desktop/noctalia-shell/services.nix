@@ -5,9 +5,7 @@
   ...
 }:
 let
-  targets = [
-    "mango-session.target"
-  ];
+  targets = config.nixDotfiles.graphicalSessionTargets;
   noctalia = "${pkgs.noctalia}/bin/noctalia";
   polkitAgent = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
   clipboardBridge = import ./clipboard-bridge.nix { inherit pkgs; };

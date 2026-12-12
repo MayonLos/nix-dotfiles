@@ -52,7 +52,7 @@ let
 
     # Native transients / X11 modal, splash, utility types already float.
     # These standalone portal windows have no reliable transient parent.
-    "${dialog},app_id:^(xdg-desktop-portal-(gtk|gnome)|org[.]gtk[.]GtkFileChooserDialog)$"
+    "${dialog},app_id:^(xdg-desktop-portal-(gtk|gnome)|org[.]gtk[.]GtkFileChooserDialog|dev[.]noctalia[.]luciole-chooser)$"
     # Keep authentication prompts small while leaving their focus behavior native.
     "${compact},app_id:^(polkit-gnome-authentication-agent-1|lxqt-policykit-agent|org[.]kde[.]polkit-kde-authentication-agent-1|pinentry.*)$"
 

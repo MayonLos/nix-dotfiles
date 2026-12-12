@@ -2,6 +2,7 @@
   den.aspects = {
     personal-desktop.includes = with den.aspects; [
       interactive-session
+      umbriel-session
       terminal
       keys-mayon
       default-tools

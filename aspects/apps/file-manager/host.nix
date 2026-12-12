@@ -9,11 +9,25 @@ in
 {
   # The locked programs.thunar module has no package option. Reproduce its
   # four registrations for the same tailored package used by HM and D-Bus.
-  environment.systemPackages = [ fileManager.thunarWithPlugins ];
+  environment.systemPackages = [
+    fileManager.thunarWithPlugins
+    pkgs.luciole
+  ];
   services.dbus.packages = [ fileManager.thunarWithPlugins ];
   systemd.packages = [ fileManager.thunarWithPlugins ];
   programs.xfconf.enable = true;
   programs.dconf.enable = true;
+
+  # Luciole provides the FileChooser portal backend. The Mango session's
+  # preference is declared in the Mango portal module; keep GTK as fallback
+  # and prepare the same preference for the Umbriel session.
+  xdg.portal = {
+    extraPortals = [ pkgs.luciole ];
+    config.umbriel."org.freedesktop.impl.portal.FileChooser" = [
+      "luciole"
+      "gtk"
+    ];
+  };
 
   services = {
     # GVfs pulls in udisks2 itself; Tumbler is the thumbnailer.

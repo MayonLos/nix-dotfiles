@@ -153,7 +153,6 @@ in
         forbidden = {
             "mangobar", "mako", "swayosd", "fuzzel", "swaylock",
             "sweetbgd", "matuwall", "cliphist", "cliphist-tui", "wl-clip-persist",
-            "umbriel", "luciole",
         }
         leftovers = forbidden.intersection(data["packageNames"])
         want(not leftovers, f"removed shell packages are still installed: {sorted(leftovers)}")

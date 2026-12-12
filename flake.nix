@@ -64,6 +64,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Noctalia's file manager. The flake's package recipe is pure source; it
+    # follows this repository's nixpkgs so the binary links the same glibc,
+    # Mesa/EGL and GTK stack as the rest of the host. Only the source tree is
+    # taken from upstream (pinned tag, no separate nixpkgs evaluation).
+    luciole = {
+      url = "github:noctalia-dev/luciole/v1.1.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Formatter tooling follows stable; no separate package instance.
     treefmt-nix = {
       url = "github:numtide/treefmt-nix";

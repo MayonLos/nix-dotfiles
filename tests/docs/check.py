@@ -26,8 +26,6 @@ REMOVED_COMPONENTS = [
     "swayidle",
     "cliphist",
     "wl-clip-persist",
-    "umbriel",
-    "luciole",
     "wetypex",
 ]
 REMOVAL_WORDS = (

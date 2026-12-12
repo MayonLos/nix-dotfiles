@@ -11,6 +11,7 @@
           ./preferences.nix
         ];
         home.packages = [
+          pkgs.luciole
           pkgs.file-roller
           pkgs.meld
         ];

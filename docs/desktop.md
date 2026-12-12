@@ -1,13 +1,13 @@
 ---
 summary: Mango 会话与共享 Noctalia shell 的桌面组成、服务与外观分工
 read_when: 修改顶栏、通知、OSD、壁纸、锁屏、启动器、窗口规则、会话选择或应用主题接线
-code: [aspects/desktop/mango-session, aspects/desktop/noctalia-shell, aspects/desktop/noctalia-benchmark, aspects/desktop/session-support, aspects/desktop/greeter]
-checks: [desktop-composition, mango-blur-sampling, unified-noctalia-session, greeter-tech, gtk-qt-theme, hideclients-plugin, noctalia-config-schema, clipboard-bridge]
+code: [aspects/desktop/mango-session, aspects/desktop/umbriel-session, aspects/desktop/noctalia-shell, aspects/desktop/noctalia-benchmark, aspects/desktop/session-support, aspects/desktop/greeter]
+checks: [desktop-composition, umbriel-session, mango-blur-sampling, unified-noctalia-session, greeter-tech, gtk-qt-theme, hideclients-plugin, noctalia-config-schema, clipboard-bridge]
 ---
 
 # 桌面
 
-登录器（greetd + Noctalia Greeter，默认；可切回 gtkgreet）只列出一个 **Mango** 会话（Umbriel 实验会话已于 2026-11-27 删除）。Mango 使用 Noctalia v5 shell 和同一套 input method / GTK / Qt 会话支持；合成器只负责窗口管理、键位和窗口规则。参数值见 [visual.md](visual.md)，按键见 [keymap.md](keymap.md)，文件归属见 [config-ownership.md](config-ownership.md)。
+登录器（greetd + Noctalia Greeter，默认；可切回 gtkgreet）列出 **Mango**（默认）与 **Umbriel**（Noctalia 家族实验会话）两个 Wayland 会话。两者共用 Noctalia v5 shell 和同一套 input method / GTK / Qt 会话支持；Mango 仍负责现有键位、窗口规则与 mmsg 集成，Umbriel 先以包装器默认配置提供另一条可登录路径。参数值见 [visual.md](visual.md)，按键见 [keymap.md](keymap.md)，文件归属见 [config-ownership.md](config-ownership.md)。
 
 ## 共享 Shell（Noctalia）
 
@@ -20,13 +20,14 @@ checks: [desktop-composition, mango-blur-sampling, unified-noctalia-session, gre
 ## 会话
 
 - **Mango**：默认会话，保留 mark-shot 的 Mango 窗口识别与拖拽吸附（`mmsg`）。`mango.nix` 负责配置、键位和窗口规则；`screenshot.nix` 只有 mark-shot 与 OCR，全屏截图走 Noctalia。窗口规则见 `mango/window-rules.nix`（文件选择、设置、确认、进度窗按比例居中；聊天/IDE/办公继续平铺；只有可区分标题的子窗浮动；QQ/微信登录与主窗用 `Super+Space` 手动浮动）。超级键（Super+Shift+...）与 Mango 的 tag/scratchpad 语义保留。
-- **登录选择**：greeter 只显示 store 路径列表，Mango 为默认项；会话身份变量（`XDG_CURRENT_DESKTOP`/`XDG_SESSION_DESKTOP`）由登录脚本导出。
+- **Umbriel**：Noctalia 家族合成器（nixpkgs 26.11 `programs.umbriel`，wlroots + SceneFX），作为额外 display-manager session 注册；使用上游打包 `config.toml`，键位/窗口规则尚未移植，Xwayland 懒启动；portal 由 `xdg-desktop-portal-umbriel` 提供。它不改变 Mango 默认会话，也不取代 Mango 键位契约，属于评估路径。
+- **登录选择**：Noctalia Greeter 从 `share/wayland-sessions` 列出 Mango 与 Umbriel，Mango 为默认项；会话身份变量由各自登录脚本导出。
 
 ## 服务
 
 Mango 在启动 session target 前把 `WAYLAND_DISPLAY`/`XDG_SESSION_TYPE` 导入 systemd user manager，因此同一套 unit 在会话里可用：
 
-- `noctalia.service`（`Type=notify`）、`polkit-gnome-authentication-agent-1.service`、`clipboard-bridge.service` 由 `mango-session.target` `WantedBy`；三者都 `After`/`PartOf` 该 target，因此要等 Mango 把 `WAYLAND_DISPLAY`/`MANGO_INSTANCE_SIGNATURE` 导入 user manager 才开始，并随会话一起停止。Noctalia 在配置文件变化时由 `X-Restart-Triggers` 触发重启。
+- `noctalia.service`（`Type=notify`）、`polkit-gnome-authentication-agent-1.service`、`clipboard-bridge.service` 由 `nixDotfiles.graphicalSessionTargets` 列表里的 target（当前为 `mango-session.target` 与 `graphical-session.target`）`WantedBy`；三者都 `After`/`PartOf` 这些 target，因此在 Mango 会话等 Mango 导入 `WAYLAND_DISPLAY`/`MANGO_INSTANCE_SIGNATURE` 后启动，在 Umbriel 会话则跟随其 systemd session target，并随会话一起停止。Noctalia 在配置文件变化时由 `X-Restart-Triggers` 触发重启。
 - `clipboard-bridge.service` 只在 `WAYLAND_DISPLAY` 存在时启动（`ExecCondition`），异常退出才重启；载荷临时文件放在 `$XDG_RUNTIME_DIR/clipboard-bridge/`，启动时清理上次残留，不再往 `/tmp` 写剪贴板内容。
 - `desktop-benchmark.service` 在登录后 90s/300s 写 idle 快照到 `~/.local/state/noctalia-bench/`，用于跨 generation 比较（`Type=exec`，不阻塞 HM activation）。快照带 `/proc/stat` 的 fork/ctxt/intr 累计值与关键进程的 CPU/上下文切换累计值，两次快照相减即 210 s 空闲窗口内的实际触发率；`--snapshot-once` 可手动取一次样本。
 - fcitx5、GTK/Qt、X resources 由 `graphical-session-support` 挂到 Mango target。

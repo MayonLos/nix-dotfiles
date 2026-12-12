@@ -33,7 +33,8 @@ checks: []
 | 微信 Linux | 已替换 UOS | 使用 26.11 stable 官方版 4.1.13.29；按锁定 AppImage/FHS wrapper 保留官方后端探测，登录、中文输入及剪贴板待实机回归。旧数据保留。 |
 | Vesktop | 已替换 Discord；已接入 One Dark | 用户确认使用系统 Vencord；锁定包包含 PipeWire/venmic，Wayland wrapper 跟随会话环境。One Dark 通过 Vencord QuickCSS 的受管标记块注入（`aspects/apps/communication/vesktop.nix`，仅写已有 `~/.config/vesktop/settings/quickCss.css`，尊重显式 `useQuickCss: false`，不创建 profile、不改 `settings.json`）；Discord 新版 token 仍随上游变化，未映射的 token 保留 Discord 深色默认值。实际音频与屏幕分享仍待验证，Discord 数据保留。 |
 | 原生 mayon-clash | 保留 | Mihomo service + TUN 覆盖整机应用，TUI 管理订阅、节点和设置。 |
-| Thunar | 保留；已补 One Dark 紧凑界面 | GUI 拖放、GVFS、缩略图及自定义菜单有独立价值；`finder.css` 统一 34px 工具栏/28px 按钮、13px 行、侧栏蓝色左标记选中、紧凑表头/状态栏与更细滚动条。换 Dolphin 要迁移菜单、快捷键、终端及 MIME，未发现足够收益。 |
+| Luciole | 保留（默认 GUI 文件管理器） | Noctalia 家族的原生 Wayland 文件管理器（C++23/OpenGL ES，无 Qt/GTK），负责默认 `inode/directory` 与 portal Open/Save 对话框；大目录性能、grid/list/Miller、tabs/split、归档、SFTP/SMB/WebDAV 与预览。由 nixpkgs 26.11 按源码构建，跟随本仓库 nixpkgs。 |
+| Thunar | 保留为次级/FileManager1 回退；已补 One Dark 紧凑界面 | GUI 拖放、GVFS、缩略图及自定义菜单有独立价值；`finder.css` 统一 34px 工具栏/28px 按钮、13px 行、侧栏蓝色左标记选中、紧凑表头/状态栏与更细滚动条。换 Dolphin 要迁移菜单、快捷键、终端及 MIME，未发现足够收益。 |
 | Yazi | 保留 | 终端文件管理、Git/文档预览和 Kitty 图像与 Thunar 互补。换 lf/ranger 要重写插件与预览，不是现成精简。 |
 | Swayimg | 保留，已迁移到 5.7 Lua 配置 | nixpkgs 26.11 提供 **5.7**，配置由 Home Manager `programs.swayimg.initLua` 写入 `~/.config/swayimg/init.lua`；保留 One Dark 背景/字体、gallery 缩略图、信息浮层、旋转/缩放键位，以及经单引号转义后调用 trash/copy/GIMP helper 的删除与外部动作。 |
 | mpv | 保留，One Dark uosc 深化 | 现有 Anime4K、Vulkan、NVDEC、字幕和播放脚本值得保留；uosc 菜单/悬停栏改为 surface 浮层（1px 中性描边、10px 圆角），面板底色与选中标记来自 palette。更有价值的是按内容/电池状态使用不同播放 profile，避免始终启用高成本 shader；收益需实测。 |

@@ -1,6 +1,6 @@
 # File manager
 
-Installs File Roller and Meld for the selected user and host-wide Thunar, GVfs, thumbnailing, archive and volume plugins. File Roller backs the Thunar archive actions; Meld is available as the GUI file/directory comparison tool and does not declare a custom action or MIME default. It needs the normal package set; host support is routed through `file-manager-host-support`. `packages.nix` is the single private package factory. No other feature should import its implementation files.
+Installs the Noctalia-native Luciole file manager as the default GUI file manager and FileChooser portal, while keeping the tailored Thunar, its actions and templates as the secondary/FileManager1 fallback; File Roller and Meld are installed for the selected user. Host-wide Thunar, GVfs, thumbnailing, archive and volume plugins remain. File Roller backs the Thunar archive actions; Meld is available as the GUI file/directory comparison tool and does not declare a custom action or MIME default. It needs the normal package set; host support is routed through `file-manager-host-support`. `packages.nix` is the single private package factory. No other feature should import its implementation files.
 
 ## Finder shell and preference ownership
 

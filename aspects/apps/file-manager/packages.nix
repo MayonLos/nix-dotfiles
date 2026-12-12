@@ -60,10 +60,11 @@ let
                         rm "$out/lib/thunarx-3/thunar-wallpaper-plugin.la"
                       fi
 
-                      # Publish the canonical bus filename once from the host package.
+                      # Luciole owns org.freedesktop.FileManager1 now. Remove
+                      # Thunar's duplicate claim; its org.xfce.* services stay.
                       service_dir="$out/share/dbus-1/services"
-                      mv "$service_dir/org.xfce.Thunar.FileManager1.service" \
-                        "$service_dir/org.freedesktop.FileManager1.service"
+                      rm "$service_dir/org.xfce.Thunar.FileManager1.service"
+                      test -f "$service_dir/org.xfce.FileManager.service"
 
                       # Keep Thunar's UI and UCA action labels in Chinese without changing
                       # the session locale globally. The UCA parser matches xml:lang with

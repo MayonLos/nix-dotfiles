@@ -38,8 +38,8 @@ in
             desktopId = "firefox.desktop";
           };
           fileManager = {
-            argv = [ "thunar" ];
-            desktopId = "thunar.desktop";
+            argv = [ "luciole" ];
+            desktopId = "dev.noctalia.luciole.desktop";
           };
           guiTextEditor = "code.desktop";
         };

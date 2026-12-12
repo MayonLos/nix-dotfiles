@@ -27,6 +27,7 @@ _: {
     ./desktop/mango-session
     ./desktop/greeter
     ./desktop/noctalia-shell
+    ./desktop/umbriel-session
     ./desktop/noctalia-benchmark
     ./dev/embedded
     ./dev/ai-agents

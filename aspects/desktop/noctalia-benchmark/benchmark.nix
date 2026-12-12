@@ -1,8 +1,6 @@
-{ pkgs, ... }:
+{ pkgs, config, ... }:
 let
-  targets = [
-    "mango-session.target"
-  ];
+  targets = config.nixDotfiles.graphicalSessionTargets;
   benchmark = import ./package.nix { inherit pkgs; };
 in
 {

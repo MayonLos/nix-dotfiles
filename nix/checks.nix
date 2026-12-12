@@ -36,6 +36,7 @@
         ../aspects/desktop/mango-session/checks.nix
         ../aspects/desktop/greeter/checks.nix
         ../aspects/desktop/session-support/checks.nix
+        ../aspects/desktop/umbriel-session/checks.nix
         ../aspects/dev/embedded/checks.nix
         ../aspects/dev/containers/checks.nix
         ../aspects/dev/neovim/checks.nix

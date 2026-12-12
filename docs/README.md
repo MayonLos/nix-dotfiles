@@ -50,4 +50,4 @@ checks: [docs]
 4. 只写现行事实，不写“本轮”“尚未应用”这类随时间失效的状态；过程和结论按月追加到 `docs/history/README.md`，长篇原文写进提交说明。
 5. 能从源码查到的数值，写明源码位置，并以源码为准。
 6. 一个事实只写一处，其他地方放链接。
-7. 现行文档不得把已移除的组件写成当前实现：`mangobar`、`mako`、`swayosd`、`fuzzel`、`sweetbg`、`Matuwall`、`swaylock`、`swayidle`、`cliphist`、`wl-clip-persist`、Umbriel、Luciole、WeTypeX 只在明确说明“已移除/已删除/不再使用”的同一句或 `docs/history/` 里出现。
+7. 现行文档不得把已移除的组件写成当前实现：`mangobar`、`mako`、`swayosd`、`fuzzel`、`sweetbg`、`Matuwall`、`swaylock`、`swayidle`、`cliphist`、`wl-clip-persist`、WeTypeX 只在明确说明“已移除/已删除/不再使用”的同一句或 `docs/history/` 里出现。
