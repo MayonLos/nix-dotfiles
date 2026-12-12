@@ -24,6 +24,7 @@ checks: [docs]
 | 改颜色、字体、尺寸、透明度 | [visual](visual.md) | `aspects/appearance/appearance/onedark.nix` | `palette-contrast`、`palette-invariants`、`gtk-qt-theme` |
 | 改顶栏、面板、通知、OSD、窗口规则 | [desktop](desktop.md) | `aspects/desktop/noctalia-shell`、`aspects/desktop/mango-session` | `desktop-composition`、`unified-noctalia-session`、`noctalia-config-schema`、`hideclients-plugin` |
 | 改 Neovim | [neovim](neovim.md)、[keymap](keymap.md) | `aspects/dev/neovim` | `neovim` |
+| 重构、审阅 Neovim 现状 | [neovim-current-state](neovim-current-state.md)、[neovim](neovim.md) | `aspects/dev/neovim` | `neovim` |
 | 改 shell、别名、tmux、yazi、终端外观 | [shell](../aspects/cli/shell/README.md)、[terminal](../aspects/cli/terminal/README.md) | `aspects/cli` | `command-line-runtime` |
 | 增删软件 | [apps](apps.md) | `aspects/apps` | 各 feature `checks.nix` |
 | Obsidian 主题与笔记库 | [obsidian](obsidian.md) | `aspects/apps/documents` | `documents-visual-config` |
