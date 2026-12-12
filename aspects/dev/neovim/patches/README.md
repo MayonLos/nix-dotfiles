@@ -17,6 +17,7 @@ never use `:Lazy`, `:TSInstall` or any runtime git/network install.
 | 7 | Rainbow-delimiters `health.lua` `--replace-fail` | health early return with no custom config | upstream returns before any report; Neovim treats an empty healthcheck report as a hard ERROR (verified again on 0.13), so the patch emits the default-config OK line | `--replace-fail` | build + `neovim-health` |
 | 8 | CodeCompanion `dependencies = [ plenary-nvim ]` | plugin dependency graph | keep the runtime graph on the editor's stable LuaJIT/Plenary instead of introducing a second LuaJIT | nixpkgs override; build | `tests/ai.lua` (`neovim-completion`) |
 | 9 | CodeCompanion-history `dependencies = [ plenary-nvim ]` + `doCheck = false` | plugin dependency graph and check | same single-Plenary rule; the upstream check does not apply to this wrapper | nixpkgs override; build | `tests/ai.lua` (`neovim-completion`) |
+| 10 | `opencode-nvim` source override to upstream main `4851ae5` | plugin release | nixpkgs 1.0.2 targets OpenCode v1 and starts `opencode --port`; nixpkgs ships the v2.3.0 daemon CLI, so the pinned pair cannot connect. Main supports the v2 daemon API | nixpkgs override; build + plugin health | `neovim-health`; drop when nixpkgs packages a v2-compatible release |
 
 Related non-patch pins:
 

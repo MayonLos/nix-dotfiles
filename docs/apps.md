@@ -134,7 +134,7 @@ checks: []
 | Claude Code | 用户于 2026-11-15 决定删除 | `claude`、`claude-agent-acp`、状态栏脚本、`NVIM_CLAUDE_ACP` 与 Neovim 的 Claude 面板已从配置移除。 |
 | Grok Build | 用户于 2026-12-02 决定删除 | 包与文档已移除；用户数据 `~/.grok` 保留（约 709 MB，确认后可删）。 |
 | Google Antigravity | 保留 | `pkgs.local.antigravity-hub` 提供桌面命令 `antigravity`，`pkgs.local.antigravity-cli` 提供命令 `agy`。两者都是 `llm-agents` 的原始 derivation，登录态不进 Nix。 |
-| OpenCode | 保留（2026-12-12 按用户要求恢复，仅 Neovim 集成） | Neovim 安装 `opencode.nvim`；nixpkgs 的插件 override 自带 `opencode`/`lsof`/`curl` runtimeDeps，wrapper 自动把它们放进编辑器 PATH，因此不单独安装用户级 `opencode` CLI。插件按需启动 `opencode --port` 的本地 server；登录和 provider 凭据留在 CLI 自己的用户状态，不写入 Nix。旧的 CodeCompanion CLI 兼容入口不恢复。 |
+| OpenCode | 保留（2026-12-12 按用户要求恢复，仅 Neovim 集成） | Neovim 安装 `opencode.nvim`；nixpkgs 的插件 override 自带 `opencode`/`lsof`/`curl` runtimeDeps，wrapper 自动把它们放进编辑器 PATH，因此不单独安装用户级 `opencode` CLI。插件在 Snacks 终端打开 `opencode`（v2 CLI 自行启动/附着后台 daemon）；nixpkgs 的 1.0.2 插件面向旧 v1 `--port` server，因此配置覆盖到上游 main 的 v2 支持版本，兼容版本进入 nixpkgs 后移除。登录和 provider 凭据留在 CLI 自己的用户状态，不写入 Nix。旧的 CodeCompanion CLI 兼容入口不恢复。 |
 | DeepSeek Harness 桌面入口 | 保留为实验性图形入口 | 当前是官方 Web UI + Chromium 应用窗口和私有后端，不是官方 Linux Electron 安装包。预览版变化与自维护包装有成本，不引入同名第三方桌面客户端。 |
 | Grok Bot | 用户于 2026-12-02 决定删除 | 包、`grokbot://`/`sand://` handler 与文档已移除；`~/.config/Grok Bot` 用户数据保留，确认后可删。 |
 | CodeCompanion | 保留 | Nvim 内联/聊天/选区上下文有独立价值；聊天默认 DeepSeek，不再注册 ACP adapter。原生 Lua 配置保留现有历史和快捷键；插件由 `aspects/dev/neovim/plugins.nix` 固定提供。 |

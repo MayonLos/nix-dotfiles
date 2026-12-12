@@ -35,7 +35,7 @@ compat/terminal 分域，`ui/statusline/` 分为 init（安装与事件）、ai�
 300 行时在提交说明中给出理由（`ui/panels/ai.lua` 由原文件原样移动，`ui/statusline/sections.lua`
 是单个 heirline 组件树，进一步拆分只会把状态跨文件传递）。
 
-wrapper 闭包（`nix path-info -S`）为 2 284 852 720 B（2.13 GiB）；`normal` 与 `dev` 共用同一份
+wrapper 闭包（`nix path-info -S`）为 2 284 843 256 B（2.13 GiB）；`normal` 与 `dev` 共用同一份
 config、插件 payload 与 LSP，差异只在主题缓存与 `NVIM_CONFIG_DIR` 的默认值。
 
 构建期做了三件事：复制仓库 `config/`；把 Nix 拥有的数据按第一个消费者拆成
@@ -115,10 +115,13 @@ Minuet 提供 DeepSeek FIM 灰色幽灵文本；Copilot 通过原生 `vim.lsp.in
 inline 建议。三者都只输出幽灵文本，不进入补全菜单；菜单打开时隐藏幽灵文本。原生 LSP
 补全负责普通补全，Tab/Enter 契约见 [keymap.md](keymap.md#neovim-键位)。
 
-OpenCode 由 `opencode.nvim` 接入：AI agents 功能安装的 `opencode` CLI 在首次询问时以
-`opencode --port` 启动本地 server，TUI 放在 Snacks 右侧终端；`␣ao` 询问（`@this` 上下文）、
-`␣aO` 选择 prompt/命令/server、`␣aT` 切换 TUI。登录和 provider 凭据留在 CLI 自己的用户状态，
-Nix 不读取也不保存；它与 CodeCompanion 的 API 聊天/内联审阅、Copilot/Minuet 幽灵文本是独立入口。
+OpenCode 由 `opencode.nvim` 接入：nixpkgs 的插件 runtimeDeps 把 `opencode` CLI 放进 wrapper
+PATH，首次询问时在 Snacks 右侧终端打开 `opencode`（v2 CLI 自动启动/附着后台 daemon，插件发现
+该 daemon），`␣ao` 询问（`@this` 上下文）、`␣aO` 选择 prompt/命令/server、`␣aT` 切换 TUI。
+nixpkgs 26.11 固定的是面向 v1 `--port` server 的 opencode.nvim 1.0.2，与本仓库的 v2.3.0 CLI
+不匹配，因此 `plugins.nix` 覆盖到上游 main（v2 daemon 支持），兼容版本进入 nixpkgs 后移除该覆盖。
+登录和 provider 凭据留在 CLI 自己的用户状态，Nix 不读取也不保存；它与 CodeCompanion 的 API
+聊天/内联审阅、Copilot/Minuet 幽灵文本是独立入口。
 
 CodeCompanion 固定在 20.2.0（26.11 stable 自带该版本），Plenary runtime
 保持 stable；history 扩展保持锁定版本并关闭上游 check。聊天是每次打开时按宽度重算的固定浮窗

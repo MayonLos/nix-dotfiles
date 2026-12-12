@@ -20,7 +20,7 @@ checks: [neovim]
 | 插件根 | **39** 个配置根 = 38 个 manifest root + parser runtime | `plugins.nix`、`checks.nix` 计数断言 |
 | 闭包 payload | **115** 个 = 40 roots + 73 parser/query 资源 + 2 implicit | `checks.nix` 清单断言 |
 | lz.n 可寻址名字 | **42** | `mayon.generated.plugins.dependencyMap` |
-| wrapper 闭包 | 2 284 852 720 B（2.13 GiB） | `nix path-info -S` |
+| wrapper 闭包 | 2 284 843 256 B（2.13 GiB） | `nix path-info -S` |
 | Treesitter | 33 个打包 grammar（`parsers.nix`）+ Neovim runtime 自带 c/lua/markdown/markdown_inline/query | `parsers.nix` |
 | 入口 | 只支持 wrapper；Home Manager 另把 `~/.config/nvim/init.lua` 链到同一 config | `default.nix`、`package.nix` |
 
@@ -129,7 +129,7 @@ Lua 侧 `lua/mayon` 当前 93 个文件、约 11 100 行；`plugins/*.lua` 只�
 | `dial-nvim` 0.5.1 | editing | lazy | 数字/日期/布尔递增；`Ctrl+a/x`、`g` 前缀 |
 | `codecompanion-nvim` 20.2.0 | ai | lazy | DeepSeek 聊天/内联/命令；`:CodeCompanion*`、`␣a*` |
 | `minuet-ai-nvim` 0.10.0 | ai | lazy | DeepSeek FIM 幽灵文本；`:Minuet`/provider 切换 |
-| `opencode-nvim` 1.0.2 | ai | lazy | OpenCode CLI 集成；`␣ao/␣aO/␣aT` |
+| `opencode-nvim`（上游 main `4851ae5` 覆盖） | ai | lazy | OpenCode v2 daemon 集成；`␣ao/␣aO/␣aT` |
 | `codediff-nvim` 4.0.8 | git | lazy | 工作区/文件/历史 diff 审阅；`:CodeDiff`、`␣g*` |
 | `neogit` 3.0.0 | git | lazy | Git 操作 UI；`:Neogit` |
 | `trouble-nvim` 3.7.1 | languages | lazy | 诊断/quickfix/loclist 列表；`:Trouble`、`␣x*` |
@@ -213,9 +213,11 @@ fixture、`tests/keymap_discovery.lua`（描述必须是英文动词开头且 �
   接受保留未保存内容、拒绝还原；`␣gd` 打开 CodeDiff 做工作区审阅。
 - **AI 面板**：`ui/panels/ai.lua`；winbar 只显示当前 adapter/模型与密钥配置状态，无 provider
   tabs；聊天为按宽度重算的浮窗（上限 100 列）。
-- **OpenCode**：AI agents 功能提供 `opencode` CLI；`opencode.nvim` 按需启动 `opencode --port`
-  server，TUI 在 Snacks 右侧终端；`␣ao` 询问、`␣aO` 选择 prompt/命令/server、`␣aT` 切换终端。
-  登录/凭据留在 CLI 用户状态，Nix 不读取；与 CodeCompanion 独立。
+- **OpenCode**：nixpkgs 插件 runtimeDeps 把 `opencode` CLI 注入 wrapper PATH；`opencode.nvim`
+  在 Snacks 右侧终端打开 `opencode`，由 v2 CLI 启动/附着后台 daemon 并发现连接；`␣ao` 询问、
+  `␣aO` 选择 prompt/命令/server、`␣aT` 切换终端。nixpkgs 的 1.0.2 面向 v1 `--port` server，
+  因此 `plugins.nix` 覆盖到上游 main `4851ae5`（v2 支持）；登录/凭据留在 CLI 用户状态，与
+  CodeCompanion 独立。
 
 ## 10. 主题与 UI
 

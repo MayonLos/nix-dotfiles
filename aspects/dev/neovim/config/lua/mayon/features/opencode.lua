@@ -1,10 +1,9 @@
--- OpenCode bridge: the CLI is installed by the AI-agents feature and the
--- plugin talks to an `opencode --port` server. Start/keep that server in a
--- Snacks terminal so the TUI follows the workspace palette and can be shown
--- or hidden without leaving the editor.
+-- OpenCode v2 bridge: the wrapper-provided `opencode` TUI starts/attaches to
+-- the background daemon, and opencode.nvim discovers that daemon. Keep the
+-- terminal in Snacks so it follows the workspace palette and can be toggled.
 local M = {}
 
-local command = "opencode --port"
+local command = "opencode"
 
 local win = {
 	position = "right",

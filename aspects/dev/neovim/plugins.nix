@@ -78,7 +78,19 @@ let
     }
     {
       attr = "opencode-nvim";
-      pkg = vimPlugins.opencode-nvim;
+      # nixpkgs 26.11 pins 1.0.2, which targets OpenCode v1 and starts a server
+      # with `opencode --port`; nixpkgs' opencode CLI is already v2.3.0 with a
+      # daemon API. Upstream main supports v2, so take that revision until a
+      # compatible release is packaged.
+      pkg = vimPlugins.opencode-nvim.overrideAttrs (_old: {
+        version = "0-unstable-2026-10-30";
+        src = pkgs.fetchFromGitHub {
+          owner = "nickjvandyke";
+          repo = "opencode.nvim";
+          rev = "4851ae503585dc5142ad66a98e8952a74e1f7b3a";
+          hash = "sha256-Qhn8hGQ/S6SCV0GxsrS8nAPSq0ndwMNaEYhOw0Mv/Pc=";
+        };
+      });
       group = "ai";
       stage = "lazy";
     }
