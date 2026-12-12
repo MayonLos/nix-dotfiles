@@ -1,7 +1,7 @@
 ---
 summary: One Dark 配色令牌、用色规则、字体和桌面现行尺寸
 read_when: 调整任何界面的颜色、字体、圆角、间距、透明度或动效
-code: [aspects/appearance/appearance/onedark.nix, aspects/desktop/mango-session/mango.nix, aspects/desktop/noctalia-shell/noctalia.nix, aspects/desktop/noctalia-shell/services.nix, aspects/desktop/session-support/gtk.nix, packages/mayon-tui/crates/ui]
+code: [aspects/appearance/appearance/onedark.nix, aspects/desktop/umbriel-session/home.nix, aspects/desktop/noctalia-shell/noctalia.nix, aspects/desktop/noctalia-shell/services.nix, aspects/desktop/session-support/gtk.nix, packages/mayon-tui/crates/ui]
 checks: [palette-contrast, palette-invariants, gtk-qt-theme, unified-noctalia-session, mayon-tui, bilitui]
 ---
 
@@ -55,13 +55,13 @@ checks: [palette-contrast, palette-invariants, gtk-qt-theme, unified-noctalia-se
 
 | 项目 | 值 | 位置 |
 |---|---|---|
-| Mango 边框 / 圆角 | 2 / 18。未聚焦描边用 border，聚焦用 blue。单个平铺窗口和浮动窗口同样保留；只有 monocle 这个整屏堆叠布局去掉边框、圆角和间距 | `mango.nix` |
-| 间距 内 / 外 | 12 / 18。单个平铺窗口同样保留（`smart_gaps = 0`），只有 monocle 去掉间距 | `mango.nix` |
-| 动画 开 / 关 / 移动 / tag / 焦点 | 220 / 180 / 180 / 280 / 120 ms。开合都是 zoom，起止比例 0.92。开窗透明度从 0 到 1，关窗从 1 到 0。工作区切换是横向滑入。焦点时长只插值边框和 dim | `mango.nix` |
-| 非焦点 | 不透明，dim 为 black 的 0x20。浮动窗阴影 size 20、blur 34、下移 11 | `mango.nix` |
-| 顶栏 | Noctalia 高 30、贴顶、全宽、**完全透明极简**：无背景、无胶囊、无描边、无阴影、无圆角、无 blur 区域，壁纸直接透出；左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权，靠颜色层级区分、无下划线）、最小化计数（`hideclients` 插件，eye-off + 数量，muted，0 时隐藏）与窗口标题（沿用 Noctalia `active_window` 的 80/260 px 像素上限，不按字符截断）；右侧托盘、网络、电池、CPU/MEM、取色器（`color_picker`，点击截屏取 `#RRGGBB`；无截屏协议时隐藏）、通知、控制中心与 `%m月%d日 %H:%M` 时钟 | `noctalia-shell/noctalia.nix` |
+| 窗口边框 / 圆角 | 2 / 18。聚焦描边用 blue，未聚焦用 border 派生色；浮动窗口与平铺窗口同一套 | `umbriel-session/home.nix` |
+| 间距 | 12（scrolling 布局的全局 gap） | `umbriel-session/home.nix` |
+| 窗口动效 | 合成器不做开合/移动动画；拖动时窗口 `drag_opacity = 0.75`，全屏不透明。shell/面板动画由 Noctalia 自己绘制并跟随 `palette.reducedMotion` | `umbriel-session/home.nix` |
+| 阴影 / 模糊 | 窗口阴影 softness 24、offset_y 8；客户端窗口模糊 opens 2 passes、radius 7；Noctalia 的 layer 面不发布合成器模糊区域 | `umbriel-session/home.nix` |
+| 顶栏 | Noctalia 高 30、贴顶、全宽、**完全透明极简**：无背景、无胶囊、无描边、无阴影、无圆角、无 blur 区域，壁纸直接透出；左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权，靠颜色层级区分、无下划线）与窗口标题（沿用 Noctalia `active_window` 的 80/260 px 像素上限，不按字符截断）；右侧托盘、网络、电池、CPU/MEM、取色器（`color_picker`，点击截屏取 `#RRGGBB`；无截屏协议时隐藏）、通知、控制中心与 `%m月%d日 %H:%M` 时钟。最小化计数插件随 Mango 会话移除 | `noctalia-shell/noctalia.nix` |
 | 搜索 | Noctalia launcher 面板居中，不画应用图标；`Alt+Space` | `noctalia-shell/noctalia.nix` |
-| 面板 | Noctalia 浮动/附着面板统一 `transparency_mode = "soft"`（Mango 下拿不到 shell 合成器模糊，所以不用 `glass`）：浮动面板底 0.80、卡片 0.88，1 px outline、阴影开启；`corner_radius_scale` 1.0，`shell.shadow` alpha 0.55、向下 | `noctalia-shell/noctalia.nix` |
+| 面板 | Noctalia 浮动/附着面板统一 `transparency_mode = "soft"`（会话合成器不提供 shell 模糊，所以不用 `glass`）：浮动面板底 0.80、卡片 0.88，1 px outline、阴影开启；`corner_radius_scale` 1.0，`shell.shadow` alpha 0.55、向下 | `noctalia-shell/noctalia.nix` |
 | 通知 | Noctalia 通知卡片：右上、`background_opacity` 0.90、1 px 边框、不显示倒计时进度线（否则整条边框会被强调色覆盖）；可见条数由屏幕空间决定（未设 `max_visible`） | `noctalia-shell/noctalia.nix` |
 | OSD | Noctalia 音量/亮度/麦克风胶囊：底部居中（`bottom_center`，`offset_y` 48），`background_opacity` 0.90、1 px 边框，避开右上通知；锁定键提示由合成器 IPC 转发 | `noctalia-shell/noctalia.nix` |
 | 壁纸 | Noctalia 绘制当前壁纸，背景色 bg；默认图由 appearance 提供。壁纸面板浏览 `~/Pictures/Wallpapers`：`managed/` 为 18 张内置图（16 张 PNG 合计 65.6 MiB），`local/` 归用户 | `noctalia-shell/noctalia.nix` |
@@ -84,14 +84,12 @@ Rust TUI（`packages/mayon-tui` 与 `bilitui`）共用 `packages/mayon-tui/crate
 
 ## 顶栏与面板材质
 
-顶栏是**全宽贴边透明极简**：Noctalia 高 30、`background_opacity=0.0`，无背景、无胶囊、无描边、无阴影、无圆角、无 composer/layer blur，壁纸直接透出，文字靠 One Dark 颜色层级悬浮在壁纸上。这是用户 2026-12-02 在否决“玻璃条/胶囊/单条长岛”后选定的方向：只保留信息，不画任何面板形状，也没有矩形模糊边界。可读性依赖壁纸顶部不过亮（内置 `managed/` 图有暗顶带；亮壁纸时次级文字可能低于 4.5:1，属刻意取舍）。浮层保持原有可读性：Mango 0.19.7 没有 ext-background-effect-v1，Noctalia 无法为它们发布模糊区域，所以浮动面板用 `soft`（面板 0.80、卡片 0.88），通知/OSD 卡片 0.90，并全部保留 1 px 中性描边和 shell 阴影。
+顶栏是**全宽贴边透明极简**：Noctalia 高 30、`background_opacity=0.0`，无背景、无胶囊、无描边、无阴影、无圆角、无 composer/layer blur，壁纸直接透出，文字靠 One Dark 颜色层级悬浮在壁纸上。这是用户 2026-12-02 在否决“玻璃条/胶囊/单条长岛”后选定的方向：只保留信息，不画任何面板形状，也没有矩形模糊边界。可读性依赖壁纸顶部不过亮（内置 `managed/` 图有暗顶带；亮壁纸时次级文字可能低于 4.5:1，属刻意取舍）。浮层保持原有可读性：当前合成器不提供 ext-background-effect-v1 的窗口/层模糊，Noctalia 无法为它们发布模糊区域，所以浮动面板用 `soft`（面板 0.80、卡片 0.88），通知/OSD 卡片 0.90，并全部保留 1 px 中性描边和 shell 阴影。
 
 ## 模糊
 
-Mango 只对选中的透明客户端窗口（kitty 与终端/scratchpad 家族）开模糊；Noctalia 的所有 layer 面（顶栏、面板、OSD、通知、锁屏）都是 `no_blur:1`。此前的例外（`^noctalia-bar-.*$,no_blur:0`）会在栏下留下与模糊底缓存范围不一致的矩形边界，已随顶栏改为透明极简撤掉；`blur_layer`/`blur_optimized` 保留给未来的 layer 需求，但当前没有 layer 消费者。Noctalia 的 `compositor_blur` 设回 `false`，因为 Mango 0.19.7 没有 ext-background-effect-v1。
-
-Mango 模糊参数取 `blur_params_radius = 7`、`blur_params_num_passes = 2`：radius 只改采样偏移、不增加 tap 数，几乎免费；pass 数才是核显（本机 eDP 由 Intel iGPU 驱动）的成本乘数，所以从 2 不再升到 3；kitty 等透明窗口复用同一套参数。壁纸由 Noctalia 绘制，layer 壁纸面自身仍按 `no_blur:1` 不参与 Mango 层模糊。
+会话合成器对客户端窗口启用 SceneFX 模糊：`appearance.blur.enabled = true`、2 passes、radius 7。Noctalia 的浮层（顶栏、面板、OSD、通知、锁屏）不发布合成器模糊区域（`compositor_blur = false`）；面板可读性靠 `soft` 不透明度和 1 px 中性描边，锁屏由 Noctalia 自己按截屏渲染模糊。
 
 ## 实现边界
 
-配置接口按锁定的 Mango 源码核实，不虚构字段。Mango 没有的能力才打局部补丁（`mango/*.patch`），每个补丁必须有构建期检查，上游升级时失败而不是静默退化。窗口的边框、圆角、焦点描边与浮动阴影只由 Mango 绘制；X11/Wayland 客户端不得再自带窗口阴影边距，`gtk3.css` 因此把 GTK3 `decoration` 节点的阴影、边框与内边距清零，否则 CSD 客户端（Firefox）的 toplevel 表面会大于 xdg 窗口几何，Mango 裁切后四角露出方块状深色阴影。锁屏、壁纸渲染和 GTK/Qt 主题现在都由独立组件或 HM 静态文件提供，不依赖桌面 shell 生成。旧版完整规范（含 TUI 外观细节、Firefox、Thunar、Fcitx 的设计依据）归档在 [history/README.md](history/README.md)（原文 `visual-design-2026-10-30.md`），其中数值可能已过时。
+配置接口按 nixpkgs 26.11 的 `programs.umbriel` 模块与 `umbriel config validate` 核实，不虚构字段；本仓库没有 Umbriel 补丁。窗口的边框、圆角、焦点描边与浮动阴影由合成器绘制；X11/Wayland 客户端不得再自带窗口阴影边距，`gtk3.css` 因此把 GTK3 `decoration` 节点的阴影、边框与内边距清零，否则 CSD 客户端（Firefox）的 toplevel 表面会大于 xdg 窗口几何，合成器裁切后四角露出方块状深色阴影。锁屏、壁纸渲染和 GTK/Qt 主题由独立组件或 HM 静态文件提供，不依赖桌面 shell 生成。旧版完整规范（含 TUI 外观细节、Firefox、Thunar、Fcitx 的设计依据）归档在 [history/README.md](history/README.md)（原文 `visual-design-2026-10-30.md`），其中数值可能已过时。

@@ -2,7 +2,6 @@
 {
   pkgs,
   lib,
-  config,
   ...
 }:
 let
@@ -12,13 +11,6 @@ let
   wallpapers = import ../../appearance/appearance/resources/wallpaper/package.nix {
     inherit pkgs palette;
   };
-
-  # The minimized-window counter plugin reads Mango IPC (`mmsg`). Resolve an
-  # absolute store path instead of relying on the Noctalia service PATH: a
-  # missing command would leave the widget permanently hidden. The attribute
-  # is guarded so configs without the Mango Home Manager module still evaluate.
-  mangoPackage = lib.attrByPath [ "wayland" "windowManager" "mango" "package" ] null config;
-  mmsg = if mangoPackage != null then lib.getExe' mangoPackage "mmsg" else "mmsg";
 
   mix = import ../../../lib/color-mix.nix { inherit lib; };
 
@@ -91,8 +83,7 @@ let
 in
 {
   # One attribute set: statix rejects repeated `home.*` keys, and the managed
-  # wallpaper link plus the local plugin files are all Home Manager outputs of
-  # this feature.
+  # wallpaper link is a Home Manager output of this feature.
   home = {
     packages = [ noctalia ];
 
@@ -100,25 +91,7 @@ in
     # This feature owns only that link; user images under .../Wallpapers/local/
     # stay untouched. Noctalia's wallpaper panel browses [wallpaper] directory
     # below, one level above both directories.
-    file = {
-      "Pictures/Wallpapers/managed".source = wallpapers.directory;
-
-      # Local Noctalia plugin (the implicit "local" source under the XDG data
-      # home) that restores the mangobar-era minimized-clients counter. The
-      # manifest is static; the Luau entry gets the absolute `mmsg` and `sleep`
-      # paths plus the palette's muted token substituted at build time. The
-      # entry holds one `mmsg watch all-monitors` stream open instead of
-      # polling, so no process is spawned on the idle path. [plugins] and the
-      # bar below enable and place it.
-      ".local/share/noctalia/plugins/hideclients/plugin.toml".source = ./plugins/hideclients/plugin.toml;
-      ".local/share/noctalia/plugins/hideclients/indicator.luau".source =
-        pkgs.replaceVars ./plugins/hideclients/indicator.luau
-          {
-            inherit mmsg;
-            sleep = lib.getExe' pkgs.coreutils "sleep";
-            mutedFg = palette.muted;
-          };
-    };
+    file."Pictures/Wallpapers/managed".source = wallpapers.directory;
   };
 
   # Palettes live next to the config and are selected by name, matching the
@@ -158,9 +131,10 @@ in
       # center stays attached to the bar so it opens under the clicked icon.
       # `soft` is the readable translucency step: detached panel surfaces drop
       # to 0.80 and their cards to 0.88, still opaque enough for body text over
-      # a bright client. `glass` (0.55/0.65) is deliberately not used: pinned
-      # Mango 0.19.7 has no ext-background-effect-v1, so Noctalia cannot blur
-      # those surfaces and a darker-tinted wallpaper would show through raw.
+      # a bright client. `glass` (0.55/0.65) is deliberately not used: the
+      # compositor exposes no ext-background-effect-v1, so Noctalia cannot
+      # rely on compositor blur for those surfaces and a darker-tinted
+      # wallpaper would show through raw.
       panel = {
         transparency_mode = "soft";
         borders = true;
@@ -193,19 +167,16 @@ in
         track_usage = true;
         sort_by_usage = true;
       };
-      # The Mango session uses the repository's polkit-gnome agent; Noctalia's
-      # own agent cannot register from this session cgroup.
+      # The session uses the repository's polkit-gnome agent; Noctalia's own
+      # agent cannot register from this session cgroup.
       polkit_agent = false;
       time_format = "{:%H:%M}";
       date_format = "%m-%d";
     };
 
-    # The only plugin is the repository's local hideclients widget; no git
-    # sources are configured, so background updates are disabled outright.
-    plugins = {
-      auto_update = "none";
-      enabled = [ "nix-dotfiles/hideclients" ];
-    };
+    # No plugins are configured; keep background plugin updates disabled
+    # outright so the shell never fetches from the network on the idle path.
+    plugins.auto_update = "none";
 
     theme = {
       mode = "dark";
@@ -284,15 +255,15 @@ in
       transition_duration = 450;
       tint_color = "surface";
       # Noctalia renders this blur itself from the captured desktop, so it is
-      # independent of Mango's missing ext-background-effect-v1. 0.75 reads as
+      # independent of the compositor's missing ext-background-effect-v1. 0.75 reads as
       # a clear glass pane while the One Dark surface tint keeps the result
       # neutral instead of the default blue-gray m3 wallpaper tone.
       blur_intensity = 0.75;
       tint_intensity = 0.42;
     };
 
-    # No timed idle lock or screen-off, matching the previous Mango policy:
-    # lock only on Super+Alt+L and before suspend.
+    # No timed idle lock or screen-off, matching the desktop policy: lock
+    # only on Super+Alt+L and before suspend.
     idle.behavior = {
       lock = {
         enabled = false;
@@ -351,10 +322,7 @@ in
         font_weight = 500;
         reserve_space = true;
         show_tooltip = true;
-        start = [
-          "workspaces"
-          "hideclients"
-        ];
+        start = [ "workspaces" ];
         center = [ "active_window" ];
         end = [
           "tray"
@@ -433,9 +401,6 @@ in
       # instead of rendering an unknown widget. Picker options stay at the
       # upstream defaults.
       color_picker.type = "color_picker";
-      # Local plugin placement; the counter hides itself until a Mango window
-      # is minimized.
-      hideclients.type = "nix-dotfiles/hideclients:indicator";
     };
   };
 }

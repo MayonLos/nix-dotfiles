@@ -26,11 +26,16 @@
 
   # GTK provides Settings without requiring a Mutter session. Capture routing
   # belongs to each session implementation; retain the keyring Secret backend.
+  #
+  # The common fallback routes every interface the session's own portals.conf
+  # does not name to GTK, keeping the previous behaviour for desktops without a
+  # compositor-specific portal configuration.
   services.gnome.gnome-keyring.enable = true;
   xdg.portal = {
     enable = true;
     extraPortals = [
       pkgs.xdg-desktop-portal-gtk
     ];
+    config.common.default = "gtk";
   };
 }

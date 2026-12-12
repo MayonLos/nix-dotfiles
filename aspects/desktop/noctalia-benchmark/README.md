@@ -1,11 +1,11 @@
 # noctalia-benchmark
 
-Collects idle desktop measurements for the Mango session, so a change can be
+Collects idle desktop measurements for the desktop session, so a change can be
 compared against an earlier generation with one script instead of ad-hoc
 `ps` output.
 
 The `desktop-benchmark.service` user unit is `WantedBy`
-`mango-session.target`. After each login it writes two JSON snapshots (90s
+`graphical-session.target`. After each login it writes two JSON snapshots (90s
 and 300s) under
 `${XDG_STATE_HOME:-~/.local/state}/noctalia-bench/`:
 

@@ -27,6 +27,8 @@ REMOVED_COMPONENTS = [
     "cliphist",
     "wl-clip-persist",
     "wetypex",
+    "mango",
+    "mmsg",
 ]
 REMOVAL_WORDS = (
     "移除",

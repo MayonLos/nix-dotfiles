@@ -7,7 +7,7 @@ use std::{
 };
 
 const USAGE: &str = "\
-mayon-doctor - read-only health check for this NixOS/Mango host
+mayon-doctor - read-only health check for this NixOS/Umbriel host
 
 Usage: mayon-doctor [OPTIONS]
 

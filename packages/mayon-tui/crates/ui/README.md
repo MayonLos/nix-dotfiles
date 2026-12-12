@@ -9,7 +9,7 @@ The visual contract is the TUI section of [docs/visual.md](../../../../docs/visu
 
 ## Design language
 
-The desktop reference is Mango + Noctalia: One Dark, low saturation, thin
+The desktop reference is Umbriel + Noctalia: One Dark, low saturation, thin
 outlines, whitespace and short blue focus/selection markers. The TUI is
 **frameless**: content is laid out as desktop-like sections, not as bordered
 boxes with a filled card surface.
@@ -248,7 +248,7 @@ if shell::too_small(frame, frame.area()) {
 - **Canvas is `Color::Reset`** so Kitty's `deep` background (#181b20 at 0.96
   opacity, synced with the desktop) shows through. Never paint the whole screen
   `BG`/black. Nothing paints any background at all.
-- **Underlined active tab** mirrors the Mango/Noctalia workspace indicator;
+- **Underlined active tab** mirrors the Umbriel/Noctalia workspace indicator;
   numbers stay blue, labels bright.
 - **Blue `▎` marker** is the same short selection affordance used by
   Thunar/Noctalia lists; a selected row is never filled.

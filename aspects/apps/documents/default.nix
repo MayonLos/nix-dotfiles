@@ -101,7 +101,7 @@
           typst
           obsidian
           zotero
-          # The Qt-enabled package can still auto-select GTK under Mango.
+          # The Qt-enabled package can still auto-select GTK in the session.
           # Prefer its native Qt6 UI and recolor the application icons for the
           # dark chrome without changing any personal LO settings: the icon
           # style and Application Colors live in registrymodifications.xcu,

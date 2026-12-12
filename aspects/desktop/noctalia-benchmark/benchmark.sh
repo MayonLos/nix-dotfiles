@@ -73,7 +73,7 @@ collect() {
     printf '  "user_slice_bytes": %s,\n' "${slice_value:-null}"
     printf '  "noctalia_unit_bytes": %s,\n' "$(mem_current noctalia.service)"
     printf '  "running_user_services": %s,\n' "$(timeout 5 systemctl --user list-units --type=service --state=running --no-legend --plain 2>/dev/null | wc -l)"
-    printf '  "compositor_rss_kb": %s,\n' "$(rss_kb '^(mango|umbriel|Hyprland)$|^\.umbriel-wrappe$|^\.Hyprland-wrapp$')"
+    printf '  "compositor_rss_kb": %s,\n' "$(rss_kb '^(umbriel|Hyprland)$|^\.umbriel-wrappe$|^\.Hyprland-wrapp$')"
     printf '  "noctalia_rss_kb": %s,\n' "$(rss_kb '^\.noctalia-wrapp$|^noctalia$')"
     printf '  "fcitx5_rss_kb": %s,\n' "$(rss_kb '^\.fcitx5-wrapped$|^fcitx5$')"
     printf '  "xwayland_rss_kb": %s,\n' "$(rss_kb '^Xwayland$')"
@@ -86,7 +86,7 @@ collect() {
     local sep=""
     local spec key pattern
     for spec in \
-      "compositor:^(mango|umbriel|Hyprland)$" \
+      "compositor:^(umbriel|Hyprland)$" \
       "noctalia:^\.noctalia-wrapp$|^noctalia$" \
       "fcitx5:^\.fcitx5-wrapped$|^fcitx5$" \
       "xwayland:^Xwayland$" \

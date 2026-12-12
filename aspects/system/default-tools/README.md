@@ -21,7 +21,7 @@ wrapper 对固定参数做 shell escaping，再以 `"$@"` 原样传入调用参�
 
 安装软件和设默认是分开的：该功能只安装 wrapper，不按命令名或 Desktop ID 推断安装 Kitty、
 Neovim、Firefox 等。绑定显式提供当前默认项；CLI Neovim 与 GUI VS Code 分别承担 CLI 和 GUI
-编辑角色。Mango 桌面快捷键、Thunar 动作复用 wrapper，项目 PATH 仍可解析相对命令名。
+编辑角色。Umbriel 桌面快捷键、Thunar 动作复用 wrapper，项目 PATH 仍可解析相对命令名。
 
 生产检查 `checks.workspace-composition` 与 `checks.command-line-runtime` 覆盖绑定隔离、argv
 边界、工作目录、MIME 和实际 desktop entry。它们不启动 GUI，也不证明配置已应用。每批记录见

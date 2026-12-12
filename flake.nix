@@ -20,26 +20,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # MangoWC: the compositor this host runs (aspects/desktop/mango-session/host/mango.nix,
-    # aspects/desktop/mango-session/), a dwl derivative. Stable nixpkgs ships
-    # 0.18.6 while this host runs 0.19.x features, and the flake is what
-    # carries the Home Manager module that renders ~/.config/mango/config.conf
-    # from Nix, so we take the flake.
-    #
-    # nixpkgs MUST follow the host channel. The compositor links against the
-    # system glibc and dlopens the system Mesa/GBM from /run/opengl-driver:
-    # when mango kept its own pinned nixpkgs-unstable (glibc 2.42), the 26.11
-    # system Mesa 26.3.1 (built against glibc 2.44) failed to load and the
-    # compositor aborted with "Failed to create GBM device". scenefx is built
-    # from the flake's own source against the same nixpkgs, and both are small
-    # C projects, so following the channel costs only seconds of build time.
-    # Pin the release tag: the branch head moves past published releases and
-    # `nix flake update mango` would otherwise pick an unreleased commit.
-    mango = {
-      url = "github:mangowm/mango/0.19.7";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     # Daily-updated packages for AI coding agents: dsh, grok, antigravity
     # and the review/usage tooling around them. zcode is deliberately NOT
     # installed -- see aspects/dev/ai-agents/ai-agents.nix. Deliberately NOT

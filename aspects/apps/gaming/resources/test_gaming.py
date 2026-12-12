@@ -27,7 +27,6 @@ elif name=='nvidia-smi':
     sys.exit(0 if os.environ.get('GPU_PRESENT')=='1' else 1)
 elif name=='wlr-randr':
     print(json.dumps([{'name':'eDP-1','enabled':True,'modes':[{'width':2560,'height':1600,'refresh':165.002,'current':True}]}, {'name':'DP-1','enabled':True,'modes':[{'width':3840,'height':2160,'refresh':59.94,'current':True}]}]))
-elif name=='mmsg': print(json.dumps({'monitor':'DP-1'}))
 else:
     (root/'launch').write_text(json.dumps({'argv':args,'env':dict(os.environ)}))
     sys.exit(int(os.environ.get('GAME_EXIT','0')))
@@ -42,7 +41,7 @@ class Gaming(unittest.TestCase):
         self.bin = self.root / 'bin'
         self.bin.mkdir()
         for name in ['powerprofilesctl', 'systemctl', 'nvidia-smi', 'gamemoderun',
-                     'game-run', 'gamescope', 'wlr-randr', 'mmsg']:
+                     'game-run', 'gamescope', 'wlr-randr']:
             file = self.bin / name
             file.write_text(STUB.replace('/usr/bin/env python3', sys.executable))
             file.chmod(0o755)

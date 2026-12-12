@@ -24,18 +24,18 @@ let
   # gtkgreet strncpy's the selected command into a 128-byte buffer and sends
   # that string as the sole greetd argv element. A command line with arguments
   # would be executed as one path and would be truncated.
-  mangoLogin = pkgs.writeShellScript "mango-login" ''
+  umbrielLogin = pkgs.writeShellScript "umbriel-login" ''
     export XDG_SESSION_TYPE=wayland
-    export XDG_CURRENT_DESKTOP=mango:wlroots
-    export XDG_SESSION_DESKTOP=mango
-    exec ${lib.getExe config.programs.mango.package}
+    export XDG_CURRENT_DESKTOP=Umbriel
+    export XDG_SESSION_DESKTOP=umbriel
+    exec ${lib.getExe' config.programs.umbriel.package "start-umbriel"}
   '';
   # The experiment branch may append more sessions. The first entry stays the
-  # default selection, so a plain Enter keeps logging into Mango.
+  # default selection, so a plain Enter keeps logging into Umbriel.
   loginCommands = [
     {
-      name = "Mango";
-      command = mangoLogin;
+      name = "Umbriel";
+      command = umbrielLogin;
     }
   ]
   ++ config.nixDotfiles.extraLoginCommands;
@@ -170,14 +170,14 @@ in
       }
     );
     default = [ ];
-    description = "Extra login commands offered by gtkgreet, after the Mango session (gtkgreet backend only).";
+    description = "Extra login commands offered by gtkgreet, after the Umbriel session (gtkgreet backend only).";
   };
 
   config = lib.mkIf (config.nixDotfiles.greeterBackend == "gtkgreet") {
     assertions = [
       {
-        assertion = config.programs.mango.enable or false;
-        message = "login-screen starts the host Mango package.";
+        assertion = config.programs.umbriel.enable or false;
+        message = "login-screen starts the host Umbriel package.";
       }
     ]
     ++ map (entry: {

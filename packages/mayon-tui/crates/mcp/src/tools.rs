@@ -299,7 +299,7 @@ pub static TOOLS: &[Tool] = &[
     Tool {
         name: "mayon_doctor",
         title: "Mayon host health",
-        description: "Read-only health report for this NixOS/Mango host: current and booted \
+        description: "Read-only health report for this NixOS/Umbriel host: current and booted \
             generation, failed systemd units, disk, memory/swap, battery, thermal zones, load and \
             this boot's journal errors. Returns the `mayon-doctor --json` object as text (fields: \
             version, generated_at, checks[], summary, exit_code). Exit status 1 or 2 still carries \
@@ -355,8 +355,8 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "mayon_keys",
-        title: "Mayon Mango key bindings",
-        description: "Read the generated Mango key-binding reference by running \
+        title: "Mayon Umbriel key bindings",
+        description: "Read the generated Umbriel key-binding reference by running \
             `mayon-tools keys list --json`. Returns a JSON array of bindings; each item has mode, \
             kind, raw, chord, group, description and conflict. Takes no arguments. Read-only: it \
             only reads the generated bindings file and never edits it.",

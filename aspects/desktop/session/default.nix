@@ -20,10 +20,7 @@
           ...
         }:
         {
-          imports = [
-            (import ./mango.nix { palette = user.appearance; })
-            ./screenshot.nix
-          ];
+          imports = [ ./screenshot.nix ];
           xdg.dataFile."applications/nvim.desktop".text = ''
             [Desktop Entry]
             Type=Application
@@ -35,7 +32,10 @@
             Categories=Development;TextEditor;
             StartupWMClass=Neovim
           '';
-          nixDotfiles.graphicalSessionTargets = [ "mango-session.target" ];
+          # The selected compositor starts this target; the shared session
+          # services (Noctalia shell, polkit agent, clipboard bridge,
+          # benchmark collector) are attached to it.
+          nixDotfiles.graphicalSessionTargets = [ "graphical-session.target" ];
           home.sessionVariables.NIXOS_OZONE_WL = "1";
           systemd.user.sessionVariables.NIXOS_OZONE_WL = "1";
           # Keep the native notification client available for scripts; the
@@ -50,9 +50,6 @@
         };
       provides.${host.name}.includes = [ den.aspects.interactive-session-host ];
     };
-    interactive-session-host.nixos.imports = [
-      ./host/mango.nix
-      ./host/portal.nix
-    ];
+    interactive-session-host.nixos.imports = [ ./host.nix ];
   };
 }

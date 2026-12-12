@@ -19,16 +19,16 @@ checks: []
 | 已修改 | Discord → Vesktop | 用户确认替换；使用 stable 包及系统 Vencord，Wayland/PipeWire 接线已构建，实际分享待验。 |
 | 按需 | 跨设备同步、远程开发 | 有第二台设备/服务器后，再选 Syncthing、Remote-SSH、Tailscale；不提前把所有服务打开。 |
 
-固定方向继续沿用：Mango 桌面、Kitty + tmux、One Dark、原生 Lua + Nix 管理 Neovim 插件、混合工具链、Den 实体与绑定。本文不重新打开这些选择。
+固定方向继续沿用：Umbriel 桌面、Kitty + tmux、One Dark、原生 Lua + Nix 管理 Neovim 插件、混合工具链、Den 实体与绑定。本文不重新打开这些选择。
 
 ## 日用桌面
 
-仓库入口：[应用清单](../aspects/default.nix)、[应用模块](../aspects/)、[MIME 与图片配置](../aspects/apps/media/images.nix)、[Mango 配置](../aspects/desktop/mango-session/mango.nix)。
+仓库入口：[应用清单](../aspects/default.nix)、[应用模块](../aspects/)、[MIME 与图片配置](../aspects/apps/media/images.nix)、[Umbriel 配置](../aspects/desktop/umbriel-session/home.nix)。
 
 | 应用 | 判断 | 更优解、收益和代价 |
 |---|---|---|
 | Firefox | 保留，完整 One Dark chrome | 受管深色策略与界面接线保留；`userChrome.css` 通过 Firefox 161 design-system token bridge 统一 toolbox/标签/侧栏/地址栏/菜单/下载/扩展面板，`userContent.css` 覆盖 about:preferences/addons/config/logins/downloads/profiles/support 等内页（网站保留自身颜色）。没有证据支持为优化而换浏览器；迁移会重做扩展、登录和界面。 |
-| Google Chrome | 用户决定删除 | 包、`chrome` feature 与 Mango 规则中的 `google-chrome` 已从配置移除。Firefox 仍是默认浏览器。 |
+| Google Chrome | 用户决定删除 | 包与 `chrome` feature 已从配置移除。Firefox 仍是默认浏览器。 |
 | QQ | 保留当前包与 wrapper | PipeWire、Wayland、输入法及桌面入口已有处理。26.11 通道自带的 3.2.34 CDN 对象已被 QQ 删除（签名 URL 返回 404），宿主在 `nix/pkgs.nix` 用同一签名配方覆盖到 3.2.35 源；官方 Linux 包仍维护，但换包装不等于解决当前 Nix 兼容问题。 |
 | 微信 Linux | 已替换 UOS | 使用 26.11 stable 官方版 4.1.13.29；按锁定 AppImage/FHS wrapper 保留官方后端探测，登录、中文输入及剪贴板待实机回归。旧数据保留。 |
 | Vesktop | 已替换 Discord；已接入 One Dark | 用户确认使用系统 Vencord；锁定包包含 PipeWire/venmic，Wayland wrapper 跟随会话环境。One Dark 通过 Vencord QuickCSS 的受管标记块注入（`aspects/apps/communication/vesktop.nix`，仅写已有 `~/.config/vesktop/settings/quickCss.css`，尊重显式 `useQuickCss: false`，不创建 profile、不改 `settings.json`）；Discord 新版 token 仍随上游变化，未映射的 token 保留 Discord 深色默认值。实际音频与屏幕分享仍待验证，Discord 数据保留。 |
@@ -38,7 +38,7 @@ checks: []
 | Yazi | 保留 | 终端文件管理、Git/文档预览和 Kitty 图像与 Thunar 互补。换 lf/ranger 要重写插件与预览，不是现成精简。 |
 | Swayimg | 保留，已迁移到 5.7 Lua 配置 | nixpkgs 26.11 提供 **5.7**，配置由 Home Manager `programs.swayimg.initLua` 写入 `~/.config/swayimg/init.lua`；保留 One Dark 背景/字体、gallery 缩略图、信息浮层、旋转/缩放键位，以及经单引号转义后调用 trash/copy/GIMP helper 的删除与外部动作。 |
 | mpv | 保留，One Dark uosc 深化 | 现有 Anime4K、Vulkan、NVDEC、字幕和播放脚本值得保留；uosc 菜单/悬停栏改为 surface 浮层（1px 中性描边、10px 圆角），面板底色与选中标记来自 palette。更有价值的是按内容/电池状态使用不同播放 profile，避免始终启用高成本 shader；收益需实测。 |
-| mark-shot | 保留，上游源码 + 仓库补丁 | 框选、注释、置顶、滚动截图和录制。上游 `v0.2.6` tag 源码加 `packages/mark-shot/patches/`（Mango 窗口矩形、物理像素网格、配置容错、One Dark、OCR runtime 校验缓存），窗口吸附读 `mmsg`。`Print` 标注，`Shift+Print` 为 `mark-shot --scroll`。 |
+| mark-shot | 保留，上游源码 + 仓库补丁 | 框选、注释、置顶、滚动截图和录制。上游 `v0.2.6` tag 源码加 `packages/mark-shot/patches/`（物理像素网格、配置容错、One Dark、OCR runtime 校验缓存）。Umbriel 没有窗口检测后端，窗口吸附暂不可用；区域/滚动截图与 OCR 不受影响。`Print` 标注，`Shift+Print` 为 `mark-shot --scroll`。 |
 | Tesseract OCR | 保留 | 现有中英 OCR 是独立功能；截图工具不能自动替代语言数据与识别流程。 |
 | 桌面剪贴板历史 | Noctalia 剪贴板面板 | `Super+V` 打开 Noctalia 历史；旧 cliphist 数据库不删除、不迁移。 |
 | cliphist | 已移除 | 历史 owner 改为 Noctalia；桥接保留。 |
@@ -67,7 +67,7 @@ checks: []
 | Blender | 保留 | 通用 3D 创作没有直接等价的轻量替代。26.11 的 nixpkgs 默认不编译 Cycles CUDA/OptiX，走 CPU 渲染；需要 GPU 渲染时在 [media feature](../aspects/apps/media/blender.nix) 用 `pkgs.blender.override { cudaSupport = true; }` 局部重建（代价是较大的本地构建），并实际测试显存与驱动。不能把 NVIDIA 存在当成最佳后端已配置。 |
 | GIMP | 保留，已补 One Dark | 通用位图编辑；`gimp-user.css` 以受管 marker 块 seed 到个人 `gimp.css`，只覆盖 `@define-color` 语义色（deep/bg/surface/selection/border/fg/muted/brightFg 等），GIMP 自带结构仍归其主题；无 marker 的用户文件原样保留，首次运行 GIMP 后才创建配置树。26.11 升到 3.2.8 后目录从 `GIMP/3.0` 变为 `GIMP/3.2`；首次运行 3.2 后再执行一次 switch/重启让 activation 写入 `gimp.css`（seed 脚本刻意不创建配置树）。Krita 更偏绘画，darktable 偏 RAW，不是等价替代。 |
 | Inkscape | 保留 | 矢量示意图、流程图和插图；与 GIMP 的位图编辑、Blender 的 3D 分工。没有矢量工作流时再考虑删除。 |
-| OBS Studio | 保留，比较捕获源 | 已配 wlrobs 与 obs-vkcapture；新增受管 One Dark 主题（Yami variant，`obs-onedark.ovt`），首次启动仅当 `user.ini` 缺少 Theme 时 seed 为 `com.mayon.OneDark`，显式选择不被覆盖。可在 Mango 上比较原生 PipeWire 与 wlrobs 的画面、帧率和卡顿，再决定是否移除插件；游戏捕获也需单独验证。 |
+| OBS Studio | 保留，比较捕获源 | 已配 wlrobs 与 obs-vkcapture；新增受管 One Dark 主题（Yami variant，`obs-onedark.ovt`），首次启动仅当 `user.ini` 缺少 Theme 时 seed 为 `com.mayon.OneDark`，显式选择不被覆盖。可在 Umbriel 上比较原生 PipeWire 与 wlrobs 的画面、帧率和卡顿，再决定是否移除插件；游戏捕获也需单独验证。 |
 | Kdenlive | 2026-11-27 删除 | 清理审计无使用证据：recently-used 0 次、配置停在 2026-10-18、无 MIME 关联；只撤回包声明，项目文件保留，需要时间线剪辑时重装即可。只做裁剪/转码时 FFmpeg 够用。 |
 | Thunderbird | 保留，完整 One Dark chrome | 邮件、日历、联系人集中入口不变；`thunderbird-userChrome.css` 把 TB161 Bolt token 映射到 One Dark，统一主窗口/消息列表/线程/文件夹树/菜单/附件区，未读/标记等状态色保持语义。网页邮箱会改变离线和多账户流程，没有明确替换收益。 |
 | LibreOffice | 保留，应用色已补 Dark | DOC/DOCX、XLS/XLSX、PPT/PPTX 与 ODT/ODS/ODP 均由 LibreOffice 默认打开，分别使用 Writer、Calc、Impress。界面经 qt6ct 继承共享 One Dark palette；wrapper 默认 `VCL_ICONS_FOR_DARK_THEME=1`，图标样式明确为 `colibre_dark_svg`。activation 仅在已有 `registrymodifications.xcu` 且 `Common/Appearance/ApplicationAppearance` 缺失时写入 `2`（Dark），保留显式值、检测到 soffice 运行时跳过；`LibreOfficeTheme` 的启用/Dark 选择仍属用户档案，需要时在「工具 → 选项 → LibreOffice → 外观」手动开启。复杂文档仍应使用真实文件检查排版，不凭格式支持宣称兼容性普遍更好。 |
@@ -206,7 +206,7 @@ checks: []
 
 ## 桌面集成
 
-入口：[Noctalia 配置](../aspects/desktop/noctalia-shell/noctalia.nix)、[会话服务](../aspects/desktop/noctalia-shell/services.nix)、[输入法](../aspects/desktop/session-support/input-method.nix)、[Portal/keyring](../aspects/desktop/mango-session/host/portal.nix)。启动器、剪贴板、壁纸面板和通知都由 Noctalia 提供（`Alt+Space`/`Super+V`/`Super+W`）；没有 fuzzel/Matuwall/sweetbg 或第二套桌面 shell。旧用户数据保留。
+入口：[Noctalia 配置](../aspects/desktop/noctalia-shell/noctalia.nix)、[会话服务](../aspects/desktop/noctalia-shell/services.nix)、[输入法](../aspects/desktop/session-support/input-method.nix)、[Portal/keyring](../aspects/desktop/session-support/host/portal-common.nix)。启动器、剪贴板、壁纸面板和通知都由 Noctalia 提供（`Alt+Space`/`Super+V`/`Super+W`）；没有 fuzzel/Matuwall/sweetbg 或第二套桌面 shell。旧用户数据保留。
 
 输入法补充：2026-11-27 按用户要求删除了试用过的 WeTypeX（`fcitx5-wetypex` 可选 addon）；Rime 始终是 `DefaultIM`，其用户词库与学习数据不受影响。后续若要再试，需要重新引入 flake 输入并把专有 runtime 下载到用户目录（不进 Nix store）。
 

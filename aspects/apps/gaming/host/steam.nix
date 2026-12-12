@@ -27,8 +27,8 @@ in
     # client on this host. Pinning Steam's own scaling to 1 was tried on
     # 2026-09-18 and fixed the size while leaving the text soft -- because the
     # softness was never Steam's doing: Xwayland was running at 1707x1067 and
-    # being stretched to the panel. `xwayland_ignore_scale = 1` in
-    # aspects/desktop/mango-session/mango.nix is the actual fix, and with it
+    # being stretched to the panel. `xwayland_native_resolution = true` in
+    # aspects/desktop/umbriel-session/home.nix is the actual fix, and with it
     # Steam at 144 DPI is both the right size and sharp.
 
     # Both of these open inbound ports, so only the ones actually used are on.

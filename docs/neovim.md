@@ -198,7 +198,7 @@ OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 READM
 每条检查使用私有 HOME/XDG、无网络、pinned server；`selfcheck_capture.lua` 在 VIMINIT 前装载，
 捕获 ERROR 通知、echo、autocmd/scheduled 异常、`:messages`、`v:errmsg`、setup 失败与 LSP 原始日志，
 未知错误会让进程失败；负向 fixture 验证捕获机制本身。求值、构建、隔离 headless 与实机是不同证据
-层级：headless 不能证明真实 Kitty graphics、实际模型请求、硬件调试或 Mango/kitty/tmux 的按键路径，
+层级：headless 不能证明真实 Kitty graphics、实际模型请求、硬件调试或 Umbriel/kitty/tmux 的按键路径，
 这些限制与待验项按原样保留。结构拆分（主题、状态栏、补全、会话、AI 面板）用同一份打包 wrapper
 在隔离 HOME/XDG 下对比拆分前后的固定 artifact：`nvim_get_hl(0, {})` 全量高亮表、构建期
 `generated_highlights` LuaJIT bytecode 的表语义、多 buffer/宽度下的状态栏渲染字符串、

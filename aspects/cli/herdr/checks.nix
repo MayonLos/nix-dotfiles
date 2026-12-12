@@ -7,7 +7,9 @@
 let
   package = import ./package.nix { inherit pkgs; };
   cfg = home.xdg.configFile."herdr/config.toml".source;
+  launcher = builtins.filter (entry: (entry.name or "") == "herdr-terminal") home.home.packages;
 in
+assert launcher != [ ];
 {
   herdr-config = pkgs.runCommand "herdr-config-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
     # CLI-only validation: never attach to or launch a server/session.
@@ -24,9 +26,6 @@ in
     assert cfg["onboarding"] is False
     assert "herdr-terminal" in "${home.xdg.desktopEntries.herdr.exec}"
     assert "${toString home.xdg.desktopEntries.herdr.terminal}" == ""
-    assert "SUPER+ALT,H,spawn,herdr-terminal" in Path("${
-      home.xdg.configFile."mango/config.conf".source
-    }").read_text()
     PY
     mkdir "$out"
     cp version.txt "$out/"

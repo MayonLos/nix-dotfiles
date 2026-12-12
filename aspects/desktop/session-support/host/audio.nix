@@ -87,9 +87,9 @@ in
     extraConfig = {
       # Desktop notifications provide their own sounds. The legacy X11 bell
       # module holds an Xwayland connection until PipeWire exits (later than
-      # Mango), generating X I/O errors during logout. No session uses that
-      # system bell; PCM/Pulse, pw-jack clients and desktop notification sounds
-      # are intact.
+      # the compositor), generating X I/O errors during logout. No session uses
+      # that system bell; PCM/Pulse, pw-jack clients and desktop notification
+      # sounds are intact.
       pipewire."90-no-x11-bell"."context.properties"."module.x11.bell" = false;
       pipewire-pulse."91-qq-wechat-compat" = {
         "pulse.rules" = [

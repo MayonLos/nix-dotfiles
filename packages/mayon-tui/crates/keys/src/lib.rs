@@ -51,7 +51,7 @@ pub fn command(args: Vec<String>) -> Result<bool> {
             "list" if !list => list = true,
             "--json" => json = true,
             "--help" | "-h" => {
-                println!("mayon-tools keys [--data PATH] [list [--json]]\n\nMango 快捷键速查（生成数据，只读）\n默认读取 $XDG_CONFIG_HOME/keys-mayon/bindings.json\n可用 KEYS_MAYON_DATA 或 --data 覆盖。\n\n/ 模糊搜索 · 0 全部 / 1–7 分组 · j/k 移动 · 鼠标滚动\nEnter 原始动作 · ? 帮助 · q / Esc 关闭");
+                println!("mayon-tools keys [--data PATH] [list [--json]]\n\nUmbriel 快捷键速查（生成数据，只读）\n默认读取 $XDG_CONFIG_HOME/keys-mayon/bindings.json\n可用 KEYS_MAYON_DATA 或 --data 覆盖。\n\n/ 模糊搜索 · 0 全部 / 1–7 分组 · j/k 移动 · 鼠标滚动\nEnter 原始动作 · ? 帮助 · q / Esc 关闭");
                 return Ok(true);
             }
             "--version" | "-V" => {
@@ -70,7 +70,7 @@ pub fn command(args: Vec<String>) -> Result<bool> {
     let path = path.map_or_else(config_path, Ok)?;
     let export: Export = serde_json::from_slice(&fs::read(&path).with_context(|| {
         format!(
-            "无法读取 {}；请先构建并安装 Mango 导出的 JSON，或指定 --data",
+            "无法读取 {}；请先构建并安装桌面会话导出的 JSON，或指定 --data",
             path.display()
         )
     })?)
@@ -148,7 +148,7 @@ impl App {
                 Some((i, found.score))
             })
             .collect::<Vec<_>>();
-        // Raw Mango actions are long; fall back to subsequences only without a real hit.
+        // Raw compositor actions are long; fall back to subsequences only without a real hit.
         let strong = scored
             .iter()
             .any(|(_, score)| *score >= matcher.strong_score());
@@ -233,7 +233,7 @@ fn help_text(path: &std::path::Path) -> String {
          j/k 或 ↑/↓ 选择 · PgUp/PgDn 翻页 · Home/End 首尾\n\
          鼠标滚轮滚动 · 点击条目选择 · 点击顶部页签切页\n\
          红色 ! = 同设备、重叠模式的相同组合\n\
-         common 在所有模式生效；resize 需先按 SUPER+R\n\
+         Umbriel 的绑定都在 default 模式，冲突按同一组合判定\n\
          搜索输入时 ↑/↓ 选择；Esc 恢复编辑前过滤，列表 Esc 先清过滤再退出\n\
          \n数据文件：{}",
         path.display()
@@ -269,18 +269,18 @@ fn draw_in(
     ];
     let context = if !app.query.is_empty() {
         vec![
-            ui::muted("Mango"),
+            ui::muted("Umbriel"),
             Span::styled(" · 过滤中", Style::default().fg(dim(BLUE))),
         ]
     } else if conflicts > 0 {
         // The conflict count is a status word: dim red `!` plus neutral ink.
         vec![
-            ui::muted("Mango"),
+            ui::muted("Umbriel"),
             Span::styled(" · !", Style::default().fg(dim(RED))),
             ui::muted(format!(" {conflicts} 冲突")),
         ]
     } else {
-        vec![ui::muted("Mango · 无冲突")]
+        vec![ui::muted("Umbriel · 无冲突")]
     };
     let chrome = ui::Shell::new("快捷键")
         .tabs(&tabs, app.group.map_or(0, |group| group + 1))
@@ -500,7 +500,7 @@ fn draw_in(
     } else if app.details {
         if let Some(entry) = visible.get(app.selected).map(|index| &items[*index]) {
             let body = format!(
-                "{}\n{} · {} · {}\n\n{}\n\n原始 Mango 动作\n{}",
+                "{}\n{} · {} · {}\n\n{}\n\n原始动作\n{}",
                 entry.chord,
                 GROUPS[entry.group],
                 entry.binding.mode,
@@ -535,10 +535,9 @@ impl Screen {
             .find(|v| v[0] == "--data")
             .map(|v| PathBuf::from(&v[1]))
             .map_or_else(config_path, Ok)?;
-        let export: Export =
-            serde_json::from_slice(&fs::read(&path).with_context(|| {
-                format!("无法读取 {}；请先安装 Mango 快捷键数据", path.display())
-            })?)?;
+        let export: Export = serde_json::from_slice(&fs::read(&path).with_context(|| {
+            format!("无法读取 {}；请先安装 Umbriel 快捷键数据", path.display())
+        })?)?;
         let items = entries(export)?;
         Ok(Self {
             app: App::new(&items),

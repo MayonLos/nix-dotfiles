@@ -30,7 +30,7 @@ The factory does not create home directories. The shared Noctalia shell consumer
 | Rust TUIs (`mayon-tui`, `bilitui`) | `packages/mayon-tui/crates/ui/build.rs` reads `MAYON_TUI_PALETTE` or parses `onedark.nix` into `palette.rs` | derived | `mayon-tui`, `bilitui` |
 | Firefox chrome | `firefox/default.nix` substitutes the shared placeholders into `resources/userChrome.css` | derived | `firefox-ui` |
 | Thunderbird chrome | `communication/thunderbird.nix` substitutes `@role@` placeholders | derived | `communication-thunderbird-ui` |
-| Mango compositor | `mango-session/mango.nix` converts tokens to `0xrrggbbaa` | derived | — |
+| Umbriel compositor | `umbriel-session/home.nix` converts tokens to `#rrggbbaa` | derived | — |
 | Kitty, tmux, bat, btop, zsh prompt, sysinfo, zathura, mpv, swayimg, PrismLauncher | each feature imports the entity palette; `ansi.nix` supplies the 16 terminal roles | derived | `visual-apps-config` and the owning feature checks |
 | Qt render fixture (`session-support/resources/qt/check-render.cpp`) | hardcodes expected RGB to pin the generated QSS | n/a (assertion fixture) | `gtk-qt-theme` |
 | Runtime E2E (`tests/runtime/support.py`) | parses `onedark.nix` at runtime; static values are only a fallback | n/a (assertion fixture) | runtime suite |

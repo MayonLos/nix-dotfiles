@@ -11,7 +11,7 @@ let
   clipboardBridge = import ./clipboard-bridge.nix { inherit pkgs; };
   # Compositors import WAYLAND_DISPLAY/XDG_SESSION_TYPE into the user manager
   # before starting their session target, so a service WantedBy every target
-  # gets the same environment in the Mango session.
+  # gets the same environment in this session.
   shellPath = "${config.home.profileDirectory}/bin:/run/current-system/sw/bin";
   configuredFiles = builtins.attrNames config.xdg.configFile;
   restartFiles = map (name: config.xdg.configFile.${name}.source) (
@@ -38,9 +38,8 @@ in
       Install.WantedBy = targets;
     };
 
-    # The repository's polkit agent used to be bound to mango-session.target.
     # Noctalia's own agent cannot register this session's logind identity, so
-    # the standalone agent runs in every session instead.
+    # the standalone repository polkit agent runs in every session instead.
     polkit-gnome-authentication-agent-1 = {
       Unit = {
         Description = "polkit authentication agent";

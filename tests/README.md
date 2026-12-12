@@ -14,16 +14,15 @@
 | `checks.protocols-composition` | `composition/protocols.nix` | 外观/默认工具的数据边界、类型与冲突负例、两绑定 palette/Kitty 动效偏好和固定参数 argv |
 | `checks.workspace-composition` | `composition/workspace.nix` | 多 host/user 的命令行选择、共享/移除、CLI/桌面隔离和账号权限 |
 | `checks.editing-composition` | `composition/editing.nix` | 编辑器与所选语言组合、数据冲突、未选择工具隔离、实际 clangd 工作负载 |
-| `checks.desktop-composition` | `composition/desktop.nix` | 两 host/two user 的 Mango 选择、共享支持、未选绑定隔离与移除行为；palette/动效偏好及减少动画分支的锁定 Mango 解析检查 |
+| `checks.desktop-composition` | `composition/desktop.nix` | 两 host/two user 的 Umbriel 会话选择、共享支持、未选绑定隔离与移除行为；palette/动效偏好及生成 Umbriel 配置的 `umbriel config validate` 检查 |
 | `checks.local-services-composition` | `composition/local-services.nix` | 本地容器/VM daemon 与远程 client 的隔离、宿主资源去重和撤销行为 |
 | `checks.embedded-composition` | `composition/embedded.nix` | 嵌入式工具、权限组、udev host provider 的选择/共享/移除边界 |
-| `checks.mango-bind-contract` | `checks/mango-bindings.nix` | 渲染后的 `bind`/`bindr`/全部 key mode/`mousebind`/`gesturebind`：动作名、`setkeymode` 目标、修饰键拼写、重复 chord、跨 common/default 冲突、spawn 绝对路径/裸命令与逗号；脚本自带负例自检 |
 | `checks.unit-contract` | `checks/unit-contract.nix` | Home Manager user unit 依赖引用、`ExecStart` 绝对路径、socket/timer 指向的服务、activation DAG 悬空依赖与环；函数先在负例上证明能报错 |
 | `checks.palette-invariants` | `checks/palette-invariants.nix` | palette 角色格式/唯一性/字体与光标元数据、ANSI 16 色顺序，以及 kitty/tmux/GTK/mpv 生成配置只使用 palette 颜色；带负例自检 |
 
-`keybind-audit` 已由更完整的 `checks.mango-bind-contract` 取代：旧检查只看 `bind` 与
-`common.bindl`，新检查覆盖全部 key mode、释放键、鼠标/手势表，并按 Mango 解析结果拒绝未知动作和
-跨模式冲突。上述组合 fixture 在不减少断言语义的前提下共享求值：数据-only 基线、无消费者场景
+键盘导出的求值期检查由 `checks.umbriel-session`（生成 `config.toml` 与 `keys-mayon` JSON
+的契约）和 `checks.keys-mayon-bindings`（`mayon-tools keys` 输出与 TOML 逐行对比）承担。
+上述组合 fixture 在不减少断言语义的前提下共享求值：数据-only 基线、无消费者场景
 尽量放进同一次 flake 求值，避免为同一组断言重复实例化 NixOS/HM 配置。
 
 根 flake 还导出以下功能与运行 checks；实现分布在 `nix/` 的 flake-parts 模块、对应
@@ -32,7 +31,7 @@ aspect 和嵌入式组合 fixture 中：
 | 根 check | 实现入口 | 覆盖范围 |
 |---|---|---|
 | `checks.project-workbench` | `aspects/workspace/project-workbench/checks.nix` | 临时项目目录中的 cwd、argv、缺目录与 direnv 拒绝 |
-| `checks.unified-noctalia-session` | `aspects/desktop/mango-session/checks.nix` | 主机与 Home Manager 的 Mango/Noctalia 会话契约（含生成配置解析） |
+| `checks.unified-noctalia-session` | `aspects/desktop/session/checks.nix` | 主机与 Home Manager 的 Noctalia 会话契约（含生成配置解析） |
 | `checks.rime-technical-runtime` | `aspects/desktop/session-support/rime-checks.nix` | 见下方 Rime 运行检查说明 |
 | `checks.command-line-runtime` | `aspects/cli/shell/checks.nix` | 生成的命令行配置、解析器及工具运行检查 |
 | `checks.neovim` | `nix/outputs.nix` | 见下方 Neovim headless 检查说明 |
@@ -76,7 +75,7 @@ aspect 和嵌入式组合 fixture 中：
 `remote-workspace-composition` 都会求值 aarch64 组合，但不构建 ARM 系统，也不表示存在 ARM
 服务器。多 host/user fixture 只是组合输入，不输出额外可部署主机。
 
-配置构建不会运行 HM activation、切换系统或停止旧服务。headless/parser 检查不能证明 Mango、
+配置构建不会运行 HM activation、切换系统或停止旧服务。headless/parser 检查不能证明 Umbriel 会话、
 锁屏、壁纸渲染、输入法、显示器、NVIDIA、音频、USB、休眠或游戏的实机行为。需要图形/设备的验收项
 按应用后记录；未运行的项目保持未验证状态，不因静态检查通过标记完成。
 

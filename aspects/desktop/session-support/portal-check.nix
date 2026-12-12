@@ -35,10 +35,8 @@ assert home.home.pointerCursor.package == pkgs.bibata-cursors;
 assert home.home.sessionVariables.XCURSOR_THEME == home.home.pointerCursor.name;
 assert home.systemd.user.sessionVariables.XCURSOR_SIZE == toString home.home.pointerCursor.size;
 assert
-  pkgs.lib.toList nixos.xdg.portal.config.mango."org.freedesktop.impl.portal.FileChooser"
+  pkgs.lib.toList nixos.xdg.portal.config.umbriel."org.freedesktop.impl.portal.FileChooser"
   == [ "luciole;gtk" ];
-assert
-  pkgs.lib.toList nixos.xdg.portal.config.mango."org.freedesktop.impl.portal.Settings" == [ "gtk" ];
 assert !(builtins.elem pkgs.xdg-desktop-portal-gnome nixos.xdg.portal.extraPortals);
 pkgs.runCommand "application-portals-theme-check"
   {

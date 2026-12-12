@@ -5,7 +5,7 @@ greetd login screen with two selectable backends (`nixDotfiles.greeterBackend`):
 - **`noctalia`** (default): Noctalia Greeter 1.7.2 (nixpkgs 26.11 ships 1.7.1; `nix/pkgs.nix` overrides the upstream tag). greetd starts
   `noctalia-greeter-session`, which brings its own wlroots compositor and
   renders the login UI. Sessions are discovered from the installed
-  `share/wayland-sessions` entries (Mango), so the old
+  `share/wayland-sessions` entry (Umbriel), so the old
   `/etc/greetd/environments` list is not used. The generated
   `/var/lib/noctalia-greeter/greeter.toml` pins the One Dark palette, factory
   wallpaper, `eDP-1` output at 1.5 scale, US keyboard, cursor theme and Umbriel as
@@ -15,7 +15,7 @@ greetd login screen with two selectable backends (`nixDotfiles.greeterBackend`):
   pinned by `greeter-tech`. `greeter-tech` also checks the greetd command, the
   generated TOML and the greetd user.
 - **`gtkgreet`** (previous behaviour): a private sway compositor runs gtkgreet
-  with a One Dark stylesheet and the 128-byte-safe `mango-login` script. This
+  with a One Dark stylesheet and the 128-byte-safe `umbriel-login` script. This
   path remains for rollback; see the git history for the detailed notes on
   gtkgreet's clock/background/scale limitations. The rollback stylesheet now
   layers a vertical vignette gradient over the blurred wallpaper, an inset

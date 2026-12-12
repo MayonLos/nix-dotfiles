@@ -151,7 +151,7 @@ let
 
     remoteCliHasNoDesktopOrLocalOnlyFeatures =
       !(selectedHome.programs.kitty.enable or false)
-      && !(selectedHome.programs ? mango)
+      && !(selectedHome.systemd.user.targets ? graphical-session)
       && !(selectedHome.systemd.user.services ? sweetbgd)
       && !(selectedHome.programs.java.enable or false)
       && !(selectedHome.i18n.inputMethod.enable or false)

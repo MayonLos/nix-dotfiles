@@ -116,4 +116,4 @@ serial、keys、voice；页面内部数字键保持各自含义。输入框编�
 桌面 `Super+Shift+T` 已用于 switcher，工具箱采用 `Super+Shift+D`；
 Clash 为 `Super+Shift+C`，bilitui 为 `Super+Shift+B`。录音改为专用
 `Super+Shift+XF86Assistant` 松开触发，旧 `Super+Shift+V` 已移除。
-截图功能仍由 Mango 的截图脚本提供，图库 TUI 已移除，原截图文件不作清理。
+截图功能由 mark-shot 与桌面 session 的 OCR 脚本提供，图库 TUI 已移除，原截图文件不作清理。

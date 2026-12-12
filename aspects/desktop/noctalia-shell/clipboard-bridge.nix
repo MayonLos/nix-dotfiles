@@ -1,6 +1,6 @@
 # X11 <-> Wayland clipboard bridge, shared by both sessions.
 #
-# Kept verbatim from the old Mango session module: the measured failure on
+# Measured failure on
 # 2026-09-15 was a compositor-independent XWayland selection problem (QQ copies
 # over X11 and nothing reaches Wayland), so the bridge is part of the session
 # contract, not of a particular desktop shell.
@@ -219,7 +219,7 @@ pkgs.writeShellApplication {
       ) &
       x11_pid=$!
 
-      # systemd stops this unit with TERM while Mango is tearing down its
+      # systemd stops this unit with TERM while the compositor is tearing down its
       # displays. Treat that requested shutdown as clean, while an
       # independently exiting watcher still fails and triggers Restart.
       # Wait for the first watcher to exit; waiting on both PIDs here would

@@ -10,7 +10,7 @@ let
   alpha = color: opacity: "${color}${opacity}";
   toml = pkgs.formats.toml { };
   # One Dark roles from the shared palette. Umbriel's own surfaces (panels,
-  # overview, borders) follow the same contract as Mango and the shell.
+  # overview, borders) follow the same contract as the shell.
   colors = {
     background = alpha palette.bg "FF";
     text_primary = alpha palette.brightFg "FF";
@@ -23,7 +23,7 @@ let
     backdrop = alpha palette.black "FF";
     shadow = alpha palette.black "66";
   };
-  # The same chord vocabulary as the Mango session: launch/terminal/files,
+  # The shared chord vocabulary: launch/terminal/files,
   # focus and movement, workspaces, layout, scratchpad and Noctalia panels.
   keybinds = {
     "Alt+Space" = "spawn noctalia msg panel-toggle launcher";
@@ -223,6 +223,61 @@ let
       repeat = false;
     };
   };
+  # Append-only export consumed by `mayon-tools keys`. The keyboard mode is
+  # always the compositor's default mode; a release-only binding becomes
+  # `bindr`, everything else `bind`.
+  splitChord =
+    chord:
+    let
+      parts = lib.splitString "+" chord;
+      key = lib.last parts;
+      modifiers =
+        if builtins.length parts == 1 then "NONE" else lib.concatStringsSep "+" (lib.init parts);
+    in
+    {
+      inherit key modifiers;
+    };
+  bindingRows = lib.concatLists (
+    lib.mapAttrsToList (
+      chord: value:
+      let
+        parts = splitChord chord;
+        # The export row is `modifiers,key,action,args`; Umbriel stores the
+        # action and its arguments as one string, so split on the first space.
+        renderAction =
+          action:
+          let
+            words = lib.splitString " " action;
+          in
+          if builtins.length words < 2 then
+            action
+          else
+            "${builtins.head words},${lib.concatStringsSep " " (builtins.tail words)}";
+        rows =
+          if builtins.isAttrs value then
+            lib.optional (value ? action) {
+              kind = "bind";
+              inherit (value) action;
+            }
+            ++ lib.optional (value ? release) {
+              kind = "bindr";
+              action = value.release;
+            }
+          else
+            [
+              {
+                kind = "bind";
+                action = value;
+              }
+            ];
+      in
+      map (row: {
+        mode = "default";
+        inherit (row) kind;
+        raw = "${parts.modifiers},${parts.key},${renderAction row.action}";
+      }) rows
+    ) keybinds
+  );
   # A display section keyed by the connector keeps the panel configuration
   # stable regardless of how the EDID identity is spelled by the compositor.
   settings = {
@@ -297,7 +352,7 @@ let
       };
     };
     # Noctalia portals, shell and scratch tools are layer-shell/regular
-    # clients; float the Luciole chooser like the Mango rule does.
+    # clients; float the Luciole chooser like the other session rules do.
     window_rule = [
       {
         match.app_id = "^dev[.]noctalia[.]luciole-chooser$";
@@ -323,5 +378,11 @@ let
   };
 in
 {
-  xdg.configFile."umbriel/config.toml".source = toml.generate "umbriel-config.toml" settings;
+  xdg.configFile = {
+    "umbriel/config.toml".source = toml.generate "umbriel-config.toml" settings;
+    "keys-mayon/bindings.json".text = builtins.toJSON {
+      version = 1;
+      bindings = bindingRows;
+    };
+  };
 }

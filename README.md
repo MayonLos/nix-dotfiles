@@ -1,6 +1,6 @@
 # nix-dotfiles
 
-NixOS + Home Manager 配置，当前只有一个真实主机 `nixos-btw`（Intel + NVIDIA 笔记本）和用户 `mayon`。Home Manager 随 NixOS 重建，没有独立 switch。Mango 是唯一桌面会话。
+NixOS + Home Manager 配置，当前只有一个真实主机 `nixos-btw`（Intel + NVIDIA 笔记本）和用户 `mayon`。Home Manager 随 NixOS 重建，没有独立 switch。Umbriel 是唯一桌面会话。
 
 仓库使用 Den 与 flake-parts。`aspects/default.nix` 显式登记功能，`bundles/default.nix` 用 Den `includes` 组合功能，`inventory/` 保存实体事实与选择。功能、契约、配方与资源集中在功能目录，目录不会被递归扫描。架构与仓库约定见 [AGENTS.md](AGENTS.md)，操作、回滚与验证层级见 [操作说明](docs/operations.md)。
 
@@ -12,7 +12,7 @@ nix/                      pkgs、host pipeline、outputs、checks、开发环境
 aspects/system/            默认工具契约和系统维护
 aspects/hardware/          机型驱动与策略
 aspects/appearance/       外观数据、壁纸和头像
-aspects/desktop/           session-support、Mango、Noctalia shell（共享）、Noctalia benchmark、greeter
+aspects/desktop/           session-support、session（共享 shell/截图）、Umbriel、Noctalia shell、Noctalia benchmark、greeter
 aspects/cli/               shell、terminal 与命令行工具
 aspects/dev/               编辑器、语言、embedded、容器、虚拟机、AI agents
 aspects/apps/              Firefox、通信、文档、媒体、文件管理、游戏、科学计算、语音输入
@@ -53,7 +53,7 @@ nix build --no-link --no-write-lock-file .#nixosConfigurations.nixos-btw.config.
 
 ## 桌面与工作方式
 
-Mango 管窗口、显示器、工作区和 Super 系列快捷键；桌面 shell 是共享的 Noctalia：顶栏、启动器、剪贴板历史、壁纸面板、通知/OSD 与锁屏都由 `noctalia.service` 从 `mango-session.target` 拉起，没有第二套 bar、launcher 或通知 daemon。固定主题为 One Dark，背景 `#1e2228`，壁纸不参与自动取色；窗口边框 2 px、圆角 16 px、非焦点轻微 dim，数值见 [视觉规范](docs/visual.md)，参数以源码为准。完整按键以当前 [Mango 配置](aspects/desktop/mango-session/mango.nix) 为准。窗口规则集中在 [单一规则表](aspects/desktop/mango-session/mango/window-rules.nix)，覆盖 PiP、对话框、工具窗与游戏/通讯例外；用途和可调工作区默认见 [Mango README](aspects/desktop/mango-session/README.md#window-rules)。终端内 tmux 使用 `Ctrl+a` 前缀；配置见 [tmux](aspects/cli/shell/tmux.nix)。
+Umbriel 管窗口、显示器、工作区和 Super 系列快捷键；桌面 shell 是共享的 Noctalia：顶栏、启动器、剪贴板历史、壁纸面板、通知/OSD 与锁屏都由 `noctalia.service` 从 `graphical-session.target` 拉起，没有第二套 bar、launcher 或通知 daemon。固定主题为 One Dark，背景 `#1e2228`，壁纸不参与自动取色；窗口边框 2 px、圆角 18 px，数值见 [视觉规范](docs/visual.md)，参数以源码为准。完整按键以生成配置 [Umbriel 会话配置](aspects/desktop/umbriel-session/home.nix) 为准，速览见 [keymap](docs/keymap.md)。窗口规则与浮动工具窗口在同一份配置的 `window_rule` 中声明；终端内 tmux 使用 `Ctrl+a` 前缀；配置见 [tmux](aspects/cli/shell/tmux.nix)。
 
 `workspace-project list` 列出显式绑定的项目；`workspace-task -- 命令 参数` 在命令运行期间阻止普通睡眠请求。项目工具链由项目自己的 flake 和 `.envrc` 管理，工作台不会创建项目目录或运行历史命令。剪贴板、会话服务与可变状态的唯一写入者见 [配置归属](docs/config-ownership.md) 和 [服务策略](docs/service-policy.md)。
 

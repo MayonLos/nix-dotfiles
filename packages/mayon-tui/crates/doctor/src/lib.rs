@@ -1,4 +1,4 @@
-//! Read-only health check for this NixOS/Mango workstation.
+//! Read-only health check for this NixOS/Umbriel workstation.
 //!
 //! Every probe reads files, `/proc` or runs a read-only system command; the
 //! report never writes configuration or state. The CLI prints a human report,

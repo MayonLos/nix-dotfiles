@@ -17,12 +17,12 @@ checks: [docs]
 | 验证、应用、回滚、清理 | [operations](operations.md) | `nix/checks.nix` | `treefmt`、`architecture`、`docs` |
 | 改生成文件，查谁写入、移除后留下什么 | [config-ownership](config-ownership.md) | 表内路径 | — |
 | 新增或修改后台服务 | [service-policy](service-policy.md) | 各功能 `default.nix` | `unit-contract` |
-| 查、改快捷键 | [keymap](keymap.md) | `aspects/desktop/mango-session/mango/keybinds.nix` | `mango-bind-contract`、`keys-mayon-bindings` |
+| 查、改快捷键 | [keymap](keymap.md) | `aspects/desktop/umbriel-session/home.nix` | `umbriel-session`、`keys-mayon-bindings` |
 | 改硬件驱动、NVIDIA、电源与风扇策略 | [Legion 硬件](../aspects/hardware/legion-laptop/README.md) | `aspects/hardware/legion-laptop` | `legion-conservation` |
 | 改 Clash 代理、网络与防火墙接线 | [laptop-network](../aspects/network/laptop-network/README.md) | `aspects/network/laptop-network` | `laptop-network`、`mayon-clash-vm` |
 | 改自写工具（Clash、工具箱、系统总览、MCP、笔记、网络、备份、Bilibili、语音、截图） | [tools](tools.md) | `packages/mayon-tui`、`packages/bilitui`、`packages/mayon-voice`、`packages/mark-shot` | `mayon-tui`、`bilitui`、`mayon-voice` |
 | 改颜色、字体、尺寸、透明度 | [visual](visual.md) | `aspects/appearance/appearance/onedark.nix` | `palette-contrast`、`palette-invariants`、`gtk-qt-theme` |
-| 改顶栏、面板、通知、OSD、窗口规则 | [desktop](desktop.md) | `aspects/desktop/noctalia-shell`、`aspects/desktop/mango-session` | `desktop-composition`、`unified-noctalia-session`、`noctalia-config-schema`、`hideclients-plugin` |
+| 改顶栏、面板、通知、OSD、窗口规则 | [desktop](desktop.md) | `aspects/desktop/noctalia-shell`、`aspects/desktop/umbriel-session` | `desktop-composition`、`unified-noctalia-session`、`noctalia-config-schema` |
 | 改 Neovim | [neovim](neovim.md)、[keymap](keymap.md) | `aspects/dev/neovim` | `neovim` |
 | 重构、审阅 Neovim 现状 | [neovim-current-state](neovim-current-state.md)、[neovim](neovim.md) | `aspects/dev/neovim` | `neovim` |
 | 改 shell、别名、tmux、yazi、终端外观 | [shell](../aspects/cli/shell/README.md)、[terminal](../aspects/cli/terminal/README.md) | `aspects/cli` | `command-line-runtime` |
@@ -34,7 +34,7 @@ checks: [docs]
 
 ## 关键事实
 
-- 单主机 `nixos-btw`，用户 `mayon`，Intel + NVIDIA 笔记本，单一 Mango 桌面会话与共享 Noctalia shell。Home Manager 随系统重建。
+- 单主机 `nixos-btw`，用户 `mayon`，Intel + NVIDIA 笔记本，Umbriel 桌面会话与共享 Noctalia shell。Home Manager 随系统重建。
 - 仓库总规则在 [AGENTS.md](../AGENTS.md)。功能细节在各功能目录的 `README.md`。
 - Neovim 用户键位只在 [keymap](keymap.md#neovim-键位) 维护；结构、加载层、AI 与验证边界见 [neovim](neovim.md)。
 - 秘密只经 sops 运行时文件传递，不进 Nix 字符串、日志或 store。
@@ -50,4 +50,4 @@ checks: [docs]
 4. 只写现行事实，不写“本轮”“尚未应用”这类随时间失效的状态；过程和结论按月追加到 `docs/history/README.md`，长篇原文写进提交说明。
 5. 能从源码查到的数值，写明源码位置，并以源码为准。
 6. 一个事实只写一处，其他地方放链接。
-7. 现行文档不得把已移除的组件写成当前实现：`mangobar`、`mako`、`swayosd`、`fuzzel`、`sweetbg`、`Matuwall`、`swaylock`、`swayidle`、`cliphist`、`wl-clip-persist`、WeTypeX 只在明确说明“已移除/已删除/不再使用”的同一句或 `docs/history/` 里出现。
+7. 现行文档不得把已移除的组件写成当前实现：`mangobar`、`mako`、`swayosd`、`fuzzel`、`sweetbg`、`Matuwall`、`swaylock`、`swayidle`、`cliphist`、`wl-clip-persist`、WeTypeX 以及 Mango 会话（`mango`/`mmsg`）只在明确说明“已移除/已删除/不再使用”的同一句或 `docs/history/` 里出现。

@@ -322,10 +322,55 @@ fn describe_action(binding: &Binding, parsed: &Parsed) -> String {
         "tag_special_silent" => "移入或取回特殊工作区窗口".into(),
         "sleep_monitor" => "关闭显示器".into(),
         "wakeup_monitor" => "唤醒显示器".into(),
-        "reload_config" => "重载 Mango 配置".into(),
+        "reload_config" => "重载配置".into(),
         "killclient" => "关闭当前窗口".into(),
         "viewnext_have_client" => "切换到下一个占用工作区".into(),
         "viewprev_have_client" => "切换到上一个占用工作区".into(),
+        // Umbriel's action vocabulary. The session keymap uses these names;
+        // the export keeps the raw row so an unknown action still shows
+        // verbatim.
+        "window-close" => "关闭当前窗口".into(),
+        "window-minimize" => "最小化窗口".into(),
+        "window-toggle-floating" => "切换浮动窗口".into(),
+        "window-toggle-maximize" => "切换最大化".into(),
+        "window-toggle-maximize-to-edges" => "最大化到屏幕边缘".into(),
+        "window-toggle-fullscreen" => "切换全屏".into(),
+        "window-move-to-workspace" => format!("将窗口移到工作区 {}", arg(parsed, 0, "?")),
+        "window-move-to-scratchpad" => "将窗口移入临时区".into(),
+        "window-restore-from-scratchpad" => "从临时区找回窗口".into(),
+        "window-consume-left" => "将当前窗口并入左侧列".into(),
+        "window-consume-right" => "将当前窗口并入右侧列".into(),
+        "window-cycle-primary-extent-back" => "在预设宽度之间切换".into(),
+        "window-modify-primary-extent" => format!("调整主区宽度：{}", arg(parsed, 0, "?")),
+        "window-modify-secondary-extent" => format!("调整次区宽度：{}", arg(parsed, 0, "?")),
+        "window-focus-last" => "返回上一个窗口".into(),
+        "window-focus-next" => "聚焦下一个窗口".into(),
+        "window-focus-previous" => "聚焦上一个窗口".into(),
+        action if action.starts_with("window-focus-") => format!(
+            "聚焦{}方向窗口",
+            direction_name(action.trim_start_matches("window-focus-"))
+        ),
+        action if action.starts_with("window-move-") => format!(
+            "将窗口移向{}",
+            direction_name(action.trim_start_matches("window-move-"))
+        ),
+        "column-center" => "居中当前列".into(),
+        "column-focus-first" => "聚焦第一列".into(),
+        "column-focus-last" => "聚焦最后一列".into(),
+        "column-move-left" => "将当前列向左移动".into(),
+        "column-move-right" => "将当前列向右移动".into(),
+        "layout-master-count-increase" => "增加主区窗口数".into(),
+        "layout-master-count-decrease" => "减少主区窗口数".into(),
+        "workspace-next" => "切换到下一个工作区".into(),
+        "workspace-previous" => "切换到上一个工作区".into(),
+        "workspace-switch" => format!("切换到工作区 {}", arg(parsed, 0, "?")),
+        "workspace-set-layout" => format!("切换工作区布局：{}", arg(parsed, 0, "?")),
+        "scratchpad-focus-next" => "聚焦下一个临时区窗口".into(),
+        "overview-toggle" => "切换窗口概览".into(),
+        "config-reload" => "重载配置".into(),
+        "dpms-off" => "关闭显示器".into(),
+        "dpms-on" => "唤醒显示器".into(),
+        "cheatsheet-toggle" => "查看快捷键说明".into(),
         action => action_description(action, &parsed.args, binding),
     }
 }
@@ -360,8 +405,65 @@ fn describe_spawn(args: &[String], binding: &Binding) -> String {
     if lower.contains("herdr-terminal") {
         return "打开 Herdr 终端代理".into();
     }
-    if lower.contains("mango-keybindings") || lower.contains("/less ") {
-        return "查看 Mango 快捷键说明".into();
+    if lower.contains("cheatsheet-toggle") {
+        return "查看快捷键说明".into();
+    }
+    // Noctalia IPC actions: panels, session and the media/volume/brightness
+    // family; the shell owns the actual OSD and panel surfaces.
+    if lower.contains("noctalia msg panel-toggle launcher") {
+        return "打开应用启动器".into();
+    }
+    if lower.contains("noctalia msg panel-toggle clipboard") {
+        return "打开剪贴板历史".into();
+    }
+    if lower.contains("noctalia msg panel-toggle session") {
+        return "打开会话面板".into();
+    }
+    if lower.contains("noctalia msg panel-toggle wallpaper") {
+        return "打开壁纸面板".into();
+    }
+    if lower.contains("noctalia msg session lock") {
+        return "锁定屏幕".into();
+    }
+    if lower.contains("noctalia msg screenshot-fullscreen") {
+        return "截图并复制全屏".into();
+    }
+    if lower.contains("noctalia msg media") {
+        return media_description(&lower);
+    }
+    if lower.contains("noctalia msg volume") {
+        return if lower.contains("mute") {
+            "切换静音".into()
+        } else if lower.contains("down") {
+            "调低音量".into()
+        } else {
+            "调高音量".into()
+        };
+    }
+    if lower.contains("noctalia msg mic-mute") {
+        return "切换麦克风静音".into();
+    }
+    if lower.contains("noctalia msg brightness") {
+        return if lower.contains("down") {
+            "调暗屏幕".into()
+        } else {
+            "调亮屏幕".into()
+        };
+    }
+    // TUI tools launched in a dedicated kitty window.
+    for (needle, description) in [
+        ("mayon-scratch", "打开临时终端"),
+        ("mayon-files", "打开 Yazi 文件管理器"),
+        ("mayon-monitor", "打开 btop 系统监视器"),
+        ("mayon-clash", "打开 Clash TUI"),
+        ("clashtui-mayon", "打开 Clash TUI"),
+        ("mayon-tools", "打开工具箱 TUI"),
+        ("mayon-bili", "打开 Bilibili TUI"),
+        ("bilitui", "打开 Bilibili TUI"),
+    ] {
+        if lower.contains(needle) {
+            return description.into();
+        }
     }
     if lower.contains("fuzzel") {
         return "打开应用启动器".into();
@@ -429,7 +531,7 @@ fn describe_spawn(args: &[String], binding: &Binding) -> String {
 }
 
 fn media_description(raw: &str) -> String {
-    if raw.contains("play-pause") {
+    if raw.contains("play-pause") || raw.contains("media toggle") {
         "播放或暂停".into()
     } else if raw.contains("previous") {
         "上一首".into()
@@ -462,6 +564,24 @@ fn scratchpad_description(args: &[String]) -> String {
 }
 
 fn group_for(parsed: &Parsed, description: &str) -> usize {
+    let action = parsed.action.as_str();
+    if action.starts_with("workspace-") || action == "window-move-to-workspace" {
+        return 1;
+    }
+    if action.starts_with("window-")
+        || action.starts_with("column-")
+        || action.starts_with("layout-")
+        || action.starts_with("scratchpad-")
+        || action == "overview-toggle"
+    {
+        return 0;
+    }
+    if matches!(
+        action,
+        "cheatsheet-toggle" | "config-reload" | "dpms-off" | "dpms-on"
+    ) {
+        return 6;
+    }
     if parsed.action == "spawn" && parsed.args.iter().any(|arg| arg.contains("playerctl ")) {
         return 5;
     }
@@ -479,6 +599,10 @@ fn group_for(parsed: &Parsed, description: &str) -> usize {
     }
     if parsed.action == "spawn" && description.contains("切换窗口") {
         return 0;
+    }
+    if parsed.action == "spawn" && (description.contains("TUI") || description.contains("工具箱"))
+    {
+        return 3;
     }
     if matches!(
         parsed.action.as_str(),
@@ -733,6 +857,42 @@ mod tests {
         assert!(result[2].description.starts_with("松开"));
     }
     #[test]
+    fn umbriel_actions_are_described_and_grouped() {
+        let result = model(vec![
+            binding("default", "bind", "Super,Q,window-close"),
+            binding("default", "bind", "Super,1,workspace-switch,1"),
+            binding("default", "bind", "Super,F1,cheatsheet-toggle"),
+            binding(
+                "default",
+                "bind",
+                "Super,Print,spawn,noctalia msg screenshot-fullscreen",
+            ),
+            binding(
+                "default",
+                "bindl",
+                "NONE,XF86AudioRaiseVolume,spawn,noctalia msg volume-up",
+            ),
+            binding(
+                "default",
+                "bind",
+                "Super+Shift,D,spawn,kitty --class=mayon-tools mayon-tools",
+            ),
+        ]);
+        assert_eq!(result[0].description, "关闭当前窗口");
+        assert_eq!(result[0].group, 0);
+        assert_eq!(result[1].description, "切换到工作区 1");
+        assert_eq!(result[1].group, 1);
+        assert_eq!(result[2].description, "查看快捷键说明");
+        assert_eq!(result[2].group, 6);
+        assert_eq!(result[3].description, "截图并复制全屏");
+        assert_eq!(result[3].group, 4);
+        assert_eq!(result[4].description, "调高音量");
+        assert_eq!(result[4].group, 5);
+        assert_eq!(result[5].description, "打开工具箱 TUI");
+        assert_eq!(result[5].group, 3);
+    }
+
+    #[test]
     fn fuzzy_matching_is_case_insensitive_and_supports_chinese_subsequences() {
         assert!(fuzzy("super x", "Super+Shift+X 打开工具箱"));
         assert!(fuzzy("文件管", "呼出或隐藏文件管理器 Yazi"));
@@ -762,16 +922,12 @@ mod tests {
                 "bind",
                 "SUPER,X,toggle_named_scratchpad,custom-tool,none,run custom",
             ),
-            binding(
-                "default",
-                "bind",
-                "SUPER,F1,spawn,${kitty} --title Mango-keybindings less keys.txt",
-            ),
+            binding("default", "bind", "SUPER,F1,cheatsheet-toggle"),
         ]);
         assert_eq!(result[0].description, "按住拖动窗口");
         assert!(result[1]
             .description
             .contains("toggle_named_scratchpad custom-tool"));
-        assert_eq!(result[2].description, "查看 Mango 快捷键说明");
+        assert_eq!(result[2].description, "查看快捷键说明");
     }
 }

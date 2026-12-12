@@ -85,4 +85,4 @@ these generated configurations retain their existing Home Manager writer.
 `herdr` is selected independently by engineering-workbench. tmux continues to own
 the existing general terminal sessions, shortcuts and tmuxp layouts; herdr adds
 agent/project workspaces in a separate window. See [herdr](../herdr/README.md)
-for its single configuration writer, desktop entry and Mango/Umbriel shortcut.
+for its single configuration writer, desktop entry and the Umbriel shortcut.

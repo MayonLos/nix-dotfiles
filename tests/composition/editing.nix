@@ -151,7 +151,7 @@ let
       && !(host cppOnly "hostA").programs.nix-ld.enable
       && !(host editorAndCpp "hostB").services.greetd.enable
       && !(host editorAndCpp "hostB").services.xserver.enable
-      && !((host editorAndCpp "hostB").programs.mango.enable or false)
+      && !((host editorAndCpp "hostB").programs.umbriel.enable or false)
       && !(combinedHome.programs.kitty.enable or false)
       && !(combinedHome.systemd.user.services ? sweetbgd)
       && !((host editorAndCpp "hostB") ? sops)

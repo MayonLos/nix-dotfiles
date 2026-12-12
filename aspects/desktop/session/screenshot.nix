@@ -2,13 +2,15 @@
 
 let
   # Region, annotation and scrolling capture come from the upstream mark-shot
-  # source plus this repository's patches in packages/mark-shot. It asks mmsg
-  # for window rectangles itself.
+  # source plus this repository's patches in packages/mark-shot. Window
+  # detection has no Umbriel backend, so window snapping is unavailable there;
+  # region/scroll capture and OCR work independently of it.
   mark-shot = pkgs.local.mark-shot;
 
-  # Print-family OCR entry points used by mango.nix. Region cancellation is
-  # harmless; the full-screen variant captures every output. All tools use
-  # store paths and the adjacent Tesseract recipe adds simplified Chinese.
+  # Print-family OCR entry points owned by the session aspect. Region
+  # cancellation is harmless; the full-screen variant captures every output.
+  # All tools use store paths and the adjacent Tesseract recipe adds
+  # simplified Chinese.
   tesseractOcr = pkgs.callPackage ./tesseract-ocr.nix { };
 
   mkOcr =
@@ -16,7 +18,8 @@ let
     pkgs.writeShellScriptBin name ''
       set -euo pipefail
 
-      # mango spawns children without a login shell, so LANG may be unset and
+      # The compositor spawns children without a login shell, so LANG may be
+      # unset and
       # coreutils would fall back to a byte-oriented C locale -- `cut -c` below
       # would then split a multi-byte Chinese character in the notification
       # preview. C.UTF-8 is built by aspects/system/maintenance/locale.nix.

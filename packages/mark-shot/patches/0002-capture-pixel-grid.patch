@@ -149,7 +149,7 @@ index a31a938..4d6fc24 100644
 +    #[cfg(target_os = "linux")]
 +    #[test]
 +    fn placements_use_the_captured_pixel_grid() {
-+        // Mango reports logical 1707x1067 for a 2560x1600 output at scale 1.5;
++        // A 1.5-scaled 2560x1600 output reports logical 1707x1067;
 +        // 1707 * 1.5 = 2560.5 would round to a 2561-wide canvas.
 +        let output = Output {
 +            wl_output: None,
@@ -316,8 +316,8 @@ index 97fda64..0eea659 100644
                          Some(self.shell_policy.namespace),
                          Some(&wl_output),
                      );
-+                    // A full-output layer surface must cover the whole logical output. Mango
-+                    // otherwise answers with floor(physical / scale) (1706x1066 for 2560x1600
++                    // A full-output layer surface must cover the whole logical output; some
++                    // compositors answer with floor(physical / scale) (1706x1066 for 2560x1600
 +                    // at 1.5) while wl_output reports 1707x1067; requesting the reported
 +                    // logical size keeps the surface grid equal to the frame grid.
 +                    if self.scrolling.is_none() && rt.state.image_window.is_none() {

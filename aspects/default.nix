@@ -24,7 +24,7 @@ _: {
     ./dev/jetbrains
     ./dev/editor-runtime
     ./desktop/session-support
-    ./desktop/mango-session
+    ./desktop/session
     ./desktop/greeter
     ./desktop/noctalia-shell
     ./desktop/umbriel-session

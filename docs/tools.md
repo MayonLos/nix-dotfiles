@@ -7,8 +7,8 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 
 # 自写工具
 
-源码只放在 `packages/`；功能目录负责安装、快捷键和配置。Mango 绑定在
-`aspects/desktop/mango-session/mango/keybinds.nix`。所有 TUI 共用 `packages/mayon-tui/crates/ui` 设计系统（One Dark、Reset 画布、无框小节标题+细分隔线、下划线页签、▎ 选中标记、右下通知，最小 72×18），说明见该 crate 的 README。
+源码只放在 `packages/`；功能目录负责安装、快捷键和配置。会话绑定在
+`aspects/desktop/umbriel-session/home.nix`。所有 TUI 共用 `packages/mayon-tui/crates/ui` 设计系统（One Dark、Reset 画布、无框小节标题+细分隔线、下划线页签、▎ 选中标记、右下通知，最小 72×18），说明见该 crate 的 README。
 
 ## 清单
 
@@ -33,7 +33,7 @@ checks: [mayon-tui, bilitui, serial-mayon, keys-mayon, keys-mayon-bindings, mayo
 | docker | 容器、镜像、卷、概览、空间 | 不写持久配置；切到此页才连接，不会因打开工具箱唤醒 daemon |
 | ports | 监听端口与进程 | 无持久状态 |
 | serial | 串口监视、参数、命令、烧录 | `~/.config/serial-mayon/`、`~/.local/share/serial-mayon/` |
-| keys | Mango 快捷键速查，只读 | 读 `~/.config/keys-mayon/bindings.json`（生成） |
+| keys | Umbriel 快捷键速查，只读 | 读 `~/.config/keys-mayon/bindings.json`（由 Umbriel 会话生成） |
 | voice | 语音状态页，经 socket 访问 daemon | 无 |
 
 非交互子命令挂在对应页下，如 `mayon-tools keys list --json`、`mayon-tools serial list`、`mayon-tools ports --json`、`mayon-tools docker df --json`。

@@ -57,7 +57,7 @@ docs/                     # 现行文档；history/README.md 按月追加
 | `system/` | nix 设置与维护、locale、sudo/安全策略、账号公共策略 |
 | `hardware/` | 机型驱动与策略（legion-laptop：NVIDIA PRIME、电源、启动、gamemode GPU、mpv 硬解等，由 facts 参数化） |
 | `appearance/` | 外观契约、主题数据（onedark、ansi、壁纸、头像生成） |
-| `desktop/` | `session-support`（输入法、GTK/Qt/KDE、字体、portal、音频 socket、session targets）、`mango-session`（Mango 合成器、快捷键、窗口规则、截图/OCR、host Mango/portal）、`noctalia-shell`（共享 shell 配置与 Noctalia/polkit/clipboard bridge 服务）、`noctalia-benchmark`（登录后采样）、`greeter` |
+| `desktop/` | `session-support`（输入法、GTK/Qt/KDE、字体、portal、音频 socket、session targets）、`session`（Noctalia shell、session target、截图/OCR 的会话无关接线）、`umbriel-session`（Umbriel 合成器与配置）、`noctalia-shell`（共享 shell 配置与 Noctalia/polkit/clipboard bridge 服务）、`noctalia-benchmark`（登录后采样）、`greeter` |
 | `cli/` | shell、terminal、git、tmux、yazi、系统信息、CLI 工具 |
 | `dev/` | 编辑器（neovim、vscode、jetbrains、editor-runtime）、languages（契约+各语言）、embedded、containers、virtual-machines、ai-agents |
 | `apps/` | firefox、communication、documents、media、file-manager、gaming、science、voice-input |
@@ -194,7 +194,7 @@ inventory/
 - 包替换 overlay 与上游同名包保持同位置、同顺序，并注释理由：`gamemode`（PPD governor / D-Bus 断连补丁）、
   `tumbler`（D-Bus 文件名与 bus name 对齐）。私有程序通过 overlay 暴露为 `pkgs.bilitui`、`pkgs.mayonTui`、
   `pkgs.mayonVoice`。
-- `pkgs.local.<名>`：第三方 flake 包只做**别名** `inputs.<x>.packages.${system}.<y>`，不得用上游 overlay 或以本仓库 nixpkgs 重新 callPackage（会改 drv 并丢缓存）。HM/NixOS 模块形式的输入（如 mango 的 HM 模块）照常导入。
+- `pkgs.local.<名>`：第三方 flake 包只做**别名** `inputs.<x>.packages.${system}.<y>`，不得用上游 overlay 或以本仓库 nixpkgs 重新 callPackage（会改 drv 并丢缓存）。其余第三方包经 `pkgs.local` 别名或公开包工厂使用，不在功能目录重新裁剪上游包。
 
 ### 8.3 配方位置
 
@@ -211,7 +211,7 @@ inventory/
 
 ### 8.5 输入管理 [硬]
 
-- `flake.nix` 中每个输入注明 follows 策略与理由；`mango` 的 `nixpkgs` **必须 follows 主机频道**（compositor 链接主机 glibc 并在运行时 dlopen `/run/opengl-driver` 的 Mesa/GBM，跨频道会在频道升级后因 glibc ABI 失败），`llm-agents` **不加 follows**（预构建缓存依赖其 pin）。Noctalia 与 Noctalia Greeter 在 26.11 stable 包基础上于 `nix/pkgs.nix` 覆盖上游 tag（5.7.0 / 1.7.2；stable 冻结在 5.6.0 / 1.7.1），没有单独 flake 输入；登录屏默认是 Noctalia Greeter，可切回 nixpkgs 的 gtkgreet。截图工具从上游 `v0.2.6` tag 取源码、在 `packages/mark-shot` 应用本仓库补丁，没有单独 flake 输入。
+- `flake.nix` 中每个输入注明 follows 策略与理由；`llm-agents` **不加 follows**（预构建缓存依赖其 pin）。Noctalia 与 Noctalia Greeter 在 26.11 stable 包基础上于 `nix/pkgs.nix` 覆盖上游 tag（5.7.0 / 1.7.2；stable 冻结在 5.6.0 / 1.7.1），没有单独 flake 输入；登录屏默认是 Noctalia Greeter，可切回 nixpkgs 的 gtkgreet。截图工具从上游 `v0.2.6` tag 取源码、在 `packages/mark-shot` 应用本仓库补丁，没有单独 flake 输入。
 - 架构重构期间冻结 `flake.lock`、`stateVersion`、包版本与依赖组合。
 - 更新输入后必须：构建 toplevel、`nix store diff-closures` 摘要、对照 workaround 原因复核。
 
@@ -236,7 +236,7 @@ inventory/
 外观数据被 ≥2 个消费者正确渲染且单写入者；语言贡献只被选中的编辑器消费；移除功能后无残留声明且用户状态保留；客户端不启动 daemon。
 tests 只能经 §5.1 公开入口组合功能。
 
-`tests/checks/` 另有三个求值期契约检查，直接读取已求值的真实主机配置、不实例化 fixture host：`mango-bind-contract` 审计渲染后的全部 `bind`/`bindr`/key mode/`mousebind`/`gesturebind` 表（动作名、修饰键、`setkeymode` 目标、重复 chord、跨模式冲突、spawn 路径与逗号），取代旧的 `keybind-audit`；`unit-contract` 校验 Home Manager user unit 的依赖引用、`ExecStart` 绝对路径、socket/timer 目标以及 activation DAG 的悬空依赖与环；`palette-invariants` 校验 palette 角色格式与唯一性、字体和光标元数据、ANSI 16 色顺序，以及 kitty/tmux/GTK/mpv 生成配置只使用 palette 颜色。三者都先在内置负例上证明每条规则能报错。
+`tests/checks/` 另有求值期契约检查，直接读取已求值的真实主机配置、不实例化 fixture host：`unit-contract` 校验 Home Manager user unit 的依赖引用、`ExecStart` 绝对路径、socket/timer 目标以及 activation DAG 的悬空依赖与环；`palette-invariants` 校验 palette 角色格式与唯一性、字体和光标元数据、ANSI 16 色顺序，以及 kitty/tmux/GTK/mpv 生成配置只使用 palette 颜色。两者都先在内置负例上证明每条规则能报错。
 
 ### 10.3 `checks.architecture` [硬]
 

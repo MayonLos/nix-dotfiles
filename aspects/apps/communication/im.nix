@@ -23,8 +23,9 @@ let
   # on a path QQ's picker never takes: with the share dialog open,
   # xdg-desktop-portal-wlr logged zero requests for the whole session.
   #
-  # Under mango's rootless Xwayland there is nothing for XQueryTree to find, so
-  # the picker ends at "该应用已无法共享". Nothing in this file can change that,
+  # Under this rootless Xwayland session there is nothing for XQueryTree to
+  # find, so the picker ends at "该应用已无法共享". Nothing in this file can
+  # change that,
   # and nothing else in the repo does either -- the v4l2loopback virtual-camera
   # workaround and the dwm/Xorg session were both tried and removed on request,
   # and linuxqq-wayland-fix was applied on 2026-11-05 and reverted after a
@@ -33,11 +34,11 @@ let
   # Verified 2026-08-13: dlopen("libpipewire-0.3.so.0") fails with QQ's own
   # environment and succeeds (pw_init included) with pipewire on the path.
   # That half was verified under niri, whose portal setup served
-  # org.gnome.Mutter.ScreenCast. It does NOT carry over to mango: mango is
-  # plain wlroots with no Mutter interface, so screen capture goes through
-  # xdg-desktop-portal-wlr instead (aspects/desktop/mango-session/host/portal.nix). The
-  # LD_LIBRARY_PATH wrap below is about QQ's own dlopen and is unaffected by
-  # which portal backend serves the request.
+  # org.gnome.Mutter.ScreenCast. It does NOT carry over to a plain wlroots
+  # session with no Mutter interface, where capture is served by the
+  # compositor's own xdg-desktop-portal backend instead. The LD_LIBRARY_PATH
+  # wrap below is about QQ's own dlopen and is unaffected by which portal
+  # backend serves the request.
   #
   # No --enable-features=WebRTCPipeWireCapturer is added on purpose: it is
   # default-on since Chromium 110, and Chromium takes the *last*
@@ -79,7 +80,7 @@ let
   # WeChat 4.1.13.29 bundles Qt: its non-portal IBus context requires an
   # ibus-daemon executable even when Fcitx serves IBus. Portal mode skips that
   # discovery check and uses Fcitx5's existing org.freedesktop.portal.IBus.
-  # Verified with actual Chinese input in Mango; keep these app-local.
+  # Verified with actual Chinese input in the session; keep these app-local.
   wechatLauncher = pkgs.writeShellScript "wechat-ime-launcher" ''
     export QT_QPA_PLATFORM=xcb
     export QT_IM_MODULE=ibus
@@ -105,7 +106,7 @@ in
   # current official Linux clients.
   home.packages = [
     # Passes --enable-wayland-ime --wayland-text-input-version=3 when
-    # NIXOS_OZONE_WL and WAYLAND_DISPLAY are both set in Mango, so fcitx5's
+    # NIXOS_OZONE_WL and WAYLAND_DISPLAY are both set in the session, so fcitx5's
     # wayland frontend drives it over text-input-v3 rather than XIM.
     qq
 

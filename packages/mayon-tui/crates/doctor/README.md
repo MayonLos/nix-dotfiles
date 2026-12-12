@@ -1,7 +1,7 @@
 # mayon-doctor
 
 Read-only health check for this host: NixOS generation vs booted generation,
-failed systemd units, the Mango session services, disk, memory, battery,
+failed systemd units, the desktop session services, disk, memory, battery,
 thermal zones, load and this boot's journal errors. The binary lives in the
 `tools` output of `pkgs.mayonTui`, so it is available wherever the toolbox is
 installed.

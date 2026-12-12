@@ -18,9 +18,8 @@ in
   programs.xfconf.enable = true;
   programs.dconf.enable = true;
 
-  # Luciole provides the FileChooser portal backend. The Mango session's
-  # preference is declared in the Mango portal module; keep GTK as fallback
-  # and prepare the same preference for the Umbriel session.
+  # Luciole provides the FileChooser portal backend. Its portal preference is
+  # declared for the Umbriel session; keep GTK as fallback.
   xdg.portal = {
     extraPortals = [ pkgs.luciole ];
     config.umbriel."org.freedesktop.impl.portal.FileChooser" = [

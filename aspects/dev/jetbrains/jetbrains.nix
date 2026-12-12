@@ -74,7 +74,7 @@ in
     }
   ];
 
-  # On Mango + JBR 25's WLToolkit, AbstractExpandableItemsHandler's tiny
+  # On this Wayland session + JBR 25's WLToolkit, AbstractExpandableItemsHandler's tiny
   # MovablePopup (the clipped end of a tree/list row) takes focus away from its
   # owner despite being non-focusable, then immediately disposes itself. Live
   # window tracing on 2026-10-17 confirmed the repeating JWindow/focus cycle.

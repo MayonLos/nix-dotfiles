@@ -79,8 +79,8 @@
             # override the stable recipes with the release tags instead of
             # adding another nixpkgs instance. The greeter release waits for a
             # display GPU held by another DRM master, which is the handoff
-            # stall behind the Mango startup EBUSY burst. Upstream test suites
-            # are skipped (they build against newer test-only deps); the
+            # stall behind the compositor startup EBUSY burst. Upstream test
+            # suites are skipped (they build against newer test-only deps); the
             # install check still runs the packaged binaries.
             noctalia = previous.noctalia.overrideAttrs (_: {
               version = "5.7.0";
@@ -114,8 +114,9 @@
             mayonVoice = import ../packages/mayon-voice { pkgs = final; };
             # Aliases preserve upstream derivations and their pinned build caches.
             local = {
-              # Upstream v0.2.6 source plus repository patches (Mango window
-              # rectangles, physical pixel grid, config recovery, One Dark).
+              # Upstream v0.2.6 source plus repository patches (physical pixel
+              # grid, config recovery, One Dark). Window detection has no
+              # Umbriel backend, so window snapping is unavailable there.
               # rust-toolchain.toml pins 1.99.1, which is the stable channel's
               # rustc version; system libraries also come from `final`.
               mark-shot = import ../packages/mark-shot {

@@ -1,7 +1,7 @@
 # Noctalia Greeter backend for the login-screen feature.
 #
 # The greeter is a greetd client with its own wlroots compositor. Sessions are
-# discovered from share/wayland-sessions, so the existing Mango .desktop
+# discovered from share/wayland-sessions, so the installed Umbriel .desktop
 # entry is reused instead of gtkgreet's environment file.
 { palette }:
 {
@@ -107,14 +107,12 @@ in
       settings.default_session.command = "${greeter}/bin/noctalia-greeter-session";
     };
 
-    # Session entries come from wayland-sessions. Mango's entry uses a bare
-    # `Exec=mango` and Steam's uses `Exec=steam`, while greetd's service PATH
-    # only contains its own tool packages. Add both binaries so selecting
-    # those entries does not fail with "command not found".
-    systemd.services.greetd.path = lib.mkAfter [
-      config.programs.mango.package
-      pkgs.steam
-    ];
+    # Session entries come from wayland-sessions. Steam's entry uses a bare
+    # `Exec=steam`, while greetd's service PATH only contains its own tool
+    # packages. Add the binary so selecting that entry does not fail with
+    # "command not found"; the Umbriel entry already carries an absolute store
+    # path.
+    systemd.services.greetd.path = lib.mkAfter [ pkgs.steam ];
 
     environment.systemPackages = [
       greeter

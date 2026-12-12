@@ -1,7 +1,7 @@
 { lib, ... }:
 {
-  # Noctalia-family compositor. It is registered as an additional display
-  # manager session; Mango remains the default session in Noctalia Greeter.
+  # Noctalia-family compositor. It is the host's only registered display
+  # manager session and the Noctalia Greeter default selection.
   programs.umbriel.enable = true;
 
   # Umbriel starts Xwayland lazily; the executable must be on the session PATH.

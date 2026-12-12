@@ -32,11 +32,9 @@ def query(*args):
 def output_mode(name=None):
     if os.environ.get("WAYLAND_DISPLAY"):
         outputs = json.loads(query("wlr-randr", "--json"))
-        if not name:
-            try:
-                name = json.loads(query("mmsg", "get", "cursorpos"))["monitor"]
-            except (OSError, ValueError, KeyError, subprocess.SubprocessError):
-                pass
+        # The compositor exposes no pointer-position query. This host has a
+        # single physical output, so the first enabled output is the only
+        # choice; pass --output on a multi-output setup.
         for output in outputs:
             if not output.get("enabled") or (name and name != output["name"]):
                 continue

@@ -172,7 +172,7 @@ fixture、`tests/keymap_discovery.lua`（描述必须是英文动词开头且 �
   （`␣` 前缀全局键位、`␣m*` 多光标别名、`Ctrl+S` 保存、`␣uh` inlay hint、`␣qr` → `:restart!`、
   `␣gT` 双目录 diff、`␣rs` 串口、Markdown `,x/␣n` 区、TeX `,ll/␣n` 区等）。
 - **终端层交互**：`Ctrl+h/j/k/l` 与 `Alt+h/j/k/l` 由 smart-splits 与 tmux 的 pane-local
-  `@pane-is-vim` 协作；Mango 桌面键位不在 Neovim 范围，见 [keymap.md](keymap.md)。
+  `@pane-is-vim` 协作；Umbriel 桌面键位不在 Neovim 范围，见 [keymap.md](keymap.md)。
 - **插入模式契约**：`Tab` 依次为“接受整条 AI 幽灵文本 → 原生片段跳转 → 缩进”，
   `Ctrl+y`/`Enter` 确认菜单项（Enter 未选择则换行），`Ctrl+n/p` 选择，`Ctrl+e` 关菜单，
   `Ctrl+Space` 原生 LSP 补全，`Ctrl+→`/`Alt+l` 接受 AI 一个词，`Esc`/`Ctrl+]` 拒绝幽灵文本。
@@ -289,7 +289,7 @@ config 清单、原生默认键审计）、`neovim-integrations`（CodeDiff 与�
   包和托管 `~/.config/nvim/init.lua` 链接。
 - Neovim 配置包写入：`~/.config/nvim/init.lua`（HM 链接）；generated 数据与 parser runtime 在
   store 中，不写用户目录。
-- 已知限制：ui2 是实验接口；Kitty graphics、真实模型请求、硬件调试、Mango/kitty/tmux 实际按键
+- 已知限制：ui2 是实验接口；Kitty graphics、真实模型请求、硬件调试、Umbriel/kitty/tmux 实际按键
   路径属于实机证据，不由 headless checks 覆盖；`nvim_win_set_width` 仍是 0.13 弃用 API（尚未
   迁移到 `nvim_win_resize`，见 `plugins/layout.lua`）；`<C-l>` 保留给窗口导航，原生多光标清空
   由 `␣mc` 提供。

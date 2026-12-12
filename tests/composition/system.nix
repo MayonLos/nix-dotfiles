@@ -59,9 +59,9 @@ let
         && c.security.wrappers.sudo.source == "${c.security.sudo-rs.package}/bin/sudo";
       platform = c.nixpkgs.hostPlatform.system == system;
       noDesktop =
-        # 26.11 adds a NixOS programs.mango module, so option presence no
-        # longer says whether a desktop was selected; read its enable flag.
-        !(c.programs.mango.enable or false)
+        # Every Wayland session module only contributes when its enable flag
+        # is set; read the compositor flag instead of option presence.
+        !(c.programs.umbriel.enable or false)
         && !c.services.greetd.enable
         && !c.services.displayManager.gdm.enable
         && !c.services.xserver.enable;

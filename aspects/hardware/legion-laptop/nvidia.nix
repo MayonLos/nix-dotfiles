@@ -60,10 +60,10 @@
   # BusID; listing modesetting again would duplicate Device/Screen IDs if a
   # real Xorg server were ever enabled.
 
-  environment.etc."nvidia/nvidia-application-profiles-rc.d/50-mango-vram-fix.json".text = ''
+  environment.etc."nvidia/nvidia-application-profiles-rc.d/50-umbriel-vram-fix.json".text = ''
     {
       "rules": [
-        { "pattern": { "feature": "procname", "matches": "mango" },
+        { "pattern": { "feature": "procname", "matches": "umbriel" },
           "profile": "Limit Free Buffer Pool" }
       ],
       "profiles": [

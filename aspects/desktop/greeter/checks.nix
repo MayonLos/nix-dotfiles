@@ -36,8 +36,8 @@ if backend == "gtkgreet" then
         *' '*) echo "gtkgreet login command must be one path" >&2; exit 1 ;;
       esac
       grep -Fq 'XDG_SESSION_TYPE=wayland' ${session}
-      grep -Fq 'XDG_CURRENT_DESKTOP=mango:wlroots' ${session}
-      grep -Fq 'XDG_SESSION_DESKTOP=mango' ${session}
+      grep -Fq 'XDG_CURRENT_DESKTOP=Umbriel' ${session}
+      grep -Fq 'XDG_SESSION_DESKTOP=umbriel' ${session}
       grep -Fq 'exec ' ${session}
       grep -Fq '${lib.getExe pkgs.sway} --config /etc/greetd/sway.conf' ${commandFile}
       grep -Fq 'XCURSOR_THEME=${appearance.cursor.name}' ${commandFile}

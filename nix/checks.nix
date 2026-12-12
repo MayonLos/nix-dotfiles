@@ -33,7 +33,7 @@
         ../aspects/cli/keys-mayon/checks.nix
         ../aspects/cli/shell/checks.nix
         ../aspects/cli/herdr/checks.nix
-        ../aspects/desktop/mango-session/checks.nix
+        ../aspects/desktop/session/checks.nix
         ../aspects/desktop/greeter/checks.nix
         ../aspects/desktop/session-support/checks.nix
         ../aspects/desktop/umbriel-session/checks.nix

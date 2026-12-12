@@ -56,7 +56,7 @@ assert '-GtkTreeView-horizontal-separator: 8' in sidebar_rows
 assert 'font-size: 14px' in file_list and 'font-size: 14px' in sidebar_rows
 headerbar=rule('headerbar')
 assert 'min-height: 36px' in headerbar and 'alpha(@borders, 0.25)' in headerbar
-# Mango draws the frame, radius and floating shadow. A GTK3 CSD shadow margin
+# The compositor draws the frame, radius and floating shadow. A GTK3 CSD shadow margin
 # would make the toplevel surface larger than the xdg window geometry and show
 # up as square corners inside the rounded border.
 decoration=rule('decoration')

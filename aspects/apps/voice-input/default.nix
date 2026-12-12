@@ -6,7 +6,7 @@ _: {
       Unit = {
         Description = "Local voice input control socket";
         # The implicit Before=sockets.target creates a shutdown ordering cycle
-        # with mango-session.target. The socket is owned by the session target,
+        # with the graphical session target. The socket is owned by that target,
         # so keep only that ordering.
         DefaultDependencies = false;
         PartOf = config.nixDotfiles.graphicalSessionTargets;

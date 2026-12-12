@@ -16,7 +16,7 @@ text without duplicate numeric indices; the custom renderer draws a `border`
 underlines it in blue; inactive titles use `fg`, all on `deep`. Prefer one Kitty tab when tmux owns
 window navigation. Cursor, selection, underline and ANSI colors consume
 the same palette. The underline uses Kitty's custom Python tab-bar renderer
-because the built-in tab styles do not provide an active underline. Compositor blur must be supplied by the active session compositor: the Mango session blurs the translucent kitty/terminal windows and the Umbriel session enables window blur with the same radius/pass pair; Kitty itself does not change compositor rules. `command-line-runtime` parses this file with Kitty's own config loader and drives the custom tab renderer; build checks cannot observe compositor blur. Reduced motion disables cursor blinking and trail animation.
+because the built-in tab styles do not provide an active underline. Compositor blur must be supplied by the active session compositor: the Umbriel session enables window blur with radius 7 / 2 passes; Kitty itself does not change compositor rules. `command-line-runtime` parses this file with Kitty's own config loader and drives the custom tab renderer; build checks cannot observe compositor blur. Reduced motion disables cursor blinking and trail animation.
 OSC 11 changes the default background at the same 0.96 opacity, so equal
 application cells and padding remain seamless; it does not make Neovim opaque.
 

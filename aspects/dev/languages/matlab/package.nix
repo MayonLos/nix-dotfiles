@@ -186,7 +186,7 @@ let
     # needs it on a Wayland session too.
     export QT_QPA_PLATFORM=xcb
 
-    # mango does not reparent windows. Java AWT assumes a reparenting window
+    # The compositor does not reparent windows. Java AWT assumes a reparenting window
     # manager and paints the MATLAB desktop into a window it then loses track
     # of, which looks like a blank grey frame rather than an error.
     export _JAVA_AWT_WM_NONREPARENTING=1

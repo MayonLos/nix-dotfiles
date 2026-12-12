@@ -6,7 +6,7 @@
 }:
 let
   data = home.xdg.configFile."keys-mayon/bindings.json".source;
-  mango = home.xdg.configFile."mango/config.conf".source;
+  umbriel = home.xdg.configFile."umbriel/config.toml".source;
 in
 {
   keys-mayon =
@@ -21,7 +21,8 @@ in
       }
       ''
         ${pkgs.mayonTui.tools}/bin/mayon-tools keys --data ${data} list --json > listed.json
-        python3 ${../../../packages/mayon-tui/crates/keys/check_bindings.py} ${data} ${mango} listed.json
+        python3 ${../../../packages/mayon-tui/crates/keys/check_bindings.py} \
+          ${data} ${umbriel} listed.json
         mkdir "$out"
         cp ${data} "$out/bindings.json"
         cp listed.json "$out/listed.json"

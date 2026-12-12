@@ -73,7 +73,8 @@ in
     # Xwayland server -- that is the half that reaches XWayland clients.
     # x11.defaultCursor is deliberately left at its default: it names a cursor
     # *file* inside share/icons/<theme>/cursors/ (left_ptr), not the theme, and
-    # it is only ever used by xsession.profileExtra, which mango never runs.
+    # it is only ever used by xsession.profileExtra, which no Wayland session
+    # runs.
     x11.enable = true;
   };
 

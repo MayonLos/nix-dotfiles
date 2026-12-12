@@ -35,7 +35,7 @@ nix eval --no-write-lock-file --raw .#checks.x86_64-linux --apply 'c: builtins.c
 
 - `nr`（`nh os switch`）或 `sudo nixos-rebuild switch --flake .#nixos-btw` 会改变运行系统，只有任务明确包含应用时才执行。需要在真实终端输入密码。内核或 NVIDIA 驱动的版本跨更新时先用 `sudo nixos-rebuild boot --flake .#nixos-btw` 暂存为默认 generation，重启后才生效：本机 eDP 由独显驱动，运行中切换会让旧内核模块与新用户态驱动不匹配。
 - Home Manager 随系统一起切换，没有独立 switch。`nixos-rebuild test` 也会激活配置，不是只读检查。
-- 应用后要手动处理的：合成器、greeter、内核相关改动要重新登录或重启。`noctalia.service` 用 `X-Restart-Triggers` 在生成的配置变化时重启；polkit agent 与 clipboard bridge 只随 `mango-session.target` 启动；`desktop-benchmark` 是登录后一次性采样，切 generation 不会重跑。
+- 应用后要手动处理的：合成器、greeter、内核相关改动要重新登录或重启。`noctalia.service` 用 `X-Restart-Triggers` 在生成的配置变化时重启；polkit agent 与 clipboard bridge 只随 `graphical-session.target` 启动；`desktop-benchmark` 是登录后一次性采样，切 generation 不会重跑。
 - 应用后核对两件事：`readlink /run/current-system` 是新 toplevel，且 `systemctl status home-manager-mayon.service` 为 `active (exited)`。系统 generation 提升但 HM activation 失败时，用户配置仍是旧的；失败原因与恢复见 [desktop.md 排障](desktop.md#排障)。
 - 从代理或自动化会话执行 `switch`：它会重启用户会话单元，可能中断正在运行的 GUI/代理。用 `systemd-run` 之类的分离方式执行并写日志，再从日志和上面两项核对结果，不要依赖发起的那个会话存活。Noctalia 以 `shell.launch_apps_as_systemd_services` 启动的应用有自己的 user service cgroup，shell 重启不会带走；修改前从 Noctalia 启动的旧进程仍继承 `noctalia.service` cgroup，需重启一次。
 - 回滚：启动菜单选上一代，或 `sudo nixos-rebuild switch --rollback`。之后核对 system 和 Home Manager generation。回滚不能替代应用数据备份。
@@ -52,7 +52,7 @@ Git flake 只包含已跟踪文件，新文件 `git add` 后才进入求值。`p
 
 ## 隔离视觉验证
 
-不在用户的 Wayland 会话里开窗口、模拟按键，也不重启 fcitx5、mango 等桌面守护进程。
+不在用户的 Wayland 会话里开窗口、模拟按键，也不重启 fcitx5、umbriel 等桌面守护进程。
 
 | 对象 | 方式 |
 |---|---|
@@ -91,14 +91,14 @@ mayon-doctor      # 只读体检：generation、服务、磁盘、内存、电�
 - `systemd-logind` 每次扫描启动项会打印 `Version string 'Generation N NixOS ...' is not a valid version, accepting anyway`：systemd 262 开始校验 boot entry 的 version 字段，而 nixpkgs 仍写入 `Generation N ...`。
 - `fcitx5` 启动时一条 `config does not conform to schema` 警告来自 librime 1.17 对 Rime-Ice `opencc/emoji.json` 的校验；部署继续成功。
 - `nvidia-persistenced.service` 的 `PIDFile=/var/run/...` 被 systemd 262 提示 legacy 路径（nixpkgs 单元，服务本身正常）。
-- Mango 会话启动后约 30–60 秒可能出现一小段 `Atomic commit failed: Device or resource busy`（eDP-1），之后自行消失，显示与输入正常；原因未定位，不作为配置缺陷处理。
+- 冷启动会话时可能出现短暂的 `Atomic commit failed: Device or resource busy`（eDP-1），之后自行消失，显示与输入正常；原因未定位，不作为配置缺陷处理。
 
 ## 已知陷阱
 
 桌面相关陷阱（锁屏、主题、服务）见 [desktop.md](desktop.md#排障)。
 
-- **补丁型美化**（Mango 源码补丁）每个都配构建期检查，上游升级时失败而不是静默退化。
-- **跨频道输入与图形栈**：compositor/GPU 用户态（如 Mango）的 `nixpkgs` 必须 follows 主机频道。它链接主机 glibc，并在运行时从 `/run/opengl-driver` 加载系统 Mesa/GBM；独立 pin 的旧 glibc 会报 `version GLIBC_2.xx not found` 并让 compositor 以 `Failed to create GBM device` 退出。日志由 greetd 吞掉，需在会话启动脚本里落盘才能看到。
+- **合成器配置**不使用仓库补丁；生成配置由 `umbriel config validate` 在构建期校验。
+- **跨频道输入与图形栈**：compositor/GPU 用户态（如第三方合成器输入）的 `nixpkgs` 必须 follows 主机频道。它链接主机 glibc，并在运行时从 `/run/opengl-driver` 加载系统 Mesa/GBM；独立 pin 的旧 glibc 会报 `version GLIBC_2.xx not found` 并让 compositor 以 `Failed to create GBM device` 退出。日志由 greetd 吞掉，需在会话启动脚本里落盘才能看到。
 - **独显断电**：用户常主动给 NVIDIA 断电，`nvidia-smi` 报 No devices 属正常。
 - **zsh**：交互 shell 是 zsh，`$var` 不按空格拆分；管道状态用 `$pipestatus`（没有 bash 的 `$PIPESTATUS`）；交互 shell 已显式 `setopt interactive_comments`，粘贴带行内 `#` 注释的命令不会再把注释当参数；`pkill -f`/`pgrep -f` 的模式会匹配自己的命令行。多 PID 操作用 bash 脚本。
 - **`git worktree remove --force`** 会删掉其中被忽略的 `.work/`，要保留的产物先拷出。

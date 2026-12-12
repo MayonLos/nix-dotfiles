@@ -4,7 +4,7 @@ let
   system = "x86_64-linux";
   palette = import ../../aspects/appearance/appearance/onedark.nix;
 
-  # Public fixture facts only. These values make the actual Mango/session
+  # Public fixture facts only. These values make the actual compositor/session
   # modules evaluable; the fixture does not represent another deployable host.
   hostFacts = {
     inherit system;
@@ -114,10 +114,14 @@ let
       }
     )).nixosConfigurations;
 
-  aliceOnly = evaluate { "alice@hostA" = [ "interactive-session" ]; };
+  session = [
+    "interactive-session"
+    "umbriel-session"
+  ];
+  aliceOnly = evaluate { "alice@hostA" = session; };
   sharedHost = evaluate {
-    "alice@hostA" = [ "interactive-session" ];
-    "bob@hostA" = [ "interactive-session" ];
+    "alice@hostA" = session;
+    "bob@hostA" = session;
   };
   afterLastConsumerRemoved = evaluate { };
   avatarOnly = evaluate { "alice@hostA" = [ "avatar" ]; };
@@ -128,8 +132,8 @@ let
     (host configs hostName).home-manager.users.${user};
 
   hasHomeUnit = hm: name: builtins.hasAttr name hm.systemd.user.services;
-  # The unified shell: Noctalia plus its two session companions. The old
-  # mangobar/mako/swayosd/sweetbgd/swayidle units are intentionally gone.
+  # The unified shell: Noctalia plus its two session companions. Other
+  # desktop shell units are intentionally not selected.
   desktopUnits = [
     "noctalia"
     "polkit-gnome-authentication-agent-1"
@@ -150,6 +154,10 @@ let
   sharedBobHome = home sharedHost "hostA" "bob";
   hostBHome = home aliceOnly "hostB" "alice";
   hostBBobHome = home aliceOnly "hostB" "bob";
+  sharedAliceUmbriel = sharedAliceHome.xdg.configFile."umbriel/config.toml".source;
+  sharedBobUmbriel = sharedBobHome.xdg.configFile."umbriel/config.toml".source;
+  sharedAliceNoctalia = sharedAliceHome.xdg.configFile."noctalia/config.toml".source;
+  sharedBobNoctalia = sharedBobHome.xdg.configFile."noctalia/config.toml".source;
 
   results = {
     fontRolesAndCursorReachTheirConsumers =
@@ -167,13 +175,14 @@ let
     audioActivationIsBindingScoped =
       selectedHost.systemd.user.sockets.pipewire.wantedBy == [ ]
       && selectedHost.systemd.user.sockets.pipewire-pulse.wantedBy == [ ]
-      && builtins.elem "pipewire.socket" selectedHome.systemd.user.targets.mango-session.Unit.Wants
-      && !(unselectedHome.systemd.user.targets ? mango-session);
+      && builtins.elem "pipewire.socket" selectedHome.systemd.user.targets.graphical-session.Unit.Wants
+      && !(unselectedHome.systemd.user.targets ? graphical-session);
 
     browserIntegrationRequiresBrowserSelection = !(hasPackage selectedHome "firefox");
 
     selectedUserGetsDesktopAndInputAuthorization =
-      selectedHost.programs.mango.enable
+      selectedHost.programs.umbriel.enable
+      && !(selectedHost.programs.mango.enable or false)
       && selectedHost.services.pipewire.enable
       && selectedHost.xdg.portal.enable
 
@@ -187,19 +196,19 @@ let
       && hasInputGroup selectedHost "alice";
 
     selectionDoesNotCrossUsersOrHosts =
-      selectedHost.programs.mango.enable
+      selectedHost.programs.umbriel.enable
       && !hasInputGroup selectedHost "bob"
       && hasNoDesktopUnits unselectedHome
       && !unselectedHome.i18n.inputMethod.enable
       && !hasInputGroup unselectedHost "alice"
-      && !(unselectedHost.programs.mango.enable or false)
+      && !(unselectedHost.programs.umbriel.enable or false)
       && !unselectedHost.services.pipewire.enable
       && !unselectedHost.xdg.portal.enable
       && hasNoDesktopUnits hostBHome
       && hasNoDesktopUnits hostBBobHome;
 
     sharedHostSupportIsDeliveredOnceForBothConsumers =
-      sharedHostConfig.programs.mango.enable
+      sharedHostConfig.programs.umbriel.enable
       && sharedHostConfig.services.pipewire.enable
       && sharedHostConfig.xdg.portal.enable
 
@@ -211,9 +220,12 @@ let
         "alice"
         "bob"
       ]
-      && sharedAliceHome.wayland.windowManager.mango.settings.animations == 0
-      && sharedBobHome.wayland.windowManager.mango.settings.animations == 1
-      && !((host sharedHost "hostB").programs.mango.enable or false);
+      # The reduced-motion preference must reach the generated shell config:
+      # both users share the same palette and session, so the derivations may
+      # only differ through that preference.
+      && sharedAliceNoctalia.outPath != sharedBobNoctalia.outPath
+      && sharedAliceUmbriel.outPath == sharedBobUmbriel.outPath
+      && !((host sharedHost "hostB").programs.umbriel.enable or false);
 
     desktopDoesNotSelectLoginScreen =
       !(selectedHost.services.greetd.enable or false)
@@ -228,13 +240,13 @@ let
       && unselectedHost.users.users.bob.extraGroups == [ ];
 
     removingLastConsumerRemovesHostSupport =
-      !((host afterLastConsumerRemoved "hostA").programs.mango.enable or false)
+      !((host afterLastConsumerRemoved "hostA").programs.umbriel.enable or false)
       && !(host afterLastConsumerRemoved "hostA").services.pipewire.enable
       && !(host afterLastConsumerRemoved "hostA").xdg.portal.enable
       && hasNoDesktopUnits (home afterLastConsumerRemoved "hostA" "alice")
       && hasNoDesktopUnits (home afterLastConsumerRemoved "hostA" "bob");
 
-    avatarDoesNotSelectMango =
+    avatarDoesNotSelectSession =
       (home avatarOnly "hostA" "alice").xdg.dataFile ? "nix-dotfiles/alice-avatar.png"
       && !((home avatarOnly "hostA" "alice").programs.swaylock.enable or false);
 
@@ -300,10 +312,12 @@ pkgs.runCommand "den-interactive-session-composition" { nativeBuildInputs = [ pk
   cp "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf" "$out/qt-font-custom.conf"
   source ${qtFontMigration}
   cmp "$out/qt-font-custom.conf" "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf"
-  # Validate the reduced-motion branch with the actual pinned parser as well
-  # as checking its composition. The real host check covers the rich default.
-  ${lib.getExe sharedAliceHome.wayland.windowManager.mango.package} -c ${
-    sharedAliceHome.xdg.configFile."mango/config.conf".source
-  } -p > "$out/mango-reduced-motion.log" 2>&1 || { cat "$out/mango-reduced-motion.log"; exit 1; }
-  if grep -iE 'conflict|unknown|invalid|error' "$out/mango-reduced-motion.log"; then exit 1; fi
+  # Validate both generated session configs with the real compositor parser;
+  # the derivation difference above covers the reduced-motion branch.
+  for config in ${sharedAliceUmbriel} ${sharedBobUmbriel}; do
+    if ! ${sharedHostConfig.programs.umbriel.package}/bin/umbriel config validate -c "$config"; then
+      echo "Umbriel rejected a generated fixture config: $config" >&2
+      exit 1
+    fi
+  done
 ''

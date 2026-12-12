@@ -26,8 +26,6 @@ let
     name = "mark-shot-${version}-patched";
     src = upstream;
     patches = [
-      # mmsg window rectangles: upstream has no Mango backend.
-      ./patches/0001-mango-window-detection.patch
       # Captured frame pixels are the only grid on fractional-scale outputs.
       ./patches/0002-capture-pixel-grid.patch
       # Tolerate malformed config fields instead of dropping the whole file.
@@ -110,9 +108,8 @@ let
     LIBCLANG_PATH = "${lib.getLib pkgs.libclang}/lib";
 
     # Upstream tests need private reference fonts, the media library and a
-    # real display. Runtime coverage is `passthru.tests.e2e` (private headless
-    # Mango at 2560x1600@1.5) and is run manually; the Nix package stays lean
-    # so a system rebuild does not run the whole workspace suite.
+    # real display, so the Nix package stays lean and does not run the
+    # workspace suite on every system rebuild.
     doCheck = false;
 
     postInstall = ''
@@ -155,15 +152,6 @@ let
 
     passthru = {
       inherit media source version;
-      # Runtime suite: private D-Bus + private headless Mango at 2560x1600@1.5
-      # with real capture/copy/save/editor runs. Build it with
-      #   nix build --no-write-lock-file --print-out-paths --impure --expr \
-      #     '(import ./packages/mark-shot { pkgs = ...; rustc = ...; cargo = ...; }).passthru.tests.e2e'
-      # then run `<out>/bin/mark-shot-e2e`. See e2e/README.md.
-      tests.e2e = pkgs.callPackage ./e2e {
-        markShot = package;
-        upstreamScripts = "${source}/scripts";
-      };
     };
 
     meta = {

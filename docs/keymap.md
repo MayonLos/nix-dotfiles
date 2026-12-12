@@ -1,13 +1,13 @@
 ---
-summary: Umbriel（默认）/Mango（回退）、tmux、Neovim 与项目入口的按键和操作分层
+summary: Umbriel、tmux、Neovim 与项目入口的按键和操作分层
 read_when: 查某个快捷键、加改绑定、排查按键冲突；Neovim 用户键位以本文为唯一文档事实源
-code: [aspects/desktop/umbriel-session/home.nix, aspects/desktop/mango-session/mango/keybinds.nix, aspects/cli/shell/tmux.nix, aspects/dev/neovim/config/lua/mayon/config/keymaps.lua, aspects/dev/neovim]
-checks: [umbriel-session, mango-bind-contract, keys-mayon-bindings, desktop-composition, neovim]
+code: [aspects/desktop/umbriel-session/home.nix, aspects/cli/shell/tmux.nix, aspects/dev/neovim/config/lua/mayon/config/keymaps.lua, aspects/dev/neovim]
+checks: [umbriel-session, keys-mayon-bindings, desktop-composition, neovim]
 ---
 
 # 按键与操作
 
-**权威来源是源码**：默认 Umbriel 会话的按键在 `umbriel-session/home.nix` 生成；Mango 回退会话的按键在 `mango/keybinds.nix`，运行时用 `Super+F1` 或 `mayon-tools keys` 查看。下表是分组速览，与源码矛盾时以源码为准并修正本文。
+**权威来源是源码**：会话按键由 `umbriel-session/home.nix` 生成到 `~/.config/umbriel/config.toml`，同一份数据导出为 `~/.config/keys-mayon/bindings.json`；运行时用 `Super+F1` 或 `mayon-tools keys` 查看。下表是分组速览，与源码矛盾时以源码为准并修正本文。
 
 ## 自写工具入口
 
@@ -24,7 +24,7 @@ checks: [umbriel-session, mango-bind-contract, keys-mayon-bindings, desktop-comp
 
 | 范围 | 入口 | 规则 |
 |---|---|---|
-| 桌面窗口与工作区 | `Super` | Mango 拥有，不占用编辑器常用的 Ctrl/Alt 字母 |
+| 桌面窗口与工作区 | `Super` | Umbriel 拥有，不占用编辑器常用的 Ctrl/Alt 字母 |
 | 桌面搜索 | `Alt+Space` | Noctalia launcher 面板，唯一启动器；没有第二个启动器 |
 | 终端复用 | `Ctrl+a` 前缀，方向键跨层集成 | tmux 管 pane/window/session；`Ctrl+h/j/k/l` 移动、`Alt+h/j/k/l` 调整大小 |
 | 编辑器窗口与功能 | `Ctrl+h/j/k/l`、Space leader | smart-splits 用 pane-local `@pane-is-vim` 与 tmux 协作，编辑器边缘可移到相邻 pane |
@@ -34,7 +34,7 @@ tmux 保留前缀窗口管理；无前缀 `Ctrl+h/j/k/l` 根据 smart-splits 维
 `@pane-is-vim` 转给 Neovim 或移动 tmux pane，`Alt+h/j/k/l` 同理调整大小（tmux 每次 3 cell）。
 其他无前缀 Alt 字母/数字绑定仍清理；`Alt+b/f`、`Alt+C` 保持应用行为。复制模式保留 tmux 原生 vi 光标与选区键；上述跨层方向绑定属于 root 键表。`Ctrl+a Ctrl+a` 仍发送字面 Ctrl+a 给 shell。
 
-## Umbriel（默认会话）
+## Umbriel 会话
 
 `~/.config/umbriel/config.toml` 由 `aspects/desktop/umbriel-session/home.nix` 生成，`umbriel-session` 检查会执行 `umbriel config validate`。eDP-1 使用 2560×1600@165 / scale 1.5，scrolling 布局、12 px gap、2 px border / 18 px 圆角。
 
@@ -48,77 +48,38 @@ tmux 保留前缀窗口管理；无前缀 `Ctrl+h/j/k/l` 根据 smart-splits 维
 | 移动窗口（H/J/K/L 或方向键） | `Super+Shift+…` |
 | 工作区 / 移动窗口到工作区 | `Super+1…9` / `Super+Shift+1…9` |
 | 上一个/下一个工作区 | `Super+U` / `Super+I` |
-| 概览 / 最近窗口 | `Super+0` / `Super+Tab`（`Super+O` 不再绑定，避免与 `Super+0` 重复） |
+| 概览 / 返回上一个窗口 | `Super+0` / `Super+Tab` |
 | 布局循环 / 主窗口数量 | `Super+R` / `Super+Shift+I`、`Super+Shift+U` |
 | 列宽 / 吞并列 | `Super+Minus`、`Super+Equal`、`Super+Ctrl+Minus`、`Super+Ctrl+Equal` / `Super+Comma`、`Super+Period` |
 | 居中 / 首末列 | `Super+C` / `Super+Home`、`Super+End` |
-| scratchpad | `Super+Space`（浮动）、`Super+Shift+Space`（放入）、`Super+Ctrl+Space`（取回）、`Super+Ctrl+Tab`（切换） |
+| scratchpad | `Super+Shift+Space`（放入）、`Super+Ctrl+Space`（取回）、`Super+Ctrl+Tab`（聚焦下一个） |
 | 截图 / OCR | `Print`、`Ctrl+Print`、`Shift+Print`、`Super+Print`、`Super+Shift+Print` |
 | 媒体 / 亮度 / 麦克风 | 硬件键，全部走 Noctalia IPC |
 | 重载配置 / 显示器开关 | `Super+Alt+R` / `Super+Shift+P`、`Super+Shift+O` |
-| 窗口切换器 | `Alt+Tab` / `Alt+Shift+Tab` |
+| 会话内窗口切换 | 无独立切换器；`Super+Tab` 返回上一个窗口，`Alt+Tab` 不绑定 |
 
-## 桌面主要操作（Mango 回退会话）
+## 窗口规则
 
-| 操作 | 按键 | 声明行为 |
-|---|---|---|
-| 终端 / 文件 / 浏览器 | `Super+Enter` / `Super+E` / `Super+B` | 调用统一默认工具，禁止各入口独立硬编码应用 |
-| 临时终端 | `Super+Shift+Enter` | Kitty 命名 scratchpad，首次启动，再次显示/隐藏 |
-| 临时文件 / 系统监视 | `Super+Shift+E` / `Ctrl+Shift+Esc` | 分别呼出独立 Kitty class 的 Yazi / btop；普通 Kitty 不受匹配 |
-| 特殊工具工作区 | `Super+Shift+S` | 显示/隐藏 Tag 0，默认 scroller |
-| 停放 / 取回特殊窗口 | `Super+Ctrl+S` | 将当前窗口放入 Tag 0；在 Tag 0 使用时送回先前普通 tag，不主动跟随 |
-| 跨工作区可见 / 置顶 | `Super+Ctrl+G` / `Super+Alt+G` | 两个独立手动状态；前者限窗口所在输出，后者可能覆盖全屏窗口 |
-| 剪贴板 | `Super+V` | Noctalia 剪贴板历史面板；图片/文字预览由 Noctalia 处理，回车写回 Wayland |
-| 音量 / 亮度 / 麦克风 / 媒体 | 硬件键 | Noctalia IPC：`volume-up/down/mute`、`mic-mute`、`brightness-up/down`，媒体键用 `noctalia msg media toggle/stop/previous/next`；不再直接调用 playerctl |
-| 锁屏 | `Super+Alt+L` | Noctalia 锁屏，走登录 PAM；没有额外 idle 守护进程 |
-| 会话面板 | `Super+Shift+Escape` | Noctalia 会话面板（锁屏/重启/关机/登出）；`Super+Esc` 留给按键模式退出 |
-| 窗口聚焦 | `Super+j/k/l` 或方向键 | 向左只用方向键。`Super+H` 用来最小化窗口 |
-| 移动窗口 | `Super+Shift+j/k/l` 或方向键 | 向左只用方向键。`Super+Shift+H` 用来找回最小化窗口 |
-| 移到相邻显示器 | `Super+Ctrl+方向键` | 保留，不为当前锁定版本捏造 HJKL 方向语义 |
-| 去工作区 | `Super+1…9` | 编号稳定，不随应用关闭重排 |
-| 移窗口并跟随 | `Super+Shift+1…9` | 保留 Mango `tag` 的实际语义 |
-| 停放窗口、不跟随 | `Super+Ctrl+1…9` | 保留 `tagsilent`，帮助中说清差异 |
-| 最近窗口 / 概览 | `Super+Tab` / `Super+0` | 保留 |
-| 带标题预览 / 原生切换器 | `Super+Alt+J/K` / `Alt+Tab` | `Super+Alt+J/K` 是当前 tag 的 overcircle 前后；switcher 是缩略图面板，`Alt+Tab`/`Alt+Shift+Tab` 在当前 tag 内正向/反向循环，松开修饰键选中。`Super+Shift+T` 不再绑定 |
-| 跳转标签 | `Super+Shift+0` | 保留 togglejump，按 US 布局 HJKL 优先的字母标签选择窗口 |
-| 调整大小 | `Super+R`，随后 HJKL/方向键 | 保留模式；模式内 Esc 退出，所有模式下 `Super+Esc` 可退出 |
-| 最大化 / 真全屏 | `Super+F` / `Super+Shift+F` | 保留二者差异 |
-| 浮动 / 布局 / 主窗口 | `Super+Space` / `Super+=` / `Super+Z` | 布局仍为 tile/scroller/monocle。`Super+=` 循环这三种。主区域比例用 `Super+Minus` 减小、`Super+Ctrl+=` 增大。`Super+Shift+W` 不绑定 |
-| 壁纸 | `Super+W` | Noctalia 壁纸面板，浏览 `~/Pictures/Wallpapers`（`managed/` 内置 18 张、`local/` 用户图）；选中的壁纸由 Noctalia 自己绘制，不再有 sweetbg/Matuwall |
-| 关闭窗口 / 重载配置 | `Super+Q` / `Super+Alt+R` | 所有 Mango 模式可达；不全局拦截裸 Esc |
-| 最小化 / 找回 | `Super+H` / `Super+Shift+H` | 最小化同时进入 scratchpad 池；`Super+Shift+H`（`toggle_scratchpad`）取回。与命名临时终端不同。最小化后在顶栏工作区右侧出现 eye-off 计数（0 时隐藏），点击该计数也恢复最近一个 |
-| 操作帮助 | `Super+F1` | 显示同一份按键数据生成的分组帮助；新增工具键同步出现在帮助中 |
-
-所有 tag 默认使用 tile 布局，主区域比例 60%（`tag_rule = id:*,layout_name:tile`、
-`default_master_factor = 0.60`）；没有按用途或 app-id 预设的逐 tag 布局。`Super+=`
-循环当前 tag 的 tile/scroller/monocle，各 tag 的布局状态相互独立；任意应用仍能放在
-任意 tag。Tag 0 也按同一默认启动，用作临时工具的独立层次。
-显示器使用各自真实输出事实，没有硬编码外屏分配或 niri 式自动恢复承诺。
-
-named scratchpad 只有一个可见，呼出另一工具会隐藏前一个；跨屏呼出会使用当前输出。
-这些操作只控制窗口显示，不终止其中的 shell、文件操作、监视器或后台任务。
-普通最小化池、named scratchpad 与 Tag 0 是三个入口，不互相代替。
-
-Firefox 的英文标题 `Picture-in-Picture` 精确匹配浮动、跨 tag、安静打开，默认 480×270，
-靠右下方放置；不默认 overlay，避免主动压住全屏内容。需要置顶时手动 `Super+Alt+G`。
-截图、portal 文件选择及 Swayimg 使用相对输出尺寸；Luciole/Thunar 重命名保留应用尺寸提示。
-父窗口关联、模态与 IDE 弹窗沿用 Mango/应用逻辑；未用宽泛规则让整个 IDE 浮动或禁止聚焦。
-精确到父窗口中心、跨屏 DPI 无缝恢复和所有应用的焦点策略不是当前实现承诺。
-
-现有进阶操作（master 数量/比例、scroller 比例、隐藏边距、特定显示器开关等）继续保留，归入帮助的进阶分组；只对重复或冲突的入口去重，禁止因未列入主表就静默删除。完整来源是 [Mango 配置](../aspects/desktop/mango-session/mango.nix)。
+唯一规则表是 `aspects/desktop/umbriel-session/home.nix` 的 `settings.window_rule`：Luciole
+选择器、polkit 认证代理、portal 文件选择/设置对话框默认浮动；`mayon-*` 系列工具窗口
+（临时终端、Yazi、btop、Clash TUI、工具箱、Bilibili TUI）以 0.82×0.72 的浮动窗口打开。
+没有按用途或 app-id 预设的逐工作区布局：`layout.mode = "scrolling"` 是全局默认，
+`Super+R` 在 tile/scrolling/monocle 之间切换当前工作区；任意应用可放在任意工作区。
+`Super+F`/`Super+Shift+F` 分最大化与真全屏；`Super+M` 最大化到边缘；`Super+Space`
+手动切换浮动。这些操作只控制窗口显示，不终止其中的 shell、文件操作或后台任务。
 
 ## 截图、文件和剪贴板
 
 | 操作 | 入口 | 保留的行为 |
 |---|---|---|
-| 区域/窗口截图与标注 | `Print` | mark-shot，窗口矩形来自 `mmsg` |
+| 区域截图与标注 | `Print` | mark-shot。Umbriel 没有窗口检测后端，窗口吸附暂不可用；区域/滚动截图可用 |
 | 当前屏幕到剪贴板 | `Ctrl+Print` | 按指针所在输出选择，不能固定 eDP-1 |
 | 滚动截图 | `Shift+Print` | `mark-shot --scroll` |
 | 区域 / 全桌面 OCR | `Super+Print` / `Super+Shift+Print` | 英文+简体中文；取消选区安静退出，失败有提示 |
 | 截图文件位置 | 应用保存动作 | 显示真实目标路径；用户已选路径不被激活脚本重置 |
 | 打开 / 看图 | MIME 默认 | Luciole（`inode/directory`，portal FileChooser）；图片 Swayimg；PDF Zathura 默认、批注用 Zotero 内置阅读器；文本图形默认 VS Code，CLI 默认 Neovim |
 
-Thunar 仍作为次级文件管理器/自定义动作保留：“在此打开终端”“复制为图片”“复制路径”“粘贴剪贴板图片”“粘贴为链接”。文件 URI、路径文字、图片像素是三种不同用途，不能为了减少代码把它们合并成一种复制。迁移终端入口时保持当前文件夹作为 cwd，路径包含空格/中文/引号仍正常，不经拼接 shell 字符串。当前实现见 [文件动作](../aspects/apps/file-manager/thunar-actions.nix)、[终端入口](../aspects/apps/file-manager/thunar-terminal.nix)、[截图](../aspects/desktop/mango-session/screenshot.nix)。
+Thunar 仍作为次级文件管理器/自定义动作保留：“在此打开终端”“复制为图片”“复制路径”“粘贴剪贴板图片”“粘贴为链接”。文件 URI、路径文字、图片像素是三种不同用途，不能为了减少代码把它们合并成一种复制。迁移终端入口时保持当前文件夹作为 cwd，路径包含空格/中文/引号仍正常，不经拼接 shell 字符串。当前实现见 [文件动作](../aspects/apps/file-manager/thunar-actions.nix)、[终端入口](../aspects/apps/file-manager/thunar-terminal.nix)、[截图](../aspects/desktop/session/screenshot.nix)。
 
 `Super+V` 打开 Noctalia 剪贴板面板，历史由 Noctalia 保存在 `~/.local/state/noctalia`；没有 cliphist 数据库或 paste-key。X11↔Wayland 桥仍由 `clipboard-bridge.service` 负责；虚拟键盘粘贴依赖 compositor 的 virtual-keyboard 协议，失败时内容仍留在剪贴板。
 
@@ -139,8 +100,7 @@ Kitty 新窗口默认进入普通 shell，不自动套 tmux。用户需要保持
 | 重载 | `r` |
 
 终端视觉沿用共享 One Dark：Kitty 阅读面是 deep、0.96 不透明度，正文 brightFg，内边距 10 格；
-透明窗口的模糊由当前会话合成器提供（Mango 对 kitty/终端窗口启用模糊，Umbriel 开启全局窗口模糊），
-Kitty 自身不写合成器规则。两个及以上标签才显示标签栏，整条在 deep 上：当前标签 brightFg 加粗并在 blue 下划线，
+透明窗口的模糊由会话合成器提供（Umbriel 的窗口模糊设置），Kitty 自身不写合成器规则。两个及以上标签才显示标签栏，整条在 deep 上：当前标签 brightFg 加粗并在 blue 下划线，
 普通标签 fg，标签间分隔符用 border。
 tmux 状态栏贴顶、背景继承终端默认、正文 brightFg：会话名前是 blue `▎`，当前窗口 brightFg 加粗并带 blue 下划线，
 非当前窗口降为 muted/fg；`PREFIX`、`COPY`、`ZOOM` 只在对应状态出现，没有常驻时钟或路径；pane 边框用 surface，
