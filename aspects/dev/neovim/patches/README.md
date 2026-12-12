@@ -17,7 +17,6 @@ never use `:Lazy`, `:TSInstall` or any runtime git/network install.
 | 7 | Rainbow-delimiters `health.lua` `--replace-fail` | health early return with no custom config | upstream returns before any report; Neovim treats an empty healthcheck report as a hard ERROR (verified again on 0.13), so the patch emits the default-config OK line | `--replace-fail` | build + `neovim-health` |
 | 8 | CodeCompanion `dependencies = [ plenary-nvim ]` | plugin dependency graph | keep the runtime graph on the editor's stable LuaJIT/Plenary instead of introducing a second LuaJIT | nixpkgs override; build | `tests/ai.lua` (`neovim-completion`) |
 | 9 | CodeCompanion-history `dependencies = [ plenary-nvim ]` + `doCheck = false` | plugin dependency graph and check | same single-Plenary rule; the upstream check does not apply to this wrapper | nixpkgs override; build | `tests/ai.lua` (`neovim-completion`) |
-| 10 | `patches/gdb-dap-detach.patch` | GDB `python/gdb/dap/server.py` | remote disconnect(false) must detach instead of asking GDB to kill the target | patch application fails the build | `tests/debug_gdb.lua` (`neovim-integrations`) |
 
 Related non-patch pins:
 
@@ -25,8 +24,6 @@ Related non-patch pins:
   (`parsers.nix`); runtime-provided grammars are excluded there, not patched.
 - `nvim-unwrapped` and `codecompanion-nvim` are plain 26.11 stable packages;
   version bumps are regular nixpkgs updates, not local patches.
-- `debug-tools.nix` applies patch #10 to a copied GDB data directory, keeping
-  the locked GDB binary and ABI unchanged.
 
 Upgrade procedure: change `flake.lock` or the `nix/pkgs.nix` exception in its
 own commit, run `nix build .#packages.x86_64-linux.neovim` so every guard

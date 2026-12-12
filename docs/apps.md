@@ -261,7 +261,7 @@ checks: []
 | EasyEffects（条件） | 明确需要麦克风 EQ、降噪、压缩或输出处理 | 系统不常驻 echo-cancel（曾拖垮蓝牙 A2DP），通话应用自带回声消除。效果链增加调试和处理成本，没有需求先不加。 | 用户级音效能力，避免双重处理。 |
 | Heroic（条件） | 确实有 Epic/GOG/Amazon 游戏 | 商店登录和 Wine/游戏兼容另需维护，Steam/Prism 用户不自动需要。 | 游戏桌面角色。 |
 | darktable（条件） | 拍 RAW，需要冲洗和照片库 | 与 GIMP 分工；普通截图/网页图片无需增加。 | 摄影角色。 |
-| Nvim DAP / Neotest（条件） | 希望断点、变量、测试发现/结果留在 Nvim | IDE 已有对应能力；需要按语言维护 adapter。之前已删除 DAP，不能未经选择重新加入。 | 原生 Lua 迁移完成后，按语言单独决定。 |
+| Nvim DAP / Neotest（条件） | 希望断点、变量、测试发现/结果留在 Nvim | 当前配置不安装 DAP/Neotest；IDE 已有对应能力，重新引入需按语言维护 adapter。 | 按语言单独决定，不默认加入。 |
 | JupyterLab（条件） | Python 实验、数据分析和可交互报告 | PyCharm/VSCode/MATLAB 已覆盖部分场景；优先项目 flake/uv 环境，不扩大全局 Python。 | 具体项目。 |
 
 官方依据：[Borg](https://borgbackup.readthedocs.io/en/stable/)、[Connector](https://www.zotero.org/support/connector)、[uBlock Origin](https://github.com/gorhill/uBlock)、[Xarchiver](https://github.com/ib/xarchiver)、[Syncthing FAQ](https://docs.syncthing.net/users/faq.html)、[Zotero 数据目录限制](https://www.zotero.org/support/kb/data_directory_in_cloud_storage_folder)、[rclone](https://rclone.org/)、[Tailscale](https://tailscale.com/docs/concepts/what-is-tailscale)、[LVFS/fwupd](https://fwupd.org/)、[Okular](https://apps.kde.org/okular/)、[Xournal++](https://xournalpp.github.io/)、[Crosspipe](https://github.com/dp0sk/crosspipe)、[EasyEffects](https://github.com/wwmm/easyeffects)、[Heroic](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher)、[darktable](https://www.darktable.org/)、[Wireshark](https://www.wireshark.org/docs/)、[Inkscape](https://inkscape.org/doc/)、[Audacity](https://support.audacityteam.org/)、[GParted](https://gparted.org/documentation.php)、[Meld](https://meldmerge.org/help/)。

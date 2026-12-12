@@ -70,9 +70,6 @@ local function evidence_for(description)
 		add("completion")
 		add("completion_ui")
 		add("ai")
-	elseif text:find("debug", 1, true) or text:find("breakpoint", 1, true) then
-		add("debug")
-		add("debug_gdb")
 	elseif
 		text:find("git", 1, true)
 		or text:find("hunk", 1, true)
@@ -176,11 +173,6 @@ local function safe_map(map)
 		"terminal",
 		"lazygit",
 		"git",
-		"debug",
-		"breakpoint",
-		"launch",
-		"attach",
-		"disconnect",
 		"task",
 		"serial",
 		"code action",
@@ -249,12 +241,6 @@ local function safe_map(map)
 				if map.callback then
 					return "stub",
 						"invoke configured terminal callback with terminal/job/system launch replaced by offline stub"
-				end
-			elseif token == "debug" or token == "breakpoint" or token == "launch" or token == "attach" then
-				reason = "requires a target process or listener; none started"
-				if map.callback then
-					return "stub",
-						"invoke configured debug callback with DAP launch/continue/step/disconnect replaced by offline stubs"
 				end
 			elseif
 				token == "diff"
@@ -604,34 +590,6 @@ local function with_offline_boundaries(callback, description)
 			end,
 		}
 	end
-	local dap_methods = {}
-	if description:lower():find("debug", 1, true) or description:lower():find("breakpoint", 1, true) then
-		local dbg = require("mayon.features.debug")
-		dbg.ensure()
-		local dap = require("dap")
-		for _, name in ipairs({
-			"continue",
-			"run",
-			"run_to_cursor",
-			"step_over",
-			"step_into",
-			"step_out",
-			"disconnect",
-			"terminate",
-			"toggle_breakpoint",
-			"set_breakpoint",
-			"clear_breakpoints",
-			"pause",
-		}) do
-			if type(dap[name]) == "function" then
-				dap_methods[name] = dap[name]
-				dap[name] = function(...)
-					record_effect("dap." .. name, { ... })
-					return true
-				end
-			end
-		end
-	end
 	local ok, result = xpcall(callback, debug.traceback)
 	vim.system = original.system
 	vim.fn.jobstart, vim.fn.termopen = original.jobstart, original.termopen
@@ -640,12 +598,6 @@ local function with_offline_boundaries(callback, description)
 	vim.fn.mode = original.mode
 	os.execute, io.popen = original.execute, original.popen
 	vim.uv.spawn = original.uv_spawn
-	if next(dap_methods) then
-		local dap = require("dap")
-		for name, method in pairs(dap_methods) do
-			dap[name] = method
-		end
-	end
 	vim.cmd.terminal = terminal_cmd
 	for index = #plugin_boundaries, 1, -1 do
 		local entry = plugin_boundaries[index]
@@ -914,14 +866,10 @@ local function command_inventory(commands, scope, buffer)
 			row.reason = "requires image or formula context; no fixture renderer invoked"
 		elseif name == "Urls" or name == "UrlsBuffer" then
 			row.reason = "interactive URL selection; picker was not confirmed"
-		elseif name == "DebugLuaListen" then
-			row.reason = "starts a listener; network/socket action prohibited"
 		elseif name:match("^Texlab") then
 			row.reason = "requires a TeX document or external texlab/build process"
 		elseif name:match("CodeCompanion") or name:match("Minuet") or name:match("ClaudeCode") then
 			row.reason = "AI request/CLI boundary; no offline response fixture is bound to this command"
-		elseif name:match("Dap") or name:match("Debug") then
-			row.reason = "requires a debug target or starts a process/listener; none started"
 		elseif name:match("Git") or name:match("Neogit") or name:match("CodeDiff") then
 			row.reason = "Git context or repository mutation; no Git subprocess or state change allowed"
 		elseif name:match("Format") or name:match("Lint") or name:match("Conform") then

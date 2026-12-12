@@ -55,14 +55,11 @@ local explicit_pack = {
 	"mini.ai",
 	"mini.diff",
 	"mini.sessions",
-	"nvim-dap-view",
-	"nvim-dap-virtual-text",
 	"nvim-jdtls",
 	"nvim-surround",
 	"nvim-treesitter-context",
 	"nvim-treesitter-textobjects",
 	"nvim-web-devicons",
-	"one-small-step-for-vimkind",
 }
 
 -- Test files that are infrastructure rather than individually scheduled tests,

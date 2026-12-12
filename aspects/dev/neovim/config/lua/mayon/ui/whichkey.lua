@@ -27,7 +27,6 @@ local groups = {
 	{ "<leader>s", "Search", "󰍉" },
 	{ "<leader>g", "Git", "󰊢" },
 	{ "<leader>l", "LSP", "󰒋" },
-	{ "<leader>d", "Debug", "󰃤" },
 	{ "<leader>a", "AI", "󰧑" },
 	{ "<leader>t", "Terminal", "" },
 	{ "<leader>u", "UI", "󰙵" },

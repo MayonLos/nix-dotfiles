@@ -170,30 +170,6 @@ let
       stage = "eager";
     }
     {
-      attr = "nvim-dap";
-      pkg = vimPlugins.nvim-dap;
-      group = "utility";
-      stage = "lazy";
-    }
-    {
-      attr = "nvim-dap-view";
-      pkg = vimPlugins.nvim-dap-view;
-      group = "utility";
-      stage = "explicit";
-    }
-    {
-      attr = "nvim-dap-virtual-text";
-      pkg = vimPlugins.nvim-dap-virtual-text;
-      group = "utility";
-      stage = "explicit";
-    }
-    {
-      attr = "one-small-step-for-vimkind";
-      pkg = vimPlugins.one-small-step-for-vimkind;
-      group = "utility";
-      stage = "explicit";
-    }
-    {
       attr = "nvim-jdtls";
       pkg = vimPlugins.nvim-jdtls;
       group = "languages";

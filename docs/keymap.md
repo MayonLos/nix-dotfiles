@@ -218,25 +218,6 @@ Leader 为 Space（下表 `␣`），localleader 为逗号。which-key 分组为
 | CodeCompanion chat `Ctrl+S` / `,r` | 发送 / 重新生成回复 |
 | CodeCompanion chat `ga` / `gh` / `,h` | 切换 adapter / 浏览历史 / 保存当前聊天 |
 
-### 调试键位
-
-调试栈（nvim-dap、dap-view、dap-virtual-text）在第一次调试动作时才加载；键位本身始终注册。
-
-| 键位 | 行为 |
-|---|---|
-| `␣dc` / `F5` | 继续 |
-| `␣db` / `F9` | 切换断点 |
-| `␣dn` / `F10` | 单步跳过 |
-| `␣di` / `F11` | 单步进入 |
-| `␣do` / `Shift+F11` | 单步跳出 |
-| `␣dt` / `Shift+F5` | 终止调试 |
-| `␣dq` | 断开调试器 |
-| `␣dC` / `␣dR` / `␣dl` / `␣dX` / `␣dp` | 运行到光标 / 重启 / 重跑上次配置 / 清除断点 / 暂停 |
-| `␣dB` / `␣dL` | 条件断点 / logpoint |
-| `␣ds` / `␣du` / `␣dr` | 选择启动配置 / 切换调试面板 / 打开调试 REPL |
-| `␣dh` / `␣de` | 查看值 / 添加 watch 表达式 |
-| `␣dj` / `␣dJ` | 调试最近的 Java 测试 / Java 测试类 |
-
 原生 LSP 菜单不预选；选中候选时 popup 显示文档，边框跟随 rounded。输入 `(` / `,` 自动签名帮助。
 AI 只显示灰色幽灵文本，不进入补全菜单；菜单显示期间隐藏 Copilot/Minuet 幽灵文本。
 通用 picker 中 `Alt-p` 切换预览；宽窗口默认给文件/最近文件/文本搜索显示预览，窄窗口改为上下堆叠或隐藏。

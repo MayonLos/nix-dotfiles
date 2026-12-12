@@ -115,7 +115,6 @@ local expected_groups = {
 	Search = true,
 	Git = true,
 	LSP = true,
-	Debug = true,
 	AI = true,
 	Terminal = true,
 	UI = true,
@@ -185,7 +184,6 @@ local action_verbs = {
 	Cycle = true,
 	Create = true,
 	Delete = true,
-	Debug = true,
 	Disconnect = true,
 	Disable = true,
 	Dismiss = true,
@@ -305,72 +303,6 @@ local function assert_owner(lhs, callback)
 		assert(mapping.noremap == 1, "critical mapping must not remap: " .. lhs)
 	end
 end
-local debug_spec = require("mayon.plugins.utility")[1]
-assert(debug_spec[1] == "nvim-dap")
--- lz.n intentionally retains each first-key wrapper after trigger_load().
--- Replay the real key with only action boundaries stubbed, then compare the
--- installed callback identity. No debugger, input prompt or panel is opened.
-local boundaries = {
-	["dap"] = {
-		"continue",
-		"toggle_breakpoint",
-		"step_over",
-		"step_into",
-		"step_out",
-		"disconnect",
-		"terminate",
-		"run_to_cursor",
-		"restart",
-		"run_last",
-		"clear_breakpoints",
-		"pause",
-	},
-	["mayon.features.debug"] = { "breakpoint", "select" },
-	["dap-view"] = { "toggle", "open", "jump_to_view", "add_expr" },
-	["dap.ui.widgets"] = { "hover" },
-	["mayon.features.java_debug"] = { "test_nearest_method", "test_class" },
-}
-local restore = {}
-for name, methods in pairs(boundaries) do
-	local module = require(name)
-	for _, method in ipairs(methods) do
-		restore[#restore + 1] = { module, method, module[method] }
-		module[method] = function() end
-	end
-end
-local replay_ok, replay_error = pcall(function()
-	for _, key in ipairs(debug_spec.keys) do
-		local lhs = key[1]:gsub("<leader>", vim.g.mapleader)
-		vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(lhs, true, false, true), "xt", false)
-		assert_owner(key[1], key[2])
-	end
-end)
-for _, entry in ipairs(restore) do
-	entry[1][entry[2]] = entry[3]
-end
-assert(replay_ok, replay_error)
-
-local debug_keys = 0
-for _, key in ipairs(debug_spec.keys) do
-	assert(type(key[2]) == "function", "debug key must declare its callback: " .. key[1])
-	assert_owner(key[1], key[2])
-	debug_keys = debug_keys + 1
-end
-assert(debug_keys == 27, "update ownership coverage when changing Debug keys")
-
--- Negative controls: overwrites really do fail this assertion, including an
--- otherwise invisible buffer-local shadow. Restore the original global map.
-local original = effective("<leader>db", contexts[1])
-vim.keymap.set("n", "<leader>db", function() end)
-local global_ok = pcall(assert_owner, "<leader>db", original.callback)
-vim.keymap.set("n", "<leader>db", original.callback, { desc = original.desc, silent = original.silent == 1 })
-assert(not global_ok, "ownership check missed a global overwrite")
-vim.keymap.set("n", "<leader>db", function() end, { buffer = buf })
-local buffer_ok = pcall(assert_owner, "<leader>db", original.callback)
-vim.keymap.del("n", "<leader>db", { buffer = buf })
-assert(not buffer_ok, "ownership check missed a buffer-local shadow")
-assert_owner("<leader>db", original.callback)
-
 -- The discover-all entry is defined outside the plugin spec. Exercise its
 -- final callback with boundary spies, without opening a UI or triggering work.
 local loader, wk = require("lz.n"), require("which-key")
@@ -406,7 +338,7 @@ assert(not discovery_ok, "discovery check missed an overwritten callback")
 assert_discovery()
 assert_owner("<leader>?", discovery.callback)
 
-for _, group in ipairs({ "s", "g", "l", "d", "a", "t", "u", "f", "p", "r", "x", "m", "c" }) do
+for _, group in ipairs({ "s", "g", "l", "a", "t", "u", "f", "p", "r", "x", "m", "c" }) do
 	for _, context in ipairs(contexts) do
 		assert(
 			vim.tbl_isempty(effective("<leader>" .. group, context)),
@@ -419,8 +351,6 @@ end
 -- while building its real view tree. Check the same tree it renders.
 local mode_tree = require("which-key.buf").get({ mode = "n", buf = 0 })
 assert(mode_tree and mode_tree.tree, "which-key did not build the normal-mode tree")
-local debug_node = mode_tree.tree:find(" d")
-assert(debug_node and debug_node:count() > 0)
 vim.fn.setreg("a", "ciwvalue")
 local macro_node = mode_tree.tree:find("@")
 assert(macro_node and macro_node:can_expand(), "macro prefix needs its own discovery spec")
@@ -430,9 +360,7 @@ assert(macro_node:expand().a.keys == "@a", "macro selection must retain its pare
 assert(macro_node:expand()["@"].keys == "@@", "repeat selection must replay the complete macro command")
 vim.fn.setreg("a", "")
 assert(not macro_node:expand().a, "empty macro registers must stay hidden")
--- Group labels come from which-key's public renderer (no +N count patch);
--- the group still carries all of its children.
-assert(debug_node:count() >= 10, "the Debug group must keep its child mappings")
+-- Group labels come from which-key's public renderer (no +N count patch).
 assert(vim.tbl_contains(config.sort, "manual"), "common groups must retain explicit spec order")
 assert(vim.tbl_isempty(require("which-key.tree").dups), "which-key found duplicate virtual mappings")
 assert(
@@ -442,7 +370,7 @@ assert(
 
 vim.api.nvim_buf_delete(buf, { force = true })
 print(
-	("Keymap discovery passed: %d described mappings, 16 groups, 27 Debug callback owners, discovery action, free leader prefixes, no virtual duplicates"):format(
+	("Keymap discovery passed: %d described mappings, 15 groups, discovery action, free leader prefixes, no virtual duplicates"):format(
 		keymaps
 	)
 )

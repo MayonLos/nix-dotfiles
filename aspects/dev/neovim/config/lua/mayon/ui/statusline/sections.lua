@@ -230,7 +230,6 @@ function M.build(redraw_status)
 		Diagnostics,
 		Align,
 		Recording,
-		Debug,
 		SearchCount,
 		AI,
 		{
@@ -280,8 +279,6 @@ function M.build(redraw_status)
 					qf = "Quickfix",
 					terminal = "Terminal",
 					grug_far = "Search & replace",
-					["dap-view"] = "Debug",
-					["dap-repl"] = "Debug REPL",
 				}
 				local name = names[ft] or names[vim.bo.buftype] or (ft ~= "" and ft:gsub("_", " ") or "Tools")
 				return " " .. text.fit(name, 28) .. " "
@@ -289,7 +286,6 @@ function M.build(redraw_status)
 			hl = { fg = "fg", bold = true },
 		},
 		Align,
-		Debug,
 		Ruler,
 	}
 

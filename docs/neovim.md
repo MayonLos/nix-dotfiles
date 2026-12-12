@@ -16,10 +16,9 @@ Lua 拥有行为，lz.n 只负责按事件/命令/键位触发加载。用户键
 `default.nix` 是 Den 注册入口：安装 normal wrapper 与 `trash-cli`，把 `~/.config/nvim/init.lua`
 链接到 store 内 config 的 `init.lua`，并断言已选择 appearance。`package.nix` 是公开工厂，
 参数为 `pkgs`、`palette`、`contributions`、可选 `nixOptions = { flake; host; }` 与
-`profile = "full" | "minimal"`，返回 `normal`、`dev`、`configDir`；`checks.nix` 是公开检查钩子，
-`config/`、`plugins.nix`、`parsers.nix`、`debug-tools.nix` 是私有实现。独立 flake 输出经
-`nix/outputs.nix` 调用同一工厂（`neovim`、`neovim-dev`，以及只去掉 debug 工具闭包的
-`neovim-minimal`）。43 个插件/parser 配置根（42 个 manifest root 加 parser runtime）的清单与依赖图在 `plugins.nix`；LSP 的 server
+返回 `normal`、`dev`、`configDir`；`checks.nix` 是公开检查钩子，
+`config/`、`plugins.nix`、`parsers.nix` 是私有实现。独立 flake 输出经
+`nix/outputs.nix` 调用同一工厂（`neovim`、`neovim-dev`）。39 个插件/parser 配置根（38 个 manifest root 加 parser runtime）的清单与依赖图在 `plugins.nix`；LSP 的 server
 数据来自 generated languages，编辑器侧适配按 server 放在
 `config/lua/mayon/lsp/servers/<server>.lua`，生命周期拆为 attach/progress/capabilities/
 keymaps/diagnostics，texlab 命令与 jdtls adapter 分别在 `lsp/commands/texlab.lua`、
@@ -36,9 +35,8 @@ compat/terminal 分域，`ui/statusline/` 分为 init（安装与事件）、ai�
 300 行时在提交说明中给出理由（`ui/panels/ai.lua` 由原文件原样移动，`ui/statusline/sections.lua`
 是单个 heirline 组件树，进一步拆分只会把状态跨文件传递）。
 
-wrapper 闭包（`nix path-info -S`）为 full 3 930 593 584 B（3.66 GiB）、minimal
-1 511 674 344 B（1.41 GiB）；minimal 保留同一份 config、插件 payload 与 LSP，只缺 debug
-工具，debug 入口会提示安装完整包而不是崩溃，细节见功能 README。
+wrapper 闭包（`nix path-info -S`）为 2 025 529 960 B（1.89 GiB）；`normal` 与 `dev` 共用同一份
+config、插件 payload 与 LSP，差异只在主题缓存与 `NVIM_CONFIG_DIR` 的默认值。
 
 构建期做了三件事：复制仓库 `config/`；把 Nix 拥有的数据按第一个消费者拆成
 `lua/mayon/generated/{theme,plugins,languages,runtime}.lua` 四个确定性数据段（每段 <8 KiB，
@@ -49,7 +47,7 @@ theme/plugins/runtime，languages 段在首次建立 LSP 数据时加载。开�
 
 wrapper 的 `VIMINIT` 把 `configDir`、generated 数据目录与 `parser_runtime` 加入 runtimepath 后
 `dofile` 同一份 `init.lua`；它设置 `NVIM_CONFIG_DIR`、`NVIM_NOTTYFAST=1`（跳过 0.12/0.13 早于配置的
-OSC 11/DSR 阻塞探测），把 11 个 pinned 工具前置到 PATH，并关闭 Ruby/Python/Node/Perl provider。
+OSC 11/DSR 阻塞探测），把 10 个 pinned 工具前置到 PATH，并关闭 Ruby/Python/Node/Perl provider。
 `dev` wrapper 只把 `NVIM_CONFIG_DIR` 改为 `--set-default`，`reduced` 变体只是 reduced-motion 的
 palette 变体，两者都复用同一 config。Home Manager 构建还会生成 `nix_options`（flake 路径与宿主名）
 供 nixd 使用；独立 flake 包没有这份数据，因此两者 config 的差异只在 generated 的 nix_options。
@@ -88,7 +86,7 @@ treesitter-context 由 `[c`、mini.ai 由 Visual/Operator-pending 的
 gitsigns 先 `vim.fs.root(buf,{".git"})` 判断，仓库外只在按 `<leader>g*`/`]h` 时提示，不加载；
 conform/nvim-lint 移到首次保存的 `BufWritePre`（加载后第一个 `BufWritePost` 即 lint，保存仍先
 格式化，见 `tests/save_hooks.lua`）；mini.sessions 随首个文件初始化，heirline/statusline 只随
-首个文档或 UIEnter 加载。少数入口用显式 `loader.pack()`：DAP view/virtual text、heirline、
+首个文档或 UIEnter 加载。少数入口用显式 `loader.pack()`：heirline、
 devicons、CodeCompanion history、mini.diff、mini.sessions、one-small-step、nvim-jdtls；原生
 `:DiffTool`、`:Undotree`、matchit 直接使用 Neovim runtime。
 
@@ -172,7 +170,7 @@ OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 READM
 
 ## 验证方式与边界
 
-检查分为 12 个可单独构建的域，`neovim` 是汇总入口：
+检查分为 11 个可单独构建的域，`neovim` 是汇总入口：
 
 | 检查 | 覆盖 |
 |---|---|
@@ -181,15 +179,14 @@ OSC 11、退出/挂起恢复，细节见 [visual.md](visual.md) 与[功能 READM
 | `neovim-completion` | 原生补全、AI 幽灵文本与插入契约 |
 | `neovim-ui` | dashboard、panels/picker、outline、视觉表面 |
 | `neovim-lsp` | 13-filetype 矩阵、9 个语言 samples、pinned server 集成、首文件 argv 路径、enabled config 清单、原生默认键审计、`:checkhealth vim.lsp` headless 白名单 |
-| `neovim-integrations` | CodeDiff、debug、Java/GDB 接线 |
+| `neovim-integrations` | CodeDiff 与工作流接线 |
 | `neovim-startup-budget` | 5 次独立 HOME/XDG 的空启动与首文件中位数断言与 JSON 报告，阈值与实测值见[加载层](#加载层) |
 | `neovim-manifest` | Nix 插件/依赖清单断言、Lua spec↔payload 双向校验、每个测试文件都有域归属 |
 | `neovim-health` | 全插件 `:checkhealth`：headless 只接受环境型 ERROR（kitty graphics、无 display/terminal/图像工具）与 sandbox WARNING 白名单，未知 ERROR/WARNING 失败；真实 UI 拒绝所有 ERROR（白名单与 README 同步） |
-| `neovim-minimal` | minimal profile 的 wrapper 启动、插件/LSP/格式化 parity，以及 debug 入口的“未安装”提示（不崩溃） |
 | `neovim-keymap` | 启动期全局映射快照（`tests/fixtures/keymaps.json`）对比、leader 前缀解析、`docs/keymap.md` 键位覆盖；懒加载后注册的映射按 owner 白名单登记 |
 | `neovim-theme` | palette 派生断言（`Normal.bg`/浮窗/状态栏/诊断色/mode 组）、圆角边框、已删除组不回流、`ui/theme/` 无字面 `#rrggbb`；与 `palette-contrast` 互补。状态栏当前文件名 bold/bright、tabline 分支 cyan、诊断 virtual text/lines 用淡色斜体、cursorline 混合 0.68、dashboard 标题下细线，均为视觉层改动 |
 
-汇总检查只是依赖这 12 个域；任一域可单独重跑（`nix build .#checks.x86_64-linux.neovim-<域>`）。
+汇总检查只是依赖这 11 个域；任一域可单独重跑（`nix build .#checks.x86_64-linux.neovim-<域>`）。
 每条检查使用私有 HOME/XDG、无网络、pinned server；`selfcheck_capture.lua` 在 VIMINIT 前装载，
 捕获 ERROR 通知、echo、autocmd/scheduled 异常、`:messages`、`v:errmsg`、setup 失败与 LSP 原始日志，
 未知错误会让进程失败；负向 fixture 验证捕获机制本身。求值、构建、隔离 headless 与实机是不同证据

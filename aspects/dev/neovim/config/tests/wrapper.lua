@@ -17,17 +17,6 @@ elseif mode == "dev" then
 	assert(require("mayon.generated.languages").servers.clangd)
 elseif mode == "normal" then
 	assert(vim.env.NVIM_CONFIG_DIR ~= "/invalid-config")
-elseif mode == "minimal" then
-	-- The minimal package profile drops the debug tool closure but keeps the
-	-- same config and plugin inventory; the debug feature explains the gap.
-	local tools = require("mayon.generated.runtime").tools or {}
-	assert(
-		tools.gdb == nil and tools.codelldb == nil and tools.jdtls == nil and tools.probe_rs == nil,
-		"minimal profile must not inject debug tools"
-	)
-	assert(tools.copilot ~= nil and tools.sqlite3 ~= nil, "minimal profile keeps non-debug tools")
-	assert(require("mayon.generated.languages").servers.jdtls, "minimal profile must keep the Java language server")
-	assert(require("mayon.features.debug").available() == false, "minimal profile must report debug tools as absent")
 else
 	error("Unknown wrapper check mode: " .. mode)
 end

@@ -153,30 +153,9 @@ for prefix, label in pairs({
 	["<leader>f"] = "Files",
 	["<leader>s"] = "Search",
 	["<leader>r"] = "Run",
-	["<leader>d"] = "Debug",
 }) do
 	assert(groups[prefix] == label, "which-key group missing for " .. prefix)
 end
-
--- Load DAP lazily against the real tools dev package and verify its public
--- commands and discoverable descriptions.
-require("lz.n").trigger_load("nvim-dap")
-assert(
-	package.loaded["dap-view"] and package.loaded["nvim-dap-virtual-text"],
-	"DAP UI plugins did not load from the dev closure"
-)
-local commands = vim.api.nvim_get_commands({})
-assert(commands.DapContinue and commands.DapToggleBreakpoint, "nvim-dap public commands did not load")
-for lhs, description in pairs({
-	["<leader>dc"] = "Continue debugging",
-	["<leader>db"] = "Toggle breakpoint",
-	["<leader>dn"] = "Step over",
-	["<leader>dq"] = "Disconnect debugger",
-}) do
-	local entry = mapping(lhs)
-	assert(type(entry.callback) == "function" and entry.desc == description, "missing DAP mapping: " .. lhs)
-end
-assert(mapping("<leader>d").lhs == nil, "DAP group prefix must remain available to which-key")
 
 -- Simulate LspAttach on a fixture buffer, then inspect the buffer-local maps.
 vim.cmd.packadd("nvim-lspconfig")
@@ -228,4 +207,4 @@ assert(accepted.command == nil, "partial word acceptance must not run a whole-su
 local parsed_snippet = tostring(require("vim.lsp._snippet_grammar").parse("emit(${1:argument})$0"))
 assert(parsed_snippet == "emit(argument)", "Neovim native snippet grammar API changed unexpectedly")
 
-print("Refinement float surfaces, mappings, LSP attach, DAP discoverability, and offline Copilot acceptance passed")
+print("Refinement float surfaces, mappings, LSP attach, and offline Copilot acceptance passed")

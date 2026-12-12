@@ -27,7 +27,7 @@ secrets/                   sops 加密数据
 docs/                      现行设计、操作和归属文档
 ```
 
-Neovim Lua 配置和插件/parser 在 `aspects/dev/neovim/config/` 与同目录配方；`nix/outputs.nix` 通过公开包工厂导出 `.#neovim`、`.#neovim-dev` 和 `.#neovim-minimal`。外观数据、语言 collector、包工厂和测试钩子仅在对应功能 README 中声明为公开入口，其余功能内 Nix 文件是私有实现。
+Neovim Lua 配置和插件/parser 在 `aspects/dev/neovim/config/` 与同目录配方；`nix/outputs.nix` 通过公开包工厂导出 `.#neovim` 与 `.#neovim-dev`。外观数据、语言 collector、包工厂和测试钩子仅在对应功能 README 中声明为公开入口，其余功能内 Nix 文件是私有实现。
 
 ## 日常命令
 

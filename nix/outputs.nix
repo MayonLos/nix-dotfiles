@@ -19,15 +19,11 @@ _: {
           // extra
         );
       neovim = mkNeovim { };
-      # Same factory without the debug tool closure: debug actions report the
-      # missing profile instead of failing. Useful for remote/minimal hosts.
-      neovim-minimal = mkNeovim { profile = "minimal"; };
     in
     {
       packages = {
         neovim = neovim.normal;
         neovim-dev = neovim.dev;
-        neovim-minimal = neovim-minimal.normal;
       };
     };
 }

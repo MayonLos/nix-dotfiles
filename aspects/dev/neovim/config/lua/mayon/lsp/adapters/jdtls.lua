@@ -1,7 +1,5 @@
--- jdtls is the one server that needs a per-project workspace and the packaged
--- JVM debug/test bundles. The minimal package profile has no debug tools, so the
--- generated langsrv command from the language contribution is used unchanged and
--- nvim-jdtls integration stays disabled instead of failing at startup.
+-- jdtls is the one server that needs a per-project workspace; the generated
+-- language contract only names the bare PATH command.
 local M = {}
 
 function M.finalize(config)
@@ -15,7 +13,7 @@ function M.finalize(config)
 		return vim.lsp.rpc.start({ tools.jdtls, "-data", workspace }, dispatchers, { cwd = config_.root_dir })
 	end
 	config.root_markers = { { "pom.xml", "build.gradle", "settings.gradle", ".project", ".classpath" }, ".git" }
-	return require("mayon.features.java_debug").configure(config)
+	return config
 end
 
 return { finalize = M.finalize }

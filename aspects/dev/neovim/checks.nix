@@ -19,20 +19,12 @@ let
       reducedMotion = true;
     };
   };
-  # Minimal profile: same config and plugin inventory, no debug tool closure.
-  minimal = import ./package.nix {
-    inherit pkgs contributions;
-    palette = appearance;
-    profile = "minimal";
-  };
   plugins = import ./plugins.nix { inherit pkgs; };
 
   inherit (neovim) configDir;
-  minimalConfigDir = minimal.configDir;
   normalNvim = "${neovim.normal}/bin/nvim";
   devNvim = "${neovim.dev}/bin/nvim";
   reducedNvim = "${reduced.normal}/bin/nvim";
-  minimalNvim = "${minimal.normal}/bin/nvim";
   jqBin = "${pkgs.jq}/bin/jq";
 
   # Every domain check runs the same pinned servers/tools with the same private
@@ -155,9 +147,6 @@ let
     integrations = [
       "codediff"
       "workflow"
-      "debug"
-      "debug_gdb"
-      "java_debug"
     ];
   };
   # health.lua and selfcheck_health.lua run in neovim-health with bespoke
@@ -166,13 +155,12 @@ let
     "health"
     "selfcheck_health"
   ];
-  # Infra checks with bespoke runners: the minimal-profile contract, keymap
-  # snapshot/docs and theme palette contract each own a single test file.
-  minimalTests = [ "minimal" ];
+  # Infra checks with bespoke runners: keymap snapshot/docs and the theme
+  # palette contract each own a single test file.
   keymapTests = [ "keymap_export" ];
   themeTests = [ "theme_contract" ];
   allReferencedTests = lib.unique (
-    lib.flatten (lib.attrValues domainTests) ++ healthTests ++ minimalTests ++ keymapTests ++ themeTests
+    lib.flatten (lib.attrValues domainTests) ++ healthTests ++ keymapTests ++ themeTests
   );
   coverageFile = pkgs.writeText "neovim-test-coverage.txt" (
     lib.concatMapStrings (test: "${test}.lua\n") allReferencedTests
@@ -360,9 +348,6 @@ let
     ${runAll runTest [
       "codediff"
       "workflow"
-      "debug"
-      "debug_gdb"
-      "java_debug"
     ]}
   '';
 
@@ -407,11 +392,11 @@ let
 
   # Manifest: Nix-side inventory assertions plus the Lua spec/payload closed
   # loop and test coverage report. The expected counts are the P2 inventory:
-  # 42 configured plugin roots (manifest), 119 closure payloads (44 roots +
+  # 38 configured plugin roots (manifest), 115 closure payloads (40 roots +
   # 73 parser/query resources + plenary/nui), 33 shipped grammars and zero
   # nvim-treesitter pack dependencies (parserRuntime replaces the 76 packadds).
   nixManifestData = {
-    # The 42 configured roots plus the parser/query runtime plugin parsers.nix
+    # The 38 configured roots plus the parser/query runtime plugin parsers.nix
     # contributes to the wrapper closure.
     configured = map lib.getName plugins.configured;
     manifest = map (record: {
@@ -517,12 +502,12 @@ let
       # Deliberate inventory changes must update this number and the manifest
       # baseline together; re-adding dead roots then cannot slip through.
       # 42 hand-configured roots plus the merged parser/query runtime plugin.
-      message = "configured plugin count is 43 (42 manifest roots + parser runtime)";
-      ok = lib.length configuredNames == 43;
+      message = "configured plugin count is 39 (38 manifest roots + parser runtime)";
+      ok = lib.length configuredNames == 39;
     }
     {
-      message = "the manifest covers the 42 configured plugin roots";
-      ok = lib.length manifestRecords == 42;
+      message = "the manifest covers the 38 configured plugin roots";
+      ok = lib.length manifestRecords == 38;
     }
     {
       message = "manifest pack names are unique and are configured payloads";
@@ -549,13 +534,13 @@ let
       ok = startupStageNames == expectedStartup;
     }
     {
-      message = "the payload inventory has 119 entries (44 roots + 73 parser resources + 2 implicit)";
-      ok = lib.length nixManifestData.payloads == 119;
+      message = "the payload inventory has 115 entries (40 roots + 73 parser resources + 2 implicit)";
+      ok = lib.length nixManifestData.payloads == 115;
     }
     {
-      message = "the packable payload map holds the 46 lz.n-addressable names";
+      message = "the packable payload map holds the 42 lz.n-addressable names";
       ok =
-        lib.length dependencyNames == 46
+        lib.length dependencyNames == 42
         &&
           lib.sort (left: right: left < right) dependencyNames
           == lib.sort (left: right: left < right) nixManifestData.packable;
@@ -651,22 +636,6 @@ let
         cp "$NVIM_HEALTH_REPORT" "$out"
       '';
 
-  # Minimal package profile: the debug tool closure is gone, while startup,
-  # plugins, LSP and formatting keep working and debug actions explain the gap.
-  minimalCheck =
-    pkgs.runCommand "neovim-minimal-check"
-      {
-        nativeBuildInputs = [ pkgs.jq ];
-      }
-      ''
-        ${environment}
-        NVIM_TEST_FILE="${minimalConfigDir}/tests/wrapper.lua" NVIM_CHECK_MODE=minimal \
-          ${minimalNvim} --headless ${offlineFixture} -c 'luafile ${minimalConfigDir}/tests/run.lua'
-        NVIM_TEST_FILE="${minimalConfigDir}/tests/minimal.lua" ${minimalNvim} --headless \
-          ${offlineFixture} -c 'luafile ${minimalConfigDir}/tests/run.lua'
-        echo "neovim-minimal: wrapper mode and debug-unavailable contract passed" > "$out"
-      '';
-
   # Keymap snapshot: the committed fixture is the regression gate; docs/keymap.md
   # leader tokens must resolve to real mappings or documented lazy owners.
   keymapCheck =
@@ -718,7 +687,6 @@ let
     startup-budget = startupBudgetCheck;
     manifest = manifestCheck;
     health = healthCheck;
-    minimal = minimalCheck;
     keymap = keymapCheck;
     theme = themeCheck;
   };

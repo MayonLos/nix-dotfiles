@@ -190,111 +190,6 @@
     "mode": "n"
   },
   {
-    "desc": "Set conditional breakpoint",
-    "lhs": " dB",
-    "mode": "n"
-  },
-  {
-    "desc": "Run to cursor",
-    "lhs": " dC",
-    "mode": "n"
-  },
-  {
-    "desc": "Debug Java test class",
-    "lhs": " dJ",
-    "mode": "n"
-  },
-  {
-    "desc": "Set logpoint",
-    "lhs": " dL",
-    "mode": "n"
-  },
-  {
-    "desc": "Restart debugging",
-    "lhs": " dR",
-    "mode": "n"
-  },
-  {
-    "desc": "Clear breakpoints",
-    "lhs": " dX",
-    "mode": "n"
-  },
-  {
-    "desc": "Toggle breakpoint",
-    "lhs": " db",
-    "mode": "n"
-  },
-  {
-    "desc": "Continue debugging",
-    "lhs": " dc",
-    "mode": "n"
-  },
-  {
-    "desc": "Add watch expression",
-    "lhs": " de",
-    "mode": "n"
-  },
-  {
-    "desc": "Inspect value",
-    "lhs": " dh",
-    "mode": "n"
-  },
-  {
-    "desc": "Step into",
-    "lhs": " di",
-    "mode": "n"
-  },
-  {
-    "desc": "Debug nearest Java test",
-    "lhs": " dj",
-    "mode": "n"
-  },
-  {
-    "desc": "Run last configuration",
-    "lhs": " dl",
-    "mode": "n"
-  },
-  {
-    "desc": "Step over",
-    "lhs": " dn",
-    "mode": "n"
-  },
-  {
-    "desc": "Step out",
-    "lhs": " do",
-    "mode": "n"
-  },
-  {
-    "desc": "Pause debugging",
-    "lhs": " dp",
-    "mode": "n"
-  },
-  {
-    "desc": "Disconnect debugger",
-    "lhs": " dq",
-    "mode": "n"
-  },
-  {
-    "desc": "Open debug REPL",
-    "lhs": " dr",
-    "mode": "n"
-  },
-  {
-    "desc": "Select configuration",
-    "lhs": " ds",
-    "mode": "n"
-  },
-  {
-    "desc": "Terminate debugging",
-    "lhs": " dt",
-    "mode": "n"
-  },
-  {
-    "desc": "Toggle debug panel",
-    "lhs": " du",
-    "mode": "n"
-  },
-  {
     "desc": "Open File Tree",
     "lhs": " e",
     "mode": "n"
@@ -695,26 +590,6 @@
     "mode": "n"
   },
   {
-    "desc": "Step over",
-    "lhs": "<F10>",
-    "mode": "n"
-  },
-  {
-    "desc": "Step into",
-    "lhs": "<F11>",
-    "mode": "n"
-  },
-  {
-    "desc": "Continue debugging",
-    "lhs": "<F5>",
-    "mode": "n"
-  },
-  {
-    "desc": "Toggle breakpoint",
-    "lhs": "<F9>",
-    "mode": "n"
-  },
-  {
     "desc": "Workspace · project",
     "lhs": "<M-1>",
     "mode": "n"
@@ -792,16 +667,6 @@
   {
     "desc": "Extract zip archive entry",
     "lhs": "<Plug>(nvim-zip-extract)",
-    "mode": "n"
-  },
-  {
-    "desc": "Step out",
-    "lhs": "<S-F11>",
-    "mode": "n"
-  },
-  {
-    "desc": "Terminate debugging",
-    "lhs": "<S-F5>",
     "mode": "n"
   },
   {

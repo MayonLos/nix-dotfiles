@@ -3,9 +3,6 @@
   palette,
   contributions,
   nixOptions ? null,
-  # full keeps the debug stack; minimal drops its tool closure and lets the
-  # debug feature report the missing tools instead of failing (see README).
-  profile ? "full",
   # Composed callers pass the CLI features' builds for tools they already
   # install (patched lazygit/tmux). The wrapper then shares those derivations
   # instead of adding a second, unpatched copy to the system closure. Standalone
@@ -37,7 +34,6 @@ let
     '';
   });
   languages = (import ../languages/contract.nix { inherit (pkgs) lib; }).collect contributions;
-  debugTools = import ./debug-tools.nix { inherit pkgs profile; };
   pluginSet = import ./plugins.nix { inherit pkgs; };
   generated = import ./generated.nix {
     inherit
@@ -47,11 +43,14 @@ let
       pluginSet
       ;
     languageData = languages;
-    tools = debugTools.tools // {
+    tools = {
       copilot = "${pkgs.copilot-language-server}/bin/copilot-language-server";
       sqlite3 = "${pkgs.lib.getLib pkgs.sqlite}/lib/libsqlite3.so";
+      # jdtls needs an absolute command for its per-project workspace; the
+      # generated language contract only has the bare `jdtls` PATH name.
+      jdtls = "${pkgs.jdt-language-server}/bin/jdtls";
     };
-    versions = debugTools.versions // {
+    versions = {
       codecompanion = pkgs.vimPlugins.codecompanion-nvim.version;
       copilot = pkgs.copilot-language-server.version;
       codediff = pkgs.vimPlugins.codediff-nvim.version;
@@ -109,7 +108,6 @@ let
     toolPackages.lazygit # <leader>gg through Snacks.lazygit
     trash-cli # fileops rename/delete trash path
     toolPackages.tmux # smart-splits multiplexer integration
-    procps # nvim-dap process picker (ps)
     wl-clipboard # Wayland clipboard provider and img-clip paste
     sqlite # CodeCompanion health-probed optional Copilot token reader
   ];
