@@ -134,7 +134,7 @@ let
       repeat = false;
     };
     "Super+F" = {
-      action = "window-toggle-fullscreen";
+      action = "window-toggle-maximize";
       repeat = false;
     };
     "Super+Shift+F" = {
@@ -142,12 +142,11 @@ let
       repeat = false;
     };
     "Super+M" = {
-      action = "window-toggle-maximize";
+      action = "window-toggle-maximize-to-edges";
       repeat = false;
     };
     "Super+Comma" = "window-consume-left";
     "Super+Period" = "window-consume-right";
-    "Super+O" = "overview-toggle";
     "Super+R" = "workspace-set-layout toggle";
     "Super+Shift+R" = "window-cycle-primary-extent-back";
     "Super+Minus" = "window-modify-primary-extent -0.05";

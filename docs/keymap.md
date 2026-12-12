@@ -43,12 +43,12 @@ tmux 保留前缀窗口管理；无前缀 `Ctrl+h/j/k/l` 根据 smart-splits 维
 | 启动器 / 终端 / 文件 / 浏览器 | `Alt+Space` / `Super+Return` / `Super+E`（Luciole）/ `Super+B` |
 | herdr / 剪贴板 / 壁纸 | `Super+Alt+H` / `Super+V` / `Super+W` |
 | 会话面板 / 锁屏 | `Super+Shift+Escape` / `Super+Alt+L` |
-| 关闭 / 全屏 / 最大化 / 浮动 | `Super+Q` / `Super+F`（或 `Super+Shift+F`）/ `Super+M` / `Super+Space` |
+| 关闭 / 最大化 / 真全屏 / 最大化到边缘 / 浮动 | `Super+Q` / `Super+F` / `Super+Shift+F` / `Super+M` / `Super+Space` |
 | 聚焦（H/J/K/L 或方向键） | `Super+…`；`Super+Alt+J/K` 上一个/下一个窗口 |
 | 移动窗口（H/J/K/L 或方向键） | `Super+Shift+…` |
 | 工作区 / 移动窗口到工作区 | `Super+1…9` / `Super+Shift+1…9` |
 | 上一个/下一个工作区 | `Super+U` / `Super+I` |
-| 概览 / 最近窗口 | `Super+0` 或 `Super+O` / `Super+Tab` |
+| 概览 / 最近窗口 | `Super+0` / `Super+Tab`（`Super+O` 不再绑定，避免与 `Super+0` 重复） |
 | 布局循环 / 主窗口数量 | `Super+R` / `Super+Shift+I`、`Super+Shift+U` |
 | 列宽 / 吞并列 | `Super+Minus`、`Super+Equal`、`Super+Ctrl+Minus`、`Super+Ctrl+Equal` / `Super+Comma`、`Super+Period` |
 | 居中 / 首末列 | `Super+C` / `Super+Home`、`Super+End` |
