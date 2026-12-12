@@ -78,6 +78,8 @@ AI, chat and inline-review keys are listed in [docs/keymap.md](../../../docs/key
 
 Review AI changes before accepting: CodeCompanion inline edits use Mini.diff accept/reject; `Space gd` opens CodeDiff for a project-wide review. Opening a panel does not automatically submit a prompt. Offline fixtures test acceptance, rejection, snippet insertion and stale completion callbacks; live authentication, model behavior and network failure remain separate checks.
 
+External edits are real-time on Neovim 0.13: `autoread` uses OS file-system watchers, so files written by AI CLIs, formatters or git reload immediately (including atomic write-and-rename). A buffer with unsaved local edits is not clobbered; a single `FocusGained` checktime remains as a fallback when the watcher is unavailable. `neovim-health` and `:checkhealth` expose the watcher status.
+
 Gitsigns owns gutter signs and hunk actions. Mini.diff is reserved for CodeCompanion inline review and draws no gutter signs. CodeDiff handles review/history/conflicts, with packaged native diff support and no online installation. Temporary Git regression repositories use plumbing commands, preserving the checkout's index and history. Neogit provides native staging/commit/push commands when invoked by the user; verification does not invoke those actions.
 
 ## Loading

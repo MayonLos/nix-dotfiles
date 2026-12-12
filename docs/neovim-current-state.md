@@ -91,6 +91,7 @@ Lua 侧 `lua/mayon` 当前 93 个文件、约 11 100 行；`plugins/*.lua` 只�
 - **explicit**：没有 lz.n spec，由 feature/UI 代码 `loader.pack()`（codecompanion-history、
   mini.diff、mini.sessions、mini.ai、nvim-surround、nvim-treesitter-context、
   nvim-treesitter-textobjects、nvim-jdtls、heirline）。
+- Neovim 0.13 的 `autoread` 默认开启，使用 `uv_fs_event` 文件监视器实时重载外部改动（含原子写+重命名），不会覆盖有未保存修改的 buffer；仅保留 FocusGained `checktime` 兜底。
 - `loader.pack(name)` 只接受 `mayon.generated.plugins.dependencyMap` 中的名字：开发配置与测试
   未知名字直接报错，打包编辑器警告一次后跳过。
 - 首文件加载：`.txt` ≤8 个插件根；`.lua` ≤10（多 lazydev）。原生补全在首次 `InsertEnter`

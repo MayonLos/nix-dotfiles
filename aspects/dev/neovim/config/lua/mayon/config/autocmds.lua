@@ -13,20 +13,17 @@ function M.setup()
 			end
 		end,
 	})
-	-- 'autoread' only acts when Neovim runs a check; nothing watches the disk.
-	-- Agents and other tools edit open files, so check on focus, buffer entry
-	-- and idle (CursorHold follows 'updatetime').
-	vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold", "CursorHoldI", "TermLeave" }, {
+	-- Neovim 0.13's 'autoread' watches open files with uv_fs_event and reloads
+	-- external edits (AI agents, formatters, git) in real time, including
+	-- atomic write-and-rename. Keep only a cheap focus fallback for filesystems
+	-- or watch-limit cases where the OS watcher is unavailable.
+	vim.api.nvim_create_autocmd("FocusGained", {
 		group = group,
-		callback = function(ev)
+		callback = function()
 			if vim.fn.mode() == "c" or vim.fn.getcmdwintype() ~= "" then
 				return
 			end
-			if ev.event == "FocusGained" then
-				pcall(vim.cmd.checktime)
-			elseif util.is_document(ev.buf) then
-				pcall(vim.cmd.checktime, ev.buf)
-			end
+			pcall(vim.cmd.checktime)
 		end,
 	})
 	-- Scratch/picker styles may change inherited window options. Reassert the

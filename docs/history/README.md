@@ -180,6 +180,8 @@ git show history-archive-2026-11-06 --stat -- docs/history   # 列出全部原�
 
 | 2026-12-12 | 参考 devaslife（craftzdog）公开 dotfiles/频道做一轮 Neovim 体验对照。其当前配置使用 `vim.pack` + mason/treesitter-autoinstall、Solarized Osaka + 透明背景、blink.cmp、lualine/incline/tiny-cmdline、snacks、herdr；与仓库的 Nix 锁定、原生补全、One Dark 单画布架构不兼容的部分不照搬。采纳其面向 AI 工作流的实用小功能：`␣yf`/`␣yp` 复制相对/绝对路径 `#L行号`、可视 `␣yc` 复制带 filename+line 的 Markdown 代码块，`␣bD` 删除所有不可见且未修改的缓冲；新增 which-key Yank 组，keymap fixture/keymap_discovery/selfcheck_actions/docs/keymap 同步。验证：16 个 checks 全过、`nix flake check --no-build` 通过；toplevel `/nix/store/q3py1klrgnyczxzsncdy96z5q9jinr29-nixos-system-nixos-btw-26.11.20261208.4d32be5`，switch+boot 到 generation 123；实机确认新映射存在。未采纳项及原因：vim.pack/mason/treesitter-autoinstall 违反运行时零下载；Solarized Osaka/透明背景需改系统 palette/视觉契约；blink.cmp 与已测试的原生补全契约冲突；lualine/incline/tiny-cmdline 与现有 heirline/ui2 职责重叠；herdr 暂不引入（tmux + Snacks 终端已覆盖）。 | 构建 + 应用 |
 
+| 2026-12-12 | 核实 Neovim 0.13 外部文件改动语义并简化配置。官方 `news.txt` 明确 0.13 的 `autoread` 默认开启、由 `uv_fs_event` 文件监视器实时检测外部改动（不再只依赖 FocusGained/:checktime），`options.txt` 同样记录；隔离 HOME 实测：外部写入与原子写+rename 都会立即更新 buffer，有未保存修改时不会覆盖（保留本地内容）。据此把 `MayonCore` 里的 BufEnter/CursorHold/CursorHoldI/TermLeave `checktime` 批量检查收窄为单个 FocusGained 兜底（watcher 不可用/监视上限时），feature README 与 current-state 记录实时行为和兜底边界。验证：neovim 全部检查 + 聚合、docs/treefmt/statix/deadnix、`nix flake check --no-build` 通过；toplevel `/nix/store/yd0pqsi2410shrzgdhz8gxl97l1klcxw-nixos-system-nixos-btw-26.11.20261208.4d32be5`，switch+boot 到 generation 124；实机 wrapper 中外部写文件 0.5s 内自动更新。 | 构建 + 应用 |
+
 ## 被取代的规范全文
 
 | 日期 | 内容 | 原文件 |
