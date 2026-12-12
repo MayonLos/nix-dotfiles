@@ -28,12 +28,6 @@ let
       stage = "lazy";
     }
     {
-      attr = "yazi-nvim";
-      pkg = vimPlugins.yazi-nvim;
-      group = "navigation";
-      stage = "lazy";
-    }
-    {
       attr = "todo-comments-nvim";
       pkg = vimPlugins.todo-comments-nvim;
       group = "utility";
@@ -111,12 +105,6 @@ let
       pkg = vimPlugins.dial-nvim;
       group = "editing";
       stage = "lazy";
-    }
-    {
-      attr = "edgy-nvim";
-      pkg = vimPlugins.edgy-nvim;
-      group = "layout";
-      stage = "eager";
     }
     {
       attr = "smart-splits-nvim";

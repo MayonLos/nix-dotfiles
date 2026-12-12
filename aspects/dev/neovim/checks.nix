@@ -407,11 +407,11 @@ let
 
   # Manifest: Nix-side inventory assertions plus the Lua spec/payload closed
   # loop and test coverage report. The expected counts are the P2 inventory:
-  # 44 configured plugin roots (manifest), 121 closure payloads (46 roots +
+  # 42 configured plugin roots (manifest), 119 closure payloads (44 roots +
   # 73 parser/query resources + plenary/nui), 33 shipped grammars and zero
   # nvim-treesitter pack dependencies (parserRuntime replaces the 76 packadds).
   nixManifestData = {
-    # The 44 configured roots plus the parser/query runtime plugin parsers.nix
+    # The 42 configured roots plus the parser/query runtime plugin parsers.nix
     # contributes to the wrapper closure.
     configured = map lib.getName plugins.configured;
     manifest = map (record: {
@@ -516,13 +516,13 @@ let
     {
       # Deliberate inventory changes must update this number and the manifest
       # baseline together; re-adding dead roots then cannot slip through.
-      # 44 hand-configured roots plus the merged parser/query runtime plugin.
-      message = "configured plugin count is 45 (44 manifest roots + parser runtime)";
-      ok = lib.length configuredNames == 45;
+      # 42 hand-configured roots plus the merged parser/query runtime plugin.
+      message = "configured plugin count is 43 (42 manifest roots + parser runtime)";
+      ok = lib.length configuredNames == 43;
     }
     {
-      message = "the manifest covers the 44 configured plugin roots";
-      ok = lib.length manifestRecords == 44;
+      message = "the manifest covers the 42 configured plugin roots";
+      ok = lib.length manifestRecords == 42;
     }
     {
       message = "manifest pack names are unique and are configured payloads";
@@ -549,13 +549,13 @@ let
       ok = startupStageNames == expectedStartup;
     }
     {
-      message = "the payload inventory has 121 entries (46 roots + 73 parser resources + 2 implicit)";
-      ok = lib.length nixManifestData.payloads == 121;
+      message = "the payload inventory has 119 entries (44 roots + 73 parser resources + 2 implicit)";
+      ok = lib.length nixManifestData.payloads == 119;
     }
     {
-      message = "the packable payload map holds the 48 lz.n-addressable names";
+      message = "the packable payload map holds the 46 lz.n-addressable names";
       ok =
-        lib.length dependencyNames == 48
+        lib.length dependencyNames == 46
         &&
           lib.sort (left: right: left < right) dependencyNames
           == lib.sort (left: right: left < right) nixManifestData.packable;
@@ -730,8 +730,7 @@ in
 # upstream build here means the wrapper would reintroduce a second copy.
 assert home.programs.lazygit.package.outPath != pkgs.lazygit.outPath;
 assert home.programs.tmux.package.outPath != pkgs.tmux.outPath;
-# yazi is already single-source: keep that true if the shell ever patches it.
-assert home.programs.yazi.package.outPath == pkgs.yazi.outPath;
+# yazi is the shell feature's CLI tool; the Neovim wrapper does not ship it.
 lib.mapAttrs' (name: check: lib.nameValuePair "neovim-${name}" check) allChecks
 // {
   # Keep the historical aggregate name: docs front matter and local commands

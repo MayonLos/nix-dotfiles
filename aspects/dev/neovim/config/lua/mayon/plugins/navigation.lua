@@ -21,19 +21,4 @@ return {
 			require("mayon.features.oil").setup()
 		end,
 	},
-	{
-		"yazi.nvim",
-		keys = {
-			{
-				"<leader>fy",
-				function()
-					require("yazi").yazi()
-				end,
-				desc = "Open Yazi File Manager",
-			},
-		},
-		after = function()
-			require("yazi").setup({ open_for_directories = false })
-		end,
-	},
 }

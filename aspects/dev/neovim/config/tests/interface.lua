@@ -47,7 +47,7 @@ assert(motion.enabled == not require("mayon.ui.motion").reduced_motion())
 
 -- Real optional-plugin setup, dashboard rendering, picker routing and folds.
 vim.api.nvim_exec_autocmds("User", { pattern = "MayonVeryLazy" })
-require("lz.n").trigger_load({ "codecompanion.nvim", "codediff.nvim", "grug-far.nvim", "trouble.nvim", "yazi.nvim" })
+require("lz.n").trigger_load({ "codecompanion.nvim", "codediff.nvim", "grug-far.nvim", "trouble.nvim" })
 vim.wait(80)
 assert(not vim.g.mayon_load_error, vim.g.mayon_load_error)
 assert(package.loaded.codecompanion and package.loaded.codediff and package.loaded["vim._core.ui2"])

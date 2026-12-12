@@ -108,7 +108,7 @@ vim.env.OPENAI_API_KEY = nil
 require("lz.n").trigger_load("codecompanion.nvim")
 local panels = require("mayon.ui.panels.ai")
 panels.setup()
-vim.o.columns = 102 -- formerly claimed by Edgy despite the AI float threshold of 120
+vim.o.columns = 102 -- narrow layout: the AI chat stays a float below the 120-column threshold
 local chat_buf = panels.open_fixture()
 vim.wait(100)
 local chat_win = vim.fn.win_findbuf(chat_buf)[1]

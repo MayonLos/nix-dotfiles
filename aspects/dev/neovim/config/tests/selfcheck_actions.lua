@@ -212,7 +212,6 @@ local function safe_map(map)
 		"history",
 		"conflict",
 		"blame",
-		"yazi",
 		"diff",
 	}
 	for _, token in ipairs(unsafe) do
@@ -245,7 +244,7 @@ local function safe_map(map)
 			elseif token == "link" or token == "url" or token == "remote" then
 				return "stub",
 					"invoke the configured callback with vim.ui.open and process APIs replaced by offline stubs"
-			elseif token == "terminal" or token == "lazygit" or token == "yazi" then
+			elseif token == "terminal" or token == "lazygit" then
 				reason = "would start an external CLI; process launch prohibited"
 				if map.callback then
 					return "stub",
@@ -445,19 +444,6 @@ local function with_offline_boundaries(callback, description)
 	replace(require("snacks.gitbrowse"), "open", "Snacks.gitbrowse.open")
 	for _, name in ipairs({ "Neogit", "CodeDiff", "CodeCompanionChat", "Trouble", "AerialToggle" }) do
 		replace(vim.cmd, name, "vim.cmd." .. name)
-	end
-	-- yazi.nvim opens a floating terminal window before the job is stubbed, and
-	-- the float can become the current window during a later action. Replace the
-	-- module so the boundary records the action instead of focusing yazi.
-	local yazi_replaced = false
-	if description:lower():find("yazi", 1, true) then
-		yazi_replaced = true
-		package.loaded.yazi = {
-			setup = function() end,
-			yazi = function()
-				record_effect("yazi.nvim")
-			end,
-		}
 	end
 	local workspace = require("mayon.ui.workspace")
 	-- Workspace dispatch is the effect boundary for the keymap's Git, AI,
@@ -664,9 +650,6 @@ local function with_offline_boundaries(callback, description)
 	for index = #plugin_boundaries, 1, -1 do
 		local entry = plugin_boundaries[index]
 		entry.target[entry.name] = entry.fn
-	end
-	if yazi_replaced then
-		package.loaded.yazi = nil
 	end
 	return ok, result
 end

@@ -340,11 +340,6 @@
     "mode": "n"
   },
   {
-    "desc": "Open Yazi File Manager",
-    "lhs": " fy",
-    "mode": "n"
-  },
-  {
     "desc": "Open File on Remote",
     "lhs": " gB",
     "mode": "n"

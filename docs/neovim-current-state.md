@@ -17,9 +17,9 @@ checks: [neovim]
 |---|---|---|
 | 编辑器 | Neovim **0.13.0**（nixpkgs 26.11 的 0.12.7 recipe + 上游 v0.13.0 tag 覆盖） | `aspects/dev/neovim/package.nix` |
 | Lua | 同 nixpkgs 的 `luajit`（LuaJIT 2.1） | 同上 |
-| 插件根 | **45** 个配置根 = 44 个 manifest root + parser runtime | `plugins.nix`、`checks.nix` 计数断言 |
-| 闭包 payload | **121** 个 = 46 roots + 73 parser/query 资源 + 2 implicit | `checks.nix` 清单断言 |
-| lz.n 可寻址名字 | **48** | `mayon.generated.plugins.dependencyMap` |
+| 插件根 | **43** 个配置根 = 42 个 manifest root + parser runtime | `plugins.nix`、`checks.nix` 计数断言 |
+| 闭包 payload | **119** 个 = 44 roots + 73 parser/query 资源 + 2 implicit | `checks.nix` 清单断言 |
+| lz.n 可寻址名字 | **46** | `mayon.generated.plugins.dependencyMap` |
 | Treesitter | 33 个打包 grammar（`parsers.nix`）+ Neovim runtime 自带 c/lua/markdown/markdown_inline/query | `parsers.nix` |
 | 打包 profile | `full`（闭包 3.66 GiB）、`minimal`（1.41 GiB，仅去掉 debug 工具闭包） | `package.nix`、`debug-tools.nix` |
 | 入口 | 只支持 wrapper；Home Manager 另把 `~/.config/nvim/init.lua` 链到同一 config | `default.nix`、`package.nix` |
@@ -34,8 +34,8 @@ checks: [neovim]
    `lua/mayon/generated/{theme,plugins,languages,runtime}.lua`（每段 <8 KiB，生成器断言），
    再用锁定的 onedark 与 palette 把高亮编译成 `generated_highlights.lua`（LuaJIT bytecode）。
 4. wrapper 通过 `VIMINIT` 把 config、generated 数据、parser runtime 加入 `runtimepath` 后
-   `dofile(init.lua)`；设置 `NVIM_CONFIG_DIR`、`NVIM_NOTTYFAST=1`，前置 12 个 PATH 工具
-   （`file`、`curl`、`tree-sitter`、`fd`、`ripgrep`、`lazygit`、`yazi`、`trash-cli`、`tmux`、
+   `dofile(init.lua)`；设置 `NVIM_CONFIG_DIR`、`NVIM_NOTTYFAST=1`，前置 11 个 PATH 工具
+   （`file`、`curl`、`tree-sitter`、`fd`、`ripgrep`、`lazygit`、`trash-cli`、`tmux`、
    `procps`、`wl-clipboard`、`sqlite`），关闭 Ruby/Python/Node/Perl provider。
    `dev` wrapper 只把 `NVIM_CONFIG_DIR` 改成 `--set-default`；`minimal` 只去掉 debug 工具闭包。
 5. `init.lua` 做配置幂等与 runtimepath 去重后执行 `mayon.config.bootstrap.setup()`。
@@ -49,7 +49,7 @@ options → `vim._core.ui2.enable()` → theme → loader 注册全部 lz.n spec
 filetype）→ 全局 keymaps → autocmds → extras → 最小状态栏。
 
 `UIEnter` 的 scheduled 工作再安装完整 tabline/statusline、自动恢复会话，并触发
-`User MayonVeryLazy`（edgy、smart-splits、which-key、tiny-inline-diagnostic、tiny-glimmer）。
+`User MayonVeryLazy`（smart-splits、which-key、tiny-inline-diagnostic、tiny-glimmer）。
 空启动（无 UI、无文件）不加载 tabline/statusline/heirline、任何插件根或 `vim.lsp`。
 
 ## 4. 目录职责
@@ -84,9 +84,9 @@ Lua 侧 `lua/mayon` 当前 95 个文件、约 11 980 行；`plugins/*.lua` 只�
 - **startup（wrapper 预加载，恰好 3 个）**：`lz-n`、`onedark-nvim`、`snacks-nvim`，外加
   无脚本的 parser/query runtime。
 - **eager**：由事件自动加载，无需用户操作（devicons、rainbow、highlight-colors、
-  tiny-inline-diagnostic、tiny-glimmer、flash、autopairs、conform、gitsigns、aerial、edgy、
+  tiny-inline-diagnostic、tiny-glimmer、flash、autopairs、conform、gitsigns、aerial、
   smart-splits、nvim-lint、todo-comments、which-key）。
-- **lazy**：由 keys/cmd/ft 触发（oil、yazi、dial、codecompanion、minuet、codediff、neogit、
+- **lazy**：由 keys/cmd/ft 触发（oil、dial、codecompanion、minuet、codediff、neogit、
   trouble、lazydev、img-clip、render-markdown、vim-table-mode、grug-far、nvim-dap）。
 - **explicit**：没有 lz.n spec，由 feature/UI 代码 `loader.pack()`（codecompanion-history、
   mini.diff、mini.sessions、mini.ai、nvim-surround、nvim-treesitter-context、
@@ -123,13 +123,11 @@ Lua 侧 `lua/mayon` 当前 95 个文件、约 11 980 行；`plugins/*.lua` 只�
 | `conform-nvim` 9.1.0 | formatting | eager | 保存时格式化；BufWritePre |
 | `gitsigns-nvim` 2.1.0 | git | eager | hunk 标记/操作；仓库内首文件 |
 | `aerial-nvim` 4.0.0 | layout | eager | 符号大纲；toggle 键 |
-| `edgy-nvim` 1.10.2 | layout | eager | 边缘栏；`User MayonVeryLazy` |
 | `smart-splits-nvim` 3.0.0 | layout | eager | nvim/tmux 跨层窗口导航；VeryLazy |
 | `nvim-lint` 05 | lint | eager | 异步 lint；BufWritePre |
 | `todo-comments-nvim` 1.5.0 | utility | eager | TODO 高亮/搜索；BufReadPost |
 | `which-key-nvim` 3.17.0 | utility | eager | 键位提示面板；VeryLazy |
 | `oil-nvim` 2.16.0 | navigation | lazy | 目录编辑；`-`/`:Oil` |
-| `yazi-nvim` 14.0.2 | navigation | lazy | Yazi 文件管理器；`␣fy` |
 | `dial-nvim` 0.5.1 | editing | lazy | 数字/日期/布尔递增；`Ctrl+a/x`、`g` 前缀 |
 | `codecompanion-nvim` 20.2.0 | ai | lazy | DeepSeek 聊天/内联/命令；`:CodeCompanion*`、`␣a*` |
 | `minuet-ai-nvim` 0.10.0 | ai | lazy | DeepSeek FIM 幽灵文本；`:Minuet`/provider 切换 |
@@ -313,7 +311,7 @@ config 清单、原生默认键审计）、`neovim-integrations`（CodeDiff/debu
 
 | 改动 | 必须同步 |
 |---|---|
-| 增删/替换插件 | `plugins.nix` entry（attr/pkg/group/stage）、`lua/mayon/plugins/*.lua` spec、`mayon/ui/theme/compat.lua` 组、manifest 断言（45/44、121、48）、`patches/README.md`（若 patch）、对应域 tests |
+| 增删/替换插件 | `plugins.nix` entry（attr/pkg/group/stage）、`lua/mayon/plugins/*.lua` spec、`mayon/ui/theme/compat.lua` 组、manifest 断言（43/42、119、46）、`patches/README.md`（若 patch）、对应域 tests |
 | 改加载阶段/触发 | source check 的 `startup_inventory.lua` 预算与 defer 列表、`pluginSet` 派生数据、首文件根数（8/9）、`neovim-startup-budget` 阈值 |
 | 改键位 | `config/keymaps.lua` 或 spec `keys`、`docs/keymap.md`、`tests/fixtures/keymaps.json`、`keymap_discovery.lua`（英文动词 desc ≤28 字符）、which-key 分组、`keymap_export.lua` 的 deferred 白名单 |
 | 改 LSP/语言 | `aspects/dev/languages` contributions、generated languages 数据、`lsp/servers/<server>.lua`、enabled 清单 18 + optional 2、filetype gate 36、`neovim-lsp` |

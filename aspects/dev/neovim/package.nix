@@ -107,7 +107,6 @@ let
     fd # Snacks picker file/explorer source
     ripgrep # Snacks grep, :Urls and project text search
     toolPackages.lazygit # <leader>gg through Snacks.lazygit
-    yazi # yazi.nvim file manager
     trash-cli # fileops rename/delete trash path
     toolPackages.tmux # smart-splits multiplexer integration
     procps # nvim-dap process picker (ps)

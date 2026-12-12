@@ -262,7 +262,10 @@ assert(terminal, "native terminal fixture did not open")
 vim.wait(200)
 local terminal_win = terminal.win
 assert(terminal_win and vim.api.nvim_win_is_valid(terminal_win))
-assert(vim.api.nvim_win_get_config(terminal_win).relative ~= "", "Edgy swallowed the terminal float")
+assert(
+	vim.api.nvim_win_get_config(terminal_win).relative ~= "",
+	"the terminal must stay a float, not be captured by a panel layout"
+)
 assert(vim.api.nvim_win_get_config(terminal_win).border, "terminal float lost its border")
 terminal:close()
 

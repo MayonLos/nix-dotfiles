@@ -19,7 +19,7 @@ Lua 拥有行为，lz.n 只负责按事件/命令/键位触发加载。用户键
 `profile = "full" | "minimal"`，返回 `normal`、`dev`、`configDir`；`checks.nix` 是公开检查钩子，
 `config/`、`plugins.nix`、`parsers.nix`、`debug-tools.nix` 是私有实现。独立 flake 输出经
 `nix/outputs.nix` 调用同一工厂（`neovim`、`neovim-dev`，以及只去掉 debug 工具闭包的
-`neovim-minimal`）。45 个插件/parser 配置根（44 个 manifest root 加 parser runtime）的清单与依赖图在 `plugins.nix`；LSP 的 server
+`neovim-minimal`）。43 个插件/parser 配置根（42 个 manifest root 加 parser runtime）的清单与依赖图在 `plugins.nix`；LSP 的 server
 数据来自 generated languages，编辑器侧适配按 server 放在
 `config/lua/mayon/lsp/servers/<server>.lua`，生命周期拆为 attach/progress/capabilities/
 keymaps/diagnostics，texlab 命令与 jdtls adapter 分别在 `lsp/commands/texlab.lua`、
@@ -49,7 +49,7 @@ theme/plugins/runtime，languages 段在首次建立 LSP 数据时加载。开�
 
 wrapper 的 `VIMINIT` 把 `configDir`、generated 数据目录与 `parser_runtime` 加入 runtimepath 后
 `dofile` 同一份 `init.lua`；它设置 `NVIM_CONFIG_DIR`、`NVIM_NOTTYFAST=1`（跳过 0.12/0.13 早于配置的
-OSC 11/DSR 阻塞探测），把 14 个 pinned 工具前置到 PATH，并关闭 Ruby/Python/Node/Perl provider。
+OSC 11/DSR 阻塞探测），把 11 个 pinned 工具前置到 PATH，并关闭 Ruby/Python/Node/Perl provider。
 `dev` wrapper 只把 `NVIM_CONFIG_DIR` 改为 `--set-default`，`reduced` 变体只是 reduced-motion 的
 palette 变体，两者都复用同一 config。Home Manager 构建还会生成 `nix_options`（flake 路径与宿主名）
 供 nixd 使用；独立 flake 包没有这份数据，因此两者 config 的差异只在 generated 的 nix_options。
@@ -67,7 +67,7 @@ palette 变体，两者都复用同一 config。Home Manager 构建还会生成 
 options → `vim._core.ui2.enable()` → theme → loader 注册 lz.n spec → Snacks 重命名保护 →
 会话懒初始化与保存/恢复命令 → `:Urls`/`:UrlsBuffer` → scratch → ime → math preview（首次相关
 filetype）→ keymaps → autocmds → extras → 最小状态栏；UIEnter 的 scheduled 工作再安装完整
-tabline/statusline、自动恢复会话，并由 loader 触发 `User MayonVeryLazy`（edgy、smart-splits、
+tabline/statusline、自动恢复会话，并由 loader 触发 `User MayonVeryLazy`（smart-splits、
 which-key、tiny-inline-diagnostic、tiny-glimmer）。空启动（无 UI、无文件）不加载 tabline、
 statusline/heirline、任何 plugin root 或 `vim.lsp`。原生补全的插入模式映射在首次 `InsertEnter`
 才安装；LSP 图在首个 filetype 有已配置 server 的文档才初始化，纯文本文档不注册或启用 server，

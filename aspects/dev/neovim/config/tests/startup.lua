@@ -163,7 +163,6 @@ for _, module in ipairs({
 	"oil",
 	"copilot",
 	"minuet",
-	"edgy",
 	"smart-splits",
 }) do
 	assert(not package.loaded[module], module .. " was eagerly loaded")

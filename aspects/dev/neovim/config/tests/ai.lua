@@ -3,7 +3,6 @@ local load = require("lz.n").trigger_load
 load({
 	"codecompanion.nvim",
 	"minuet-ai.nvim",
-	"edgy.nvim",
 	"smart-splits.nvim",
 })
 vim.wait(100)

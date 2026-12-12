@@ -130,14 +130,13 @@ The wrapper prepends exactly the PATH tools the configuration spawns; each entry
 | `fd` | Snacks picker files/explorer finder |
 | `ripgrep` | Snacks grep, `:Urls` and project text search |
 | `lazygit` | `Space gg` through Snacks.lazygit |
-| `yazi` | yazi.nvim file manager |
 | `trash-cli` | fileops rename/delete trash path |
 | `tmux` | smart-splits multiplexer integration |
 | `procps` | nvim-dap process picker (`ps`) |
 | `wl-clipboard` | Wayland clipboard provider and img-clip paste |
 | `sqlite` | CodeCompanion health probe (optional Copilot token DB reader); the Snacks picker frecency database uses the `generated.runtime.tools.sqlite3` library path instead |
 
-`lazygit` and `tmux` are the one exception to the upstream-default rule: when the editor is composed with the CLI features, `default.nix` passes `programs.lazygit.package` and `programs.tmux.package` into the factory, so the wrapper prepends the shell's patched builds and the system closure carries one derivation instead of an unpatched copy beside them. Standalone factory calls (`nix/outputs.nix`, the feature checks) keep the upstream packages. `yazi` is already the same derivation as `programs.yazi.package`, so it needs no override.
+`lazygit` and `tmux` are the one exception to the upstream-default rule: when the editor is composed with the CLI features, `default.nix` passes `programs.lazygit.package` and `programs.tmux.package` into the factory, so the wrapper prepends the shell's patched builds and the system closure carries one derivation instead of an unpatched copy beside them. Standalone factory calls (`nix/outputs.nix`, the feature checks) keep the upstream packages. 
 
 `nodejs` and `lsof` were removed: packaged language servers bundle their own Node runtime, and nothing spawns `lsof`. The `sqlite` CLI only serves the optional CodeCompanion health probe, but dropping it makes `:checkhealth` warn permanently, so it stays. The SQLite library used by the Snacks picker frecency database is injected separately as `generated.runtime.tools.sqlite3`.
 
