@@ -303,7 +303,7 @@ in
       main = {
         position = "top";
         layer = "top";
-        thickness = 30;
+        thickness = 32;
         # Edge-to-edge transparent minimal bar (user choice 2026-12-02 after
         # rejecting both the blurred glass strip and the capsule/pill variants):
         # no surface fill, no capsules, no compositor/layer blur, no shadow,
@@ -316,9 +316,9 @@ in
         radius = 0;
         margin_ends = 0;
         margin_edge = 0;
-        padding = 14;
-        widget_spacing = 8;
-        font_scale = 0.94;
+        padding = 16;
+        widget_spacing = 10;
+        font_scale = 1.0;
         font_weight = 500;
         reserve_space = true;
         show_tooltip = true;

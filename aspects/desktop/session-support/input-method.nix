@@ -62,10 +62,6 @@ in
 
   systemd.user.services.fcitx5-daemon = {
     Unit = {
-      # Rikka's shell starts its own fcitx5 and owns the candidate window; a
-      # second instance cannot acquire org.fcitx.Fcitx5 and would clobber the
-      # seeded rime profile. Skip our daemon only in that session.
-      ConditionEnvironment = [ "!XDG_CURRENT_DESKTOP=rikka" ];
       # force: Replace HM generic graphical target relationships with the selected session targets.
       PartOf = lib.mkForce config.nixDotfiles.graphicalSessionTargets;
       # force: Replace HM generic graphical target relationships with the selected session targets.
