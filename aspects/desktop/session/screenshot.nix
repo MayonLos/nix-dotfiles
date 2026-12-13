@@ -56,6 +56,16 @@ let
       preview="$(printf '%s' "$text" | ${pkgs.coreutils}/bin/tr '\n' ' ' | ${pkgs.coreutils}/bin/cut -c1-120)"
       ${pkgs.libnotify}/bin/notify-send "OCR 已复制" "$preview" || true
     '';
+  gsrSaveReplay = pkgs.writeShellScriptBin "gsr-save-replay" ''
+    set -euo pipefail
+    sock="''${XDG_RUNTIME_DIR:?}/gsr-replay.sock"
+    if ! out="$(${pkgs.gpu-screen-recorder}/bin/gsr-cli -ipc "$sock" save-replay 2>/dev/null)"; then
+      ${pkgs.libnotify}/bin/notify-send "Instant replay" "回放缓冲区未运行" || true
+      exit 1
+    fi
+    ${pkgs.libnotify}/bin/notify-send "Instant replay saved" "$out" || true
+  '';
+
 in
 {
   # Region select, annotate, copy, save, pin and scrolling capture are one
@@ -63,6 +73,7 @@ in
   # `mark-shot --scroll`. grim/slurp stay as the OCR capture backend.
   home.packages = [
     mark-shot
+    gsrSaveReplay
     (mkOcr "ocr-region" false)
     (mkOcr "ocr-screen" true)
   ];

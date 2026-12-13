@@ -193,6 +193,8 @@ git show history-archive-2026-11-06 --stat -- docs/history   # 列出全部原�
 
 | 2026-12-12 | Rikka 首次实机登录排障与修复（trial 分支）：空白背景是 Rikka shell 选中 NVIDIA dGPU Vulkan、compositor 在 Intel iGPU/eDP-1 渲染导致 dmabuf 格式不兼容（`shell.log: compositor accepts no buffer format this GPU can export`）；trial 分支用 patched Rikka base，只替换 `rikka.desktop` 的 Exec 为 `rikka-session-trial`，启动前设置 Rikka 自带 Mesa 的 `VK_DRIVER_FILES`（Intel ICD）和 `DRI_PRIME=0`。scale 2 的原因是声明 slug 用了 `boe-ne160qdm-nyc-*`，Rikka 实际 EDID identity 为 `BOE 0x0B38 (eDP-1)`；补 `boe-0x0b38-edp-1` scale 1.5。fcitx/rime 不可用是 HM `fcitx5-daemon` 与 Rikka shell 自带 fcitx5 同时启动、后者抢不到 DBus 并重写 profile 为 keyboard-us；主分支给 HM 服务加 `ConditionEnvironment=!XDG_CURRENT_DESKTOP=rikka`，Rikka 会话只由 shell 启动 fcitx5，并已恢复本机 profile 的 `DefaultIM=rime`。主分支 generation 133（Umbriel-only）与 trial 分支 generation 134（Umbriel 默认 + Rikka 修复会话）均已构建/应用；等待再次登录 Rikka 验证。 | 排障 + 修复 |
 
+| 2026-12-13 | 主分支截图/录屏能力补齐：Mark Shot 增加录屏/区域录屏/QR/设置与带翻译 OCR 快捷键；新增 GPU Screen Recorder（GSR）Instant Replay 60 s RAM buffer，`Super+Alt+R` 保存最近回放，`Super+Alt+Shift+R` 改为重载合成器配置；GSR 用 `programs.gpu-screen-recorder` 的 setcap `gsr-kms-server` wrapper，user service 随 `graphical-session.target` 启停。实测 GSR 服务 active，`gsr-save-replay` 成功生成 `/home/mayon/Videos/Replays/Replay_2026-12-13_12-56-48.mp4`；mark-shot 快捷键已应用。Rikka 已删除，main 只保留 Noctalia。 | 功能 + 应用 |
+
 ## 被取代的规范全文
 
 | 日期 | 内容 | 原文件 |

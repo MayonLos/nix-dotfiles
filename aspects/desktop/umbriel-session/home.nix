@@ -90,7 +90,9 @@ let
     "Super+End" = "column-focus-last";
     "Super+Shift+I" = "layout-master-count-increase";
     "Super+Shift+U" = "layout-master-count-decrease";
-    "Super+Alt+R" = "config-reload";
+    "Super+Alt+R" = "spawn gsr-save-replay";
+    "Super+Alt+Shift+R" = "config-reload";
+    "Super+Alt+T" = "spawn mark-shot --ocr";
     "Super+Shift+P" = "dpms-off";
     "Super+Shift+O" = "dpms-on";
 
