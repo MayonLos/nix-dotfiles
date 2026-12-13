@@ -177,6 +177,12 @@ let
     "Shift+Print" = "spawn mark-shot --scroll";
     "Super+Print" = "spawn ocr-region";
     "Super+Shift+Print" = "spawn ocr-screen";
+    # Mark Shot also owns recording, QR/barcode scanning and its settings
+    # window; these bindings keep the Rikka-style capture family reachable.
+    "Super+Alt+Print" = "spawn mark-shot --record";
+    "Super+Ctrl+Print" = "spawn mark-shot --record-select";
+    "Super+Alt+Q" = "spawn mark-shot --scan";
+    "Super+Alt+S" = "spawn mark-shot --settings";
     "Super+Shift+N" = "spawn headset-mic toggle";
     "Super+Shift+XF86Assistant" = {
       release = "spawn ${lib.getExe pkgs.mayonVoice} toggle";

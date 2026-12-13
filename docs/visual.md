@@ -62,6 +62,7 @@ checks: [palette-contrast, palette-invariants, gtk-qt-theme, unified-noctalia-se
 | 顶栏 | Noctalia 高 30、贴顶、全宽、**完全透明极简**：无背景、无胶囊、无描边、无阴影、无圆角、无 blur 区域，壁纸直接透出；左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权，靠颜色层级区分、无下划线）与窗口标题（沿用 Noctalia `active_window` 的 80/260 px 像素上限，不按字符截断）；右侧托盘、网络、电池、CPU/MEM、取色器（`color_picker`，点击截屏取 `#RRGGBB`；无截屏协议时隐藏）、通知、控制中心与 `%m月%d日 %H:%M` 时钟。最小化计数插件随 Mango 会话移除 | `noctalia-shell/noctalia.nix` |
 | 搜索 | Noctalia launcher 面板居中，不画应用图标；`Alt+Space` | `noctalia-shell/noctalia.nix` |
 | 面板 | Noctalia 浮动/附着面板统一 `transparency_mode = "soft"`（会话合成器不提供 shell 模糊，所以不用 `glass`）：浮动面板底 0.80、卡片 0.88，1 px outline、阴影开启；`corner_radius_scale` 1.0，`shell.shadow` alpha 0.55、向下 | `noctalia-shell/noctalia.nix` |
+| 顶栏 | 贴顶透明极简条：32 px 高、无底色/边框/阴影/圆角；左右 padding 16、widget 间距 10、字号 1.0；工作区 1–9、活动窗口标题、tray/网络/电池/CPU/内存/取色/通知/控制中心/时钟 | `noctalia-shell/noctalia.nix` |
 | 通知 | Noctalia 通知卡片：右上、`background_opacity` 0.90、1 px 边框、不显示倒计时进度线（否则整条边框会被强调色覆盖）；可见条数由屏幕空间决定（未设 `max_visible`） | `noctalia-shell/noctalia.nix` |
 | OSD | Noctalia 音量/亮度/麦克风胶囊：底部居中（`bottom_center`，`offset_y` 48），`background_opacity` 0.90、1 px 边框，避开右上通知；锁定键提示由合成器 IPC 转发 | `noctalia-shell/noctalia.nix` |
 | 壁纸 | Noctalia 绘制当前壁纸，背景色 bg；默认图由 appearance 提供。壁纸面板浏览 `~/Pictures/Wallpapers`：`managed/` 为 18 张内置图（16 张 PNG 合计 65.6 MiB），`local/` 归用户 | `noctalia-shell/noctalia.nix` |
@@ -84,7 +85,7 @@ Rust TUI（`packages/mayon-tui` 与 `bilitui`）共用 `packages/mayon-tui/crate
 
 ## 顶栏与面板材质
 
-顶栏是**全宽贴边透明极简**：Noctalia 高 30、`background_opacity=0.0`，无背景、无胶囊、无描边、无阴影、无圆角、无 composer/layer blur，壁纸直接透出，文字靠 One Dark 颜色层级悬浮在壁纸上。这是用户 2026-12-02 在否决“玻璃条/胶囊/单条长岛”后选定的方向：只保留信息，不画任何面板形状，也没有矩形模糊边界。可读性依赖壁纸顶部不过亮（内置 `managed/` 图有暗顶带；亮壁纸时次级文字可能低于 4.5:1，属刻意取舍）。浮层保持原有可读性：当前合成器不提供 ext-background-effect-v1 的窗口/层模糊，Noctalia 无法为它们发布模糊区域，所以浮动面板用 `soft`（面板 0.80、卡片 0.88），通知/OSD 卡片 0.90，并全部保留 1 px 中性描边和 shell 阴影。
+顶栏是**全宽贴边透明极简**：Noctalia 高 32、`background_opacity=0.0`，无背景、无胶囊、无描边、无阴影、无圆角、无 composer/layer blur，壁纸直接透出，文字靠 One Dark 颜色层级悬浮在壁纸上。这是用户 2026-12-02 在否决“玻璃条/胶囊/单条长岛”后选定的方向：只保留信息，不画任何面板形状，也没有矩形模糊边界。可读性依赖壁纸顶部不过亮（内置 `managed/` 图有暗顶带；亮壁纸时次级文字可能低于 4.5:1，属刻意取舍）。浮层保持原有可读性：当前合成器不提供 ext-background-effect-v1 的窗口/层模糊，Noctalia 无法为它们发布模糊区域，所以浮动面板用 `soft`（面板 0.80、卡片 0.88），通知/OSD 卡片 0.90，并全部保留 1 px 中性描边和 shell 阴影。
 
 ## 模糊
 

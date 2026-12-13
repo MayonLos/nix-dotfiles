@@ -53,7 +53,8 @@ tmux 保留前缀窗口管理；无前缀 `Ctrl+h/j/k/l` 根据 smart-splits 维
 | 列宽 / 吞并列 | `Super+Minus`、`Super+Equal`、`Super+Ctrl+Minus`、`Super+Ctrl+Equal` / `Super+Comma`、`Super+Period` |
 | 居中 / 首末列 | `Super+C` / `Super+Home`、`Super+End` |
 | scratchpad | `Super+Shift+Space`（放入）、`Super+Ctrl+Space`（取回）、`Super+Ctrl+Tab`（聚焦下一个） |
-| 截图 / OCR | `Print`、`Ctrl+Print`、`Shift+Print`、`Super+Print`、`Super+Shift+Print` |
+| 截图 / 滚动 / OCR | `Print`、`Ctrl+Print`、`Shift+Print`、`Super+Print`、`Super+Shift+Print` |
+| 录屏 / 区域录屏 / QR / 截图设置 | `Super+Alt+Print`、`Super+Ctrl+Print`、`Super+Alt+Q`、`Super+Alt+S` |
 | 媒体 / 亮度 / 麦克风 | 硬件键，全部走 Noctalia IPC |
 | 重载配置 / 显示器开关 | `Super+Alt+R` / `Super+Shift+P`、`Super+Shift+O` |
 | 会话内窗口切换 | 无独立切换器；`Super+Tab` 返回上一个窗口，`Alt+Tab` 不绑定 |
