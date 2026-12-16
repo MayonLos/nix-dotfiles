@@ -208,14 +208,6 @@ function M.build(redraw_status)
 		end,
 	}
 
-	local Debug = {
-		provider = function()
-			local debug = package.loaded["mayon.features.debug"]
-			return debug and debug.state ~= "" and ("  " .. debug.state .. " ") or ""
-		end,
-		hl = { fg = "gray" },
-	}
-
 	local DefaultStatusline = {
 		ViMode,
 		{ provider = " │ ", hl = { fg = "gray" } },

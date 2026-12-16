@@ -5,7 +5,7 @@
     # Root stable channel; no follows. Used once per system in nix/pkgs.nix.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
-    # Framework pin: preserve its library dependency combination, no follows.
+    # Den v0.19.0 pin; Den has no flake inputs, so there are no follows to mirror.
     den.url = "github:denful/den/37eb88ce28a9e42d5b367b967a9097030ff4f665"; # v0.19.0
 
     # Module library follows stable to share the root lib version.
@@ -20,10 +20,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Daily-updated packages for AI coding agents: dsh, grok, antigravity
-    # and the review/usage tooling around them. zcode is deliberately NOT
-    # installed -- see aspects/dev/ai-agents/ai-agents.nix. Deliberately NOT
-    # `follows`-ed: upstream only builds and caches against its own pinned
+    # Daily-updated packages for AI coding agents: dsh, herdr, antigravity
+    # and the review/usage tooling around them. Grok was removed and zcode is
+    # deliberately not installed (see aspects/dev/ai-agents/README.md).
+    # Deliberately NOT `follows`-ed: upstream only builds and caches against its own pinned
     # nixpkgs-unstable, and pointing it at this flake's stable `nixpkgs` would
     # both break eventually and miss every prebuilt binary. The cost is one
     # extra nixpkgs evaluation; the payoff is cache.numtide.com hits, wired up

@@ -1,4 +1,4 @@
-# X11 <-> Wayland clipboard bridge, shared by both sessions.
+# X11 <-> Wayland clipboard bridge for the graphical session.
 #
 # Measured failure on
 # 2026-09-15 was a compositor-independent XWayland selection problem (QQ copies

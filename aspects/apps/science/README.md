@@ -23,8 +23,8 @@ exact Octave and is not in the binary cache.
 On 26.11 the GUI is built against Qt 6 (`octave 11.3.0` links `qtbase-6.12`),
 so the session-wide `QT_QPA_PLATFORMTHEME=qt6ct` and the shared One Dark Qt 6
 palette apply directly; the former qt5ct wrapper and desktop-entry rewrite were
-removed. `graphical-session-support` still keeps qt5ct for legacy bundled-Qt 5
-applications such as MATLAB.
+removed. The session no longer ships qt5ct: Octave and MATLAB bundle Qt 6, and
+Qt 5 tools such as TeX Live's dvisvgm/asymptote keep their own defaults.
 
 ## Boundaries
 

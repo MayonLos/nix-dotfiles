@@ -68,19 +68,18 @@ nix build --no-link --no-write-lock-file --impure --expr \
 2026-11-25 迁移到上游 v0.2.4 时的证据（历史）：包构建
 `/nix/store/k9ylxx6jp0xjid8kb81k25z0iy59hypw-mark-shot-0.2.4`，`--version` 输出
 `mark-shot 0.2.4`；当时私有 headless 运行时套件 **46 PASS / 0 FAIL**（整屏/区域捕获、
-剪贴板与 `wl-clip-persist` 并发整包 398378 字节、点击动作栏复制、冻结预览、pin、scroll）。
+剪贴板并发整包 398378 字节、点击动作栏复制、冻结预览、pin、scroll）。
 该套件随后移除，真实会话的 `Print` 框选仍需应用后手动确认。
 
 2026-11-29 升级到上游 v0.2.6（`main` HEAD，`b5716094`）的证据：4 个既有补丁在 v0.2.6 上
 `git apply -p1` 全部零冲突重放（`0002` 依赖的 `frame_staging`/overlay 在 0.2.4→0.2.6 无 diff），
 新增 `0005` OCR 校验缓存。包构建 `/nix/store/7xc59124hyz0kgdhmx6xgm3v1n1llln4-mark-shot-0.2.6`，
 `--version` 输出 `mark-shot 0.2.6`；当时的运行时套件 **46 PASS / 0 FAIL**（整屏/区域捕获
-2560×1600、剪贴板/保存/`--capture-to` 三方字节一致、`wl-clip-persist` 并发三读 398378 字节不变、
+2560×1600、剪贴板/保存/`--capture-to` 三方字节一致、并发三读 398378 字节不变、
 点击动作栏复制、冻结预览、pin、scroll）。
 `git archive HEAD` 干净快照 + 本目录改动构建出 toplevel
 `/nix/store/jgkm5nx4c5wv5vr0mjpak7xznvh6fwxh-nixos-system-nixos-btw-26.05.20261122.0dc498b`，
-闭包内含新 mark-shot。main 工作树里其它任务的 `packages/mayon-tui/**` 未完成改动会让
-`bilitui` 检查失败（与 mark-shot 无关），合并前需等那些改动收口后重跑 toplevel。
+闭包内含新 mark-shot。
 
 2026-12-01 上游复核：GitHub release/tag 与 `git ls-remote` 都显示最新稳定 release 仍是
 `v0.2.6`（tag commit `b5716094`，与当前 pin 相同），`main` HEAD 也没有前进；5 个本地补丁在
@@ -100,7 +99,7 @@ nix build --no-link --no-write-lock-file --impure --expr \
 3. `cargoHash` 用 `lib.fakeHash` 构建一次，按报错里的 `got:` 填回。
 4. 新增/修改补丁后要 `git add` 补丁文件：flake 的 git source 不含未跟踪文件，否则
    `nix build .#...` 报 "Path ... is not tracked by Git"。
-5. 更新后先在真实会话跑一次 `Ctrl+Print` 与 `Print` 框选；运行时套件已随 Mango 会话移除，
+5. 更新后先在真实会话跑一次 `Ctrl+Print` 与 `Print` 框选；运行时套件已从仓库移除，
    需要时另建当前会话下的 harness。
 
 ## 运行时注意事项

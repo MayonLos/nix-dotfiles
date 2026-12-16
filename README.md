@@ -13,10 +13,10 @@ aspects/system/            默认工具契约和系统维护
 aspects/hardware/          机型驱动与策略
 aspects/appearance/       外观数据、壁纸和头像
 aspects/desktop/           session-support、session（共享 shell/截图）、Umbriel、Noctalia shell、Noctalia benchmark、greeter
-aspects/cli/               shell、terminal 与命令行工具
+aspects/cli/               shell、terminal、herdr 与命令行工具
 aspects/dev/               编辑器、语言、embedded、容器、虚拟机、AI agents
 aspects/apps/              Firefox、通信、文档、媒体、文件管理、游戏、科学计算、语音输入
-aspects/network/           网络管理、代理、抓包与远程访问
+aspects/network/           网络管理、代理、抓包、远程访问与内网穿透
 aspects/workspace/         workspace-task 与 project-workbench
 bundles/                   仅用 includes 组合已登记功能
 inventory/                 用户身份、主机事实、绑定、秘密声明

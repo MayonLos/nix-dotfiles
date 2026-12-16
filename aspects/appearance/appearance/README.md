@@ -21,7 +21,7 @@ The factory does not create home directories. The shared Noctalia shell consumer
 | GTK3 (Thunar and GTK3 apps) | `aspects/desktop/session-support/gtk.nix` substitutes the `resources/gtk/gtk3.css` placeholders | derived | `gtk-qt-theme` |
 | GTK4 / libadwaita | same factory, `resources/gtk/gtk4.css` | derived | `gtk-qt-theme` |
 | GTK2 | `gtk.gtk2.extraConfig` roles in `gtk.nix` | derived | — |
-| qt5ct / qt6ct / KDE apps | `qt.nix` QPalette seeds, `qt-style.nix` QSS and Prism manifest, `kde.nix` kdeglobals | derived | `gtk-qt-theme`, `application-portals-theme` |
+| qt6ct / KDE apps | `qt.nix` QPalette seeds, `qt-style.nix` QSS and Prism manifest, `kde.nix` kdeglobals | derived | `gtk-qt-theme`, `application-portals-theme` |
 | Noctalia shell (config, palette v2, terminal, bar, lock screen) | `noctalia-shell/noctalia.nix` maps every role; the focused workspace tag reads `palette.blue` | derived | `unified-noctalia-session` |
 | Login greeter (gtkgreet CSS, Noctalia Greeter palette) | `greeter/greeter.nix`, `greeter/noctalia.nix` | derived | `greeter-tech` |
 | Obsidian managed snippet | `documents/templates.nix` writes the `--vault-*`, `--color-*` and surface variables | derived | `documents-visual-config` |

@@ -25,15 +25,16 @@ Outputs are:
 - the `desktop-benchmark` user service from `desktop/noctalia-benchmark`;
 - screenshot/scroll capture via `mark-shot`, whole-screen capture and region
   capture through Noctalia IPC, OCR wrappers (`ocr-region`, `ocr-screen`) built
-  on grim/slurp and the shared Tesseract recipe;
+  on grim/slurp and the shared trimmed Tesseract build from `nix/pkgs.nix`;
 - `~/.local/share/applications/nvim.desktop`, `NIXOS_OZONE_WL=1`, the
   notification/clipboard/capture helper packages, and the `video` group for
   brightness access;
 - host-side `services.speechd.enable = false`, which reclaims the text-to-speech
   voice data every nixpkgs Wayland session module pulls in by default.
 
-`default.nix` is the public aspect entry. `host.nix`, `screenshot.nix` and
-`tesseract-ocr.nix` are private implementation. `checks.nix` is the explicit
+`default.nix` is the public aspect entry. `host.nix` and `screenshot.nix` are
+private implementation; the trimmed Tesseract build is shared from
+`nix/pkgs.nix`. `checks.nix` is the explicit
 public test hook (`unified-noctalia-session`, `noctalia-config-schema`,
 `clipboard-bridge`).
 

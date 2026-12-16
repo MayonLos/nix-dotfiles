@@ -64,6 +64,7 @@ in
           network-manager-user
           clash-tui
           port-tools
+          sakura-frp
           legion-laptop-user
           personal-desktop
           engineering-workbench

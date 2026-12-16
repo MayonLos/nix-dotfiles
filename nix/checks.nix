@@ -37,6 +37,7 @@
         ../aspects/desktop/greeter/checks.nix
         ../aspects/desktop/session-support/checks.nix
         ../aspects/desktop/umbriel-session/checks.nix
+        ../aspects/dev/ai-agents/checks.nix
         ../aspects/dev/embedded/checks.nix
         ../aspects/dev/containers/checks.nix
         ../aspects/dev/neovim/checks.nix
@@ -44,6 +45,7 @@
         ../aspects/dev/vscode/checks.nix
         ../aspects/hardware/legion-laptop/checks.nix
         ../aspects/network/laptop-network/checks.nix
+        ../aspects/network/sakura-frp/checks.nix
         ../aspects/workspace/project-workbench/checks.nix
       ];
       featureChecks = builtins.foldl' (acc: path: acc // import path args) { } registry;
@@ -76,8 +78,8 @@
           # the same derivation the herdr feature installs.
           "aspects/cli/herdr/package.nix"
           "aspects/desktop/session-support/qt-style.nix"
-          # Noctalia shell configuration and services shared by both sessions,
-          # plus the per-login benchmark collector.
+          # Noctalia shell configuration and services used by the graphical
+          # session, plus the per-login benchmark collector.
           "aspects/desktop/noctalia-shell/noctalia.nix"
           "aspects/desktop/noctalia-shell/services.nix"
           "aspects/desktop/noctalia-shell/clipboard-bridge.nix"

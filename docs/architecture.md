@@ -58,10 +58,10 @@ docs/                     # 现行文档；history/README.md 按月追加
 | `hardware/` | 机型驱动与策略（legion-laptop：NVIDIA PRIME、电源、启动、gamemode GPU、mpv 硬解等，由 facts 参数化） |
 | `appearance/` | 外观契约、主题数据（onedark、ansi、壁纸、头像生成） |
 | `desktop/` | `session-support`（输入法、GTK/Qt/KDE、字体、portal、音频 socket、session targets）、`session`（Noctalia shell、session target、截图/OCR 的会话无关接线）、`umbriel-session`（Umbriel 合成器与配置）、`noctalia-shell`（共享 shell 配置与 Noctalia/polkit/clipboard bridge 服务）、`noctalia-benchmark`（登录后采样）、`greeter` |
-| `cli/` | shell、terminal、git、tmux、yazi、系统信息、CLI 工具 |
+| `cli/` | shell、terminal、herdr、git、tmux、yazi、系统信息、CLI 工具 |
 | `dev/` | 编辑器（neovim、vscode、jetbrains、editor-runtime）、languages（契约+各语言）、embedded、containers、virtual-machines、ai-agents |
 | `apps/` | firefox、communication、documents、media、file-manager、gaming、science、voice-input |
-| `network/` | 网络管理/代理（laptop-network）、port-tools、packet-capture、remote-access |
+| `network/` | 网络管理/代理（laptop-network）、port-tools、packet-capture、remote-access、sakura-frp（SakuraFrp 内网穿透客户端） |
 | `workspace/` | workspace-task、project-workbench（CLI 与桌面共用） |
 
 桌面不再细拆成每个维度一个功能：拆分会制造只有一个消费者的伪契约。只有出现真实复用或替换需求时才拆。

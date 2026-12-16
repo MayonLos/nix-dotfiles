@@ -5,17 +5,19 @@
     {
       # Host instantiation and every consumer share this single per-system
       # instance. 26.11 stable carries every package the host used to pull
-      # from a separate nixpkgs-unstable instance, so the second channel was
-      # removed rather than kept as a one-package exception set.
+      # from a separate root nixpkgs-unstable input, so that input was removed.
+      # `llm-agents` still brings its own transitive unstable nixpkgs by design
+      # (its prebuilt cache depends on that pin; see flake.nix).
       _module.args.pkgs = import inputs.nixpkgs {
         inherit system;
         config = {
           allowUnfree = true;
           # gtk2 is deprecated in 26.11 (removal planned for 27.05) and is
           # marked through meta.problems, which Home Manager's fcitx5 module
-          # still probes as if it were meta.broken. The repository keeps
-          # GTK2 theming for legacy applications, so continue with a warning
-          # instead of failing every evaluation that enables the input method.
+          # still probes as if it were meta.broken. The repository keeps GTK2
+          # colour roles for legacy toolkits (and MATLAB probes the toolkit), so
+          # continue with a warning instead of failing every evaluation that
+          # enables the input method. GTK2 theme packages themselves are gone.
           problems.handlers."gtk+".broken = "warn";
           # Zotero 10.0.10 pins the upstream Firefox ESR 140 binary as its
           # runtime; that ESR line reached end-of-life, so 26.11 marks it
@@ -31,6 +33,22 @@
             gamemode = import ../packages/gamemode {
               inherit (previous) gamemode;
               inherit (final) runCommandCC;
+            };
+            # nixpkgs' Tesseract wrapper defaults to all language data
+            # (~1 GiB). Screenshot OCR and OCRmyPDF need English, Simplified
+            # Chinese and OSD (for OCRmyPDF's rotation support), so share one
+            # trimmed build between them.
+            tesseractOcr = previous.tesseract5.override {
+              enableLanguages = [
+                "eng"
+                "chi_sim"
+                "osd"
+              ];
+            };
+            # jdtls hard-codes a Java 25 executable path. Reuse the Temurin 25
+            # JDK that lib/java.nix already installs instead of a second OpenJDK.
+            jdt-language-server = previous.jdt-language-server.override {
+              jdk25 = final.javaPackages.compiler.temurin-bin.jdk-25;
             };
             # tumbler 4.20.2 installs D-Bus service files named after the Xfce
             # vendor prefix while the bus name is org.freedesktop.thumbnails.*;
@@ -115,8 +133,9 @@
             # Aliases preserve upstream derivations and their pinned build caches.
             local = {
               # Upstream v0.2.6 source plus repository patches (physical pixel
-              # grid, config recovery, One Dark). Window detection has no
-              # Umbriel backend, so window snapping is unavailable there.
+              # grid, config recovery, One Dark, OCR runtime cache validation).
+              # Window detection has no Umbriel backend, so window snapping is
+              # unavailable there.
               # rust-toolchain.toml pins 1.99.1, which is the stable channel's
               # rustc version; system libraries also come from `final`.
               mark-shot = import ../packages/mark-shot {

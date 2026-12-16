@@ -9,9 +9,9 @@ let
 
   # Print-family OCR entry points owned by the session aspect. Region
   # cancellation is harmless; the full-screen variant captures every output.
-  # All tools use store paths and the adjacent Tesseract recipe adds
-  # simplified Chinese.
-  tesseractOcr = pkgs.callPackage ./tesseract-ocr.nix { };
+  # All tools use store paths; the trimmed Tesseract build is shared with
+  # OCRmyPDF from nix/pkgs.nix (English, Simplified Chinese and OSD).
+  inherit (pkgs) tesseractOcr;
 
   mkOcr =
     name: screen:

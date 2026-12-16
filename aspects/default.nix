@@ -13,6 +13,7 @@ _: {
     ./network/packet-capture
     ./network/laptop-network
     ./network/remote-access
+    ./network/sakura-frp
     ./hardware/legion-laptop
     ./cli/shell
     ./cli/keys-mayon

@@ -59,10 +59,9 @@ checks: [palette-contrast, palette-invariants, gtk-qt-theme, unified-noctalia-se
 | 间距 | 12（scrolling 布局的全局 gap） | `umbriel-session/home.nix` |
 | 窗口动效 | 合成器不做开合/移动动画；拖动时窗口 `drag_opacity = 0.75`，全屏不透明。shell/面板动画由 Noctalia 自己绘制并跟随 `palette.reducedMotion` | `umbriel-session/home.nix` |
 | 阴影 / 模糊 | 窗口阴影 softness 24、offset_y 8；客户端窗口模糊 opens 2 passes、radius 7；Noctalia 的 layer 面不发布合成器模糊区域 | `umbriel-session/home.nix` |
-| 顶栏 | Noctalia 高 30、贴顶、全宽、**完全透明极简**：无背景、无胶囊、无描边、无阴影、无圆角、无 blur 区域，壁纸直接透出；左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权，靠颜色层级区分、无下划线）与窗口标题（沿用 Noctalia `active_window` 的 80/260 px 像素上限，不按字符截断）；右侧托盘、网络、电池、CPU/MEM、取色器（`color_picker`，点击截屏取 `#RRGGBB`；无截屏协议时隐藏）、通知、控制中心与 `%m月%d日 %H:%M` 时钟。最小化计数插件随 Mango 会话移除 | `noctalia-shell/noctalia.nix` |
+| 顶栏 | 贴顶透明极简条：32 px 高、全宽、无底色/边框/阴影/圆角，壁纸直接透出；左右 padding 16、widget 间距 10、字号 1.0；左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权，靠颜色层级区分、无下划线）与窗口标题（沿用 Noctalia `active_window` 的 80/260 px 像素上限，不按字符截断）；右侧托盘、网络、电池、CPU/MEM、取色器（`color_picker`，点击截屏取 `#RRGGBB`；无截屏协议时隐藏）、通知、控制中心与 `%m月%d日 %H:%M` 时钟。最小化计数插件随 Mango 会话移除 | `noctalia-shell/noctalia.nix` |
 | 搜索 | Noctalia launcher 面板居中，不画应用图标；`Alt+Space` | `noctalia-shell/noctalia.nix` |
 | 面板 | Noctalia 浮动/附着面板统一 `transparency_mode = "soft"`（会话合成器不提供 shell 模糊，所以不用 `glass`）：浮动面板底 0.80、卡片 0.88，1 px outline、阴影开启；`corner_radius_scale` 1.0，`shell.shadow` alpha 0.55、向下 | `noctalia-shell/noctalia.nix` |
-| 顶栏 | 贴顶透明极简条：32 px 高、无底色/边框/阴影/圆角；左右 padding 16、widget 间距 10、字号 1.0；工作区 1–9、活动窗口标题、tray/网络/电池/CPU/内存/取色/通知/控制中心/时钟 | `noctalia-shell/noctalia.nix` |
 | 通知 | Noctalia 通知卡片：右上、`background_opacity` 0.90、1 px 边框、不显示倒计时进度线（否则整条边框会被强调色覆盖）；可见条数由屏幕空间决定（未设 `max_visible`） | `noctalia-shell/noctalia.nix` |
 | OSD | Noctalia 音量/亮度/麦克风胶囊：底部居中（`bottom_center`，`offset_y` 48），`background_opacity` 0.90、1 px 边框，避开右上通知；锁定键提示由合成器 IPC 转发 | `noctalia-shell/noctalia.nix` |
 | 壁纸 | Noctalia 绘制当前壁纸，背景色 bg；默认图由 appearance 提供。壁纸面板浏览 `~/Pictures/Wallpapers`：`managed/` 为 18 张内置图（16 张 PNG 合计 65.6 MiB），`local/` 归用户 | `noctalia-shell/noctalia.nix` |
@@ -71,13 +70,13 @@ checks: [palette-contrast, palette-invariants, gtk-qt-theme, unified-noctalia-se
 ## 启动与登录
 
 **Plymouth 启动画面**使用仓库自己的 `onedark` 主题（`aspects/hardware/legion-laptop/plymouth/`，stock `two-step` 插件）：
-背景由 deep `#181b20` 渐变到 bg `#1e2228`；旋转弧与进度条前景 blue `#61afef`，进度条轨道 selection `#323843`（420×5，垂直位置约 62%）；`NixOS` 字标 brightFg `#abb2bf`；Plymouth 文本用 DejaVu Sans 14（标题 24）。无 appearance palette 的宿主回退上游 `bgrt`。
+背景由 deep `#181b20` 渐变到 bg `#1e2228`；旋转弧与进度条前景 blue `#61afef`，进度条轨道 selection `#323843`（420×5，垂直位置约 62%）；`NixOS` 字标 fg `#abb2bf`；Plymouth 文本用 DejaVu Sans 14（标题 24）。无 appearance palette 的宿主回退上游 `bgrt`。
 
 **Noctalia 登录屏**（现行可见路径）：模糊壁纸 blur 0.8、surface tint 0.45，`corner_radius_scale` 1.0，时钟 56/15 px；palette 不变（primary = mix(blue, fg, 0.4)，secondary = blue）。**gtkgreet 回滚路径**：背景叠 `alpha(deep, 0.5)` → `alpha(black, 0.35)`@55% → `alpha(black, 0.7)` 的暗角，面板 border alpha(border, 0.9) + inset 高光 alpha(brightFg, 0.08)，时钟 64 px/300，输入焦点环 alpha(blue, 0.18)，按钮 hover = mix(blue, brightFg, 0.2)，transition 120 ms。
 
 systemd-boot 本身没有主题能力：保留 `timeout=0`、`consoleMode=max`、`editor=false`；console 字体 `ter-v32n` 与 `quiet`/`loglevel` 不变，systemd-boot/早期 console 主题化记为已知 gap。
 
-**应用级 One Dark token bridge**：Firefox、Thunderbird、Vesktop、Zotero、Obsidian、Thunar、VS Code、OBS Studio、Audacity、GIMP、Musicfox、LibreOffice、JetBrains IDE 等把上游应用自己的颜色变量映射到上述角色，而不是逐控件硬编码色值；派生透明度/混合只用 `color-mix()`，palette 仍是唯一色源。各 feature README 记录具体 token 与种子/激活边界。
+**应用级 One Dark token bridge**：Firefox、Thunderbird、Vesktop、Zotero、Obsidian、Thunar、VS Code、OBS Studio、GIMP、JetBrains IDE 等把上游应用自己的颜色变量映射到上述角色，而不是逐控件硬编码色值；派生透明度/混合只用 `color-mix()`，palette 仍是唯一色源。LibreOffice 经 Qt palette、图标与 activation seed 接入，Musicfox 只替换 `primaryColor`，两者不依赖应用变量映射；Audacity 4 使用应用内主题并强制 X11/GTK3，不在该注入范围内。各 feature README 记录具体 token 与种子/激活边界。
 
 ## TUI（mayon-ui）
 

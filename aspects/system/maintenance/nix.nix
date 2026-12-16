@@ -7,6 +7,10 @@
   # 26.11 replaced the freeform extraConfig with RFC42-style settings.
   services.journald.settings.Journal.SystemMaxUse = "1G";
 
+  # Chromium/Electron crashes had produced 2.4 GiB of cores by 2026-12-16.
+  # Cap the persistent dump store; existing dumps are left for the user.
+  systemd.coredump.settings.Coredump.MaxUse = "512M";
+
   nix = {
     channel.enable = false;
     optimise.automatic = true;
@@ -24,7 +28,10 @@
       # path and was left out. A path missing from one cache falls through to
       # the next substituter, ending at the official cache. Priorities are
       # ascending because a lower value is queried first.
-      # force: NixOS appends cache.nixos.org with mkAfter at the default priority 0, outranking every mirror.
+      # NixOS appends cache.nixos.org with mkAfter; its nix-cache-info
+      # advertises Priority 40, which would tie nix-community and outrank
+      # Numtide (45) and this explicit official entry (50).
+      # force: the appended official entry would join at Priority 40 and duplicate the explicit cache; replace the list instead.
       substituters = lib.mkForce [
         "https://mirrors.ustc.edu.cn/nix-channels/store?priority=10"
         "https://mirrors.nju.edu.cn/nix-channels/store?priority=20"
@@ -42,9 +49,6 @@
         "nix-command"
         "flakes"
       ];
-      # The 1 MiB default stalls large slow transfers between refills. This is
-      # one shared buffer, not a per-download cost.
-      download-buffer-size = 67108864;
     };
   };
 }

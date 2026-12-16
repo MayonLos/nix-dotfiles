@@ -3,14 +3,15 @@
   ...
 }:
 
-# AI coding agents that come from the llm-agents.nix flake input rather than
-# nixpkgs. The base packages are prebuilt on cache.numtide.com (configured in
-# aspects/system/maintenance/nix.nix); the command wrapper below reuses those
-# packages. The dedicated Web-app window launcher was removed on 2026-12-02:
-# `dsh web` already serves the same official UI and opens the default browser,
-# so the extra Chromium profile and desktop entry were redundant.
+# AI coding agents. DSH and Antigravity come from the llm-agents.nix flake
+# input rather than nixpkgs; those packages are prebuilt on cache.numtide.com
+# (configured in aspects/system/maintenance/nix.nix), and the command wrapper
+# below reuses them. Miyu ships only as a prebuilt release, pinned in miyu.nix.
+# `dsh web` already serves the official UI and opens the default browser, so the
+# removed Web-app launcher and Chromium profile were redundant.
 let
   agents = pkgs.local;
+  miyu = import ./miyu.nix { inherit pkgs; };
 
   # The pinned llm-agents recipe now applies the Node frame-pointer workaround
   # from NixOS/nixpkgs#565667 and llm-agents.nix#9994 to both app-boot entry
@@ -38,6 +39,10 @@ in
     # stays in $XDG_DATA_HOME/dsh-desktop/harness (defaulting to
     # ~/.local/share) so removing the launcher did not move the sessions.
     dshCommand
+
+    # Miyu terminal edition. The bundle includes the TUI; its optional web UI
+    # is installed on demand into user data with `miyu pkg install webui`.
+    miyu
 
     # Google Antigravity desktop (command `antigravity`) and CLI (`agy`).
     # Both are the llm-agents binaries; login stays outside Nix.

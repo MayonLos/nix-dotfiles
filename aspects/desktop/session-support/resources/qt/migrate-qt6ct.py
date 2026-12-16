@@ -145,15 +145,9 @@ def main() -> None:
     arguments = sys.argv[1:]
     if len(arguments) == 2 and arguments[0] == "--safe-destination":
         sys.exit(0 if safe_destination(Path(arguments[1])) else 1)
-    qt5ct_mode = False
-    if arguments and arguments[0] == "--qt5ct":
-        # qt5ct has no stylesheet field and keeps the native dialog path; only
-        # the palette, icon theme and fonts are repository-owned there.
-        qt5ct_mode = True
-        arguments = arguments[1:]
     if len(arguments) != 6:
         raise SystemExit(
-            "usage: migrate-qt6ct.py [--qt5ct] "
+            "usage: migrate-qt6ct.py "
             "<config> <stylesheet> <icon-theme> <sans> <mono> <palette>"
         )
     path = Path(arguments[0])
@@ -212,7 +206,7 @@ def main() -> None:
             # dangling repository-adjacent value. A path the user chose stays.
             if Path(bare.partition("=")[2].strip()).name == "noctalia.conf":
                 line = f"color_scheme_path={palette_path}" + ("\r\n" if line.endswith("\r\n") else "\n" if line.endswith("\n") else "")
-        elif not qt5ct_mode and section == "Interface" and bare.startswith("stylesheets="):
+        elif section == "Interface" and bare.startswith("stylesheets="):
             stylesheet_found = True
             existing = split_qt_string_list(bare.partition("=")[2])
             if existing is not None and stylesheet not in existing:
@@ -220,20 +214,18 @@ def main() -> None:
                 line = f"stylesheets={value}" + ("\r\n" if line.endswith("\r\n") else "\n" if line.endswith("\n") else "")
         output.append(line)
 
-    if not qt5ct_mode and not interface_found:
+    if not interface_found:
         if output and not output[-1].endswith(("\n", "\r")):
             output[-1] += newline
         output.extend([f"[Interface]{newline}", f"stylesheets={stylesheet}{newline}"])
-    elif not qt5ct_mode and not stylesheet_found:
+    elif not stylesheet_found:
         if interface_insert is None:
             interface_insert = len(output)
         if interface_insert > 0 and not output[interface_insert - 1].endswith(("\n", "\r")):
             output[interface_insert - 1] += newline
         output.insert(interface_insert, f"stylesheets={stylesheet}{newline}")
 
-    migrated = "".join(output)
-    if not qt5ct_mode:
-        migrated = portal_dialogs(migrated, newline)
+    migrated = portal_dialogs("".join(output), newline)
     result = migrated.encode("utf-8")
     if result != raw:
         path.write_bytes(result)

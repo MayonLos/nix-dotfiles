@@ -17,14 +17,8 @@ let
   qtPaletteSeed = pkgs.writeText "qt-palette-seed.sh" (
     replaceConfig home.home.activation.seedQt6ctPalette.data
   );
-  qt5ctSeed = pkgs.writeText "qt5ct-theme-seed.sh" (
-    replaceConfig home.home.activation.seedQt5ctConfig.data
-  );
   qtMigration = pkgs.writeText "qt-theme-migrate.sh" (
     replaceConfig home.home.activation.migrateQt6ctFonts.data
-  );
-  qt5ctMigration = pkgs.writeText "qt5ct-theme-migrate.sh" (
-    replaceConfig home.home.activation.migrateQt5ct.data
   );
   qss = home.xdg.configFile."qt6ct/qss/one-dark.qss".source;
 in
@@ -38,6 +32,11 @@ assert home.home.pointerCursor.name == "Bibata-Modern-Ice";
 assert home.home.pointerCursor.size == 24;
 assert home.home.pointerCursor.package == pkgs.bibata-cursors;
 assert home.dconf.settings."org/gnome/desktop/interface".icon-theme == palette.iconTheme;
+# Qt 5 theme tooling was removed when its last consumer (Octave) moved to Qt 6;
+# keep the dead package and activation entries from returning unnoticed.
+assert !(builtins.any (p: (p.pname or "") == "qt5ct") home.home.packages);
+assert !(home.home.activation ? seedQt5ctConfig);
+assert !(home.home.activation ? migrateQt5ct);
 assert home.xdg.configFile ? "gtk-3.0/gtk.css";
 assert home.xdg.configFile ? "gtk-4.0/gtk.css";
 pkgs.runCommand "gtk-qt-theme-check" {
@@ -50,9 +49,7 @@ pkgs.runCommand "gtk-qt-theme-check" {
   QT_SVG_PLUGIN_PATH = "${pkgs.qt6Packages.qtsvg}/${pkgs.qt6Packages.qtbase.qtPluginPrefix}";
   QT_SEED = qtSeed;
   QT_PALETTE_SEED = qtPaletteSeed;
-  QT5CT_SEED = qt5ctSeed;
   QT_MIGRATION = qtMigration;
-  QT5CT_MIGRATION = qt5ctMigration;
   GTK_THEME_PACKAGE = home.gtk.theme.package;
   GTK_THEME_NAME = home.gtk.theme.name;
   ICON_PACKAGE = home.gtk.iconTheme.package;

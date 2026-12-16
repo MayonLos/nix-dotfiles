@@ -8,6 +8,11 @@
       }:
       let
         hasPalette = user.appearance != null;
+        # OCRmyPDF defaults to Tesseract with all language data (~1 GiB).
+        # Reuse the shared English + Simplified Chinese + OSD build from nix/pkgs.nix.
+        ocrmypdf = pkgs.python3Packages.toPythonApplication (
+          pkgs.python3Packages.ocrmypdf.override { tesseract = pkgs.tesseractOcr; }
+        );
         templates =
           if hasPalette then
             import ./templates.nix {

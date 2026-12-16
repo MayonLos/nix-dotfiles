@@ -70,7 +70,7 @@ which-key、tiny-inline-diagnostic、tiny-glimmer）。空启动（无 UI、无�
 statusline/heirline、任何 plugin root 或 `vim.lsp`。原生补全的插入模式映射在首次 `InsertEnter`
 才安装；LSP 图在首个 filetype 有已配置 server 的文档才初始化，纯文本文档不注册或启用 server，
 只装不触碰 `vim.lsp` 的折叠面。`mayon_startup_ms` 记录 bootstrap 段耗时，`:EditorStartup`
-把它连同已加载 payload 数（启动层 3 个 / 依赖图 49 个名字）、lz.n spec root 数、LSP client、
+把它连同已加载 payload 数（启动层 3 个 / 依赖图 42 个名字）、lz.n spec root 数、LSP client、
 AI provider 与 Git 分支一起显示成六项。
 
 `loader.pack(name)` 只接受 `mayon.generated.plugins.dependencyMap` 中的名字：开发配置/测试遇到
@@ -87,7 +87,7 @@ gitsigns 先 `vim.fs.root(buf,{".git"})` 判断，仓库外只在按 `<leader>g*
 conform/nvim-lint 移到首次保存的 `BufWritePre`（加载后第一个 `BufWritePost` 即 lint，保存仍先
 格式化，见 `tests/save_hooks.lua`）；mini.sessions 随首个文件初始化，heirline/statusline 只随
 首个文档或 UIEnter 加载。少数入口用显式 `loader.pack()`：heirline、
-devicons、CodeCompanion history、mini.diff、mini.sessions、one-small-step、nvim-jdtls；原生
+devicons、CodeCompanion history、mini.diff、mini.sessions、nvim-jdtls；原生
 `:DiffTool`、`:Undotree`、matchit 直接使用 Neovim runtime。
 
 原生多光标来自 Neovim 0.13（不再使用 multicursor.nvim）：`Q` 增删光标、`q=` 跟随模式、

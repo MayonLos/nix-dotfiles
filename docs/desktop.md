@@ -11,7 +11,7 @@ checks: [desktop-composition, umbriel-session, unified-noctalia-session, greeter
 
 ## 共享 Shell（Noctalia）
 
-- **顶栏**：Noctalia 的 30px 全透明栏。左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权）、窗口标题（沿用上游 80/260 px 像素上限），右侧托盘、网络、电池、`CPU`/`MEM` 标签、取色器（Noctalia 5.7 `color_picker`：点击冻结屏幕取色并复制 `#RRGGBB`，合成器无截屏协议时组件自行隐藏）、通知、控制中心与中文日期时间（`%m月%d日 %H:%M`）；CPU/内存采样 2 s；GPU、网络、磁盘采样均为 0，不采样也不排 wakeup（没有组件读取这些值）。本地 Noctalia 插件（最小化计数）随 Mango 会话移除，顶栏不再有 eye-off 计数。
+- **顶栏**：Noctalia 的 32px 全透明栏。左侧工作区编号（当前 blue、占用 brightFg、空 on_surface 且 Noctalia 对未占用编号再降权）、窗口标题（沿用上游 80/260 px 像素上限），右侧托盘、网络、电池、`CPU`/`MEM` 标签、取色器（Noctalia 5.7 `color_picker`：点击冻结屏幕取色并复制 `#RRGGBB`，合成器无截屏协议时组件自行隐藏）、通知、控制中心与中文日期时间（`%m月%d日 %H:%M`）；CPU/内存采样 2 s；GPU、网络、磁盘采样均为 0，不采样也不排 wakeup（没有组件读取这些值）。本地 Noctalia 插件（最小化计数）随 Mango 会话移除，顶栏不再有 eye-off 计数。
 - **启动器与面板**：`Alt+Space` 打开 Noctalia launcher；`Super+V` 打开剪贴板历史面板；`Super+W` 打开壁纸面板（浏览 `~/Pictures/Wallpapers`，`managed/` 为内置 18 张、`local/` 为用户图）；`Super+Shift+Escape` 打开会话面板。没有 Dock、Launchpad 或第二套启动器。
 - **通知与 OSD**：Noctalia 统一绘制通知、音量/亮度/麦克风 OSD 和键盘锁定提示；OSD 在底部居中（`bottom_center`，`offset_y` 48），通知保持右上。音量、亮度、麦克风与媒体键都通过 Noctalia IPC 转发，不再有 swayosd 或直接调用 playerctl 的媒体键。
 - **壁纸与锁屏**：Noctalia 绘制壁纸，壁纸面板只浏览 `~/Pictures/Wallpapers`（HM 只维护 `managed/` 链接，`local/` 用户数据不动）；`Super+Alt+L` 调用 Noctalia 锁屏，通过登录 PAM 栈认证。没有 swaybg/sweetbgd/Matuwall/swaylock/swayidle。
@@ -42,7 +42,7 @@ Umbriel 在启动 `graphical-session.target` 前把 `WAYLAND_DISPLAY`/`XDG_SESSI
 |---|---|
 | GTK3 / Thunar | adw-gtk3-dark；HM 把 One Dark CSS 渲染进 `gtk-3.0/gtk.css`；CSD 阴影边距清零，窗口边框、圆角与浮动阴影统一由 Umbriel 绘制（否则 Firefox 等 CSD 客户端会在圆角内侧露出方块状深色阴影） |
 | GTK4 | 保留 libadwaita 控件；HM 渲染 `gtk-4.0/gtk.css` |
-| Qt | qt6ct + Fusion，只读 QSS，既有 GUI 偏好保留；activation 把 Noctalia Qt 模板遗留的 `colors/noctalia.conf` 悬空调色板路径迁回 `one-dark.conf`；Octave 是唯一的 Qt 5 应用，由 qt5ct 读同一 palette |
+| Qt | qt6ct + Fusion，只读 QSS，既有 GUI 偏好保留；activation 把 Noctalia Qt 模板遗留的 `colors/noctalia.conf` 悬空调色板路径迁回 `one-dark.conf`；Octave 与 MATLAB 自带 Qt 6，不再维护 qt5ct，Qt 5 工具由各自默认主题渲染 |
 | KDE 组件 | `kdeglobals` 配色与图标（否则会回到亮色） |
 | Firefox | 单一 seed 维护 `userChrome.css` 标记块，页面不反色 |
 | Fcitx5 | SVG 主题，横排 7 项；`~/.config/fcitx5` 归用户，`profile`/`classicui.conf` 由 activation 首次 seed（Rime 默认），之后 GUI 可写 |

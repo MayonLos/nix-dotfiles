@@ -29,6 +29,7 @@ checks: [docs]
 | 增删软件 | [apps](apps.md) | `aspects/apps` | 各 feature `checks.nix` |
 | Obsidian 主题与笔记库 | [obsidian](obsidian.md) | `aspects/apps/documents` | `documents-visual-config` |
 | 用 dsh | [dsh](dsh.md) | `aspects/dev/ai-agents` | — |
+| 远程访问、内网穿透 | [sakura-frp](../aspects/network/sakura-frp/README.md) | `aspects/network/sakura-frp` | `sakura-frpc` |
 | 规划服务器 | [server-plan](server-plan.md) | `tests/composition/remote.nix` | `remote-workspace-composition` |
 | 查某次改动的经过 | [history](history/README.md) | `git log`、标签 `history-archive-2026-11-06` | — |
 
@@ -42,7 +43,7 @@ checks: [docs]
 
 ## 写文档的规则
 
-`checks.docs` 会强制下列规则（第 4、7 条同时覆盖根 README 与 `AGENTS.md`，第 7 条还扫描各 feature README）：
+`checks.docs` 会强制下列规则（第 4 条覆盖 `docs/*.md` 与根 README，第 7 条覆盖根 README、`AGENTS.md`、`docs/*.md` 与各 feature README）：
 
 1. 顶层文档开头都有 front matter：`summary`（一句话）、`read_when`（何时该读）、`code`（真实存在的路径）、`checks`（相关检查）。
 2. 每篇顶层文档都登记在上面的路由表。

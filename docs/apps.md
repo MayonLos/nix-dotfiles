@@ -39,7 +39,7 @@ checks: []
 | Swayimg | 保留，已迁移到 5.7 Lua 配置 | nixpkgs 26.11 提供 **5.7**，配置由 Home Manager `programs.swayimg.initLua` 写入 `~/.config/swayimg/init.lua`；保留 One Dark 背景/字体、gallery 缩略图、信息浮层、旋转/缩放键位，以及经单引号转义后调用 trash/copy/GIMP helper 的删除与外部动作。 |
 | mpv | 保留，One Dark uosc 深化 | 现有 Anime4K、Vulkan、NVDEC、字幕和播放脚本值得保留；uosc 菜单/悬停栏改为 surface 浮层（1px 中性描边、10px 圆角），面板底色与选中标记来自 palette。更有价值的是按内容/电池状态使用不同播放 profile，避免始终启用高成本 shader；收益需实测。 |
 | mark-shot | 保留，上游源码 + 仓库补丁 | 框选、注释、置顶、滚动截图和录制。上游 `v0.2.6` tag 源码加 `packages/mark-shot/patches/`（物理像素网格、配置容错、One Dark、OCR runtime 校验缓存）。Umbriel 没有窗口检测后端，窗口吸附暂不可用；区域/滚动截图与 OCR 不受影响。`Print` 标注，`Shift+Print` 为 `mark-shot --scroll`。 |
-| Tesseract OCR | 保留 | 现有中英 OCR 是独立功能；截图工具不能自动替代语言数据与识别流程。 |
+| Tesseract OCR | 保留 | 现有中英 OCR 是独立功能；截图 OCR 与 OCRmyPDF 共用 `nix/pkgs.nix` 的裁剪构建（`eng`、`chi_sim`、`osd`），截图工具不能自动替代语言数据与识别流程。 |
 | 桌面剪贴板历史 | Noctalia 剪贴板面板 | `Super+V` 打开 Noctalia 历史；旧 cliphist 数据库不删除、不迁移。 |
 | cliphist | 已移除 | 历史 owner 改为 Noctalia；桥接保留。 |
 | X11↔Wayland 剪贴板桥 | 保留 | 解决跨协议同步，和历史界面职责不同；QQ/微信图像粘贴链路仍需回归。 |
@@ -77,17 +77,17 @@ checks: []
 | Zathura | 保留，One Dark 加载/签名细节 | 键盘式 PDF 阅读与 SyncTeX；加载页用 deep/fg，签名徽章用 palette green/red，状态栏按 F4 切换；PDF 批注使用 Zotero 内置阅读器。若另有手写批注需求，再评估 Xournal++，不安装 Okular。 |
 | Quill | 已移除 | 快记/todo 面板原为 Noctalia 社区插件；现行 shell 只启用仓库自有插件（`nix-dotfiles/hideclients`），插件运行数据未删除。长期笔记与待办以 Obsidian 为准，避免两处维护。 |
 | Musicfox | 保留，One Dark accent | 网易云终端入口；锁定 5.1.0 只有 `[theme] primaryColor`，activation 仅当该值仍是上游默认红色时替换为共享 blue，显式自定义值/其余配置字节保留；不承担通用本地音乐库，无需因为已有 mpv 就删除。 |
-| Audacity | 保留，跟随系统 Qt 深色 | 多轨录音、降噪与波形剪辑；26.11 起为 Qt/MuseScore 框架的 4.0 重写，主题在应用内选择（浅色/深色/系统），旧的 `audacity.cfg` `[GUI] Theme` 已不存在，feature 只安装包、不写配置；会话的 qt6ct 深色调色板使默认 system 主题为深色。FFmpeg 仍是转码后端，`wl-screenrec` 只负责录制。 |
+| Audacity | 保留，主题由应用内选择 | 多轨录音、降噪与波形剪辑；26.11 起为 Qt/MuseScore 框架的 4.0 重写，主题在应用内选择（浅色/深色/系统），旧的 `audacity.cfg` `[GUI] Theme` 已不存在，feature 只安装包、不写配置。Linux 下应用强制 X11(xcb) 与 GTK3 平台主题，经 Xwayland 渲染，会话 qt6ct 不生效。FFmpeg 仍是转码后端，`wl-screenrec` 只负责录制。 |
 | FFmpeg | 保留 | 视频/音频转换、截取和工作流后端；OBS 自带库不等于 shell 有可用命令。 |
 | ImageMagick | 保留 | Thunar 图片动作及编辑器 PDF/图像处理有消费者；不要因存在 GIMP 就删命令行图像后端。 |
 
-2026-11-16 补齐：`wl-screenrec`（VAAPI 与音频实录通过）、`yt-dlp`/`streamlink`（公开视频解析通过）、`ocrmypdf`（`chi_sim` force-OCR 通过）、`qpdf`、`foliate`、`pandoc`、`typst`。系统工具 `lm_sensors`、`s-tui`、`nvme-cli`、`smartmontools`、`nvd`、`bluetui`、`gdu` 已安装并做启动/读取冒烟；`trip` 通过 `CAP_NET_RAW` wrapper 实测；`newsboat` 已配 5 个源（重载 147 篇）。
+2026-11-16 补齐：`wl-screenrec`（VAAPI 与音频实录通过）、`yt-dlp`/`streamlink`（公开视频解析通过）、`ocrmypdf`（共享 `eng+chi_sim+osd` Tesseract；`chi_sim` force-OCR 通过）、`qpdf`、`foliate`、`pandoc`、`typst`。系统工具 `lm_sensors`、`s-tui`、`nvme-cli`、`smartmontools`、`nvd`、`bluetui`、`gdu` 已安装并做启动/读取冒烟；`trip` 通过 `CAP_NET_RAW` wrapper 实测；`newsboat` 已配 5 个源（重载 147 篇）。
 
-2026-12-02 视觉缺口审计（One Dark 全栈）：已实现 Vesktop QuickCSS 与 Zotero `userChrome.css` 两个安全缺口，均通过 activation 冲突检查、种子夹具检查和受影响 feature check；`documents-zotero-ui`、`communication-vesktop-ui` 覆盖模板与种子行为。审计同时确认 CLI/TUI 已无缺口：fastfetch、starship、fzf、tmux、atuin、eza、bat、btop、yazi、lazygit、glow 均已由共享 palette 渲染，zellij 未安装，未重复配置。未实现项及原因：LibreOffice 图标/Application Colors 只能写用户档案（见上表）；Steam 皮肤、微信/QQ 内嵌 Chromium、Zotero 内置 PDF 阅读器、Discord 上游 token 漂移都没有可靠且不破坏应用状态的注入点，保留为已知 gap；应用重启后的实际观感仍待实机复核。
+2026-12-02 视觉缺口审计（One Dark 全栈）：已实现 Vesktop QuickCSS 与 Zotero `userChrome.css` 两个安全缺口，均通过 activation 冲突检查、种子夹具检查和受影响 feature check；`documents-zotero-ui`、`communication-vesktop-ui` 覆盖模板与种子行为。审计同时确认 CLI/TUI 已无缺口：fastfetch、starship、fzf、tmux、atuin、eza、bat、btop、yazi、lazygit、glow 均已由共享 palette 渲染，zellij 未安装，未重复配置。未实现项及原因：Steam 皮肤、微信/QQ 内嵌 Chromium、Zotero 内置 PDF 阅读器、Discord 上游 token 漂移都没有可靠且不破坏应用状态的注入点，保留为已知 gap；LibreOffice 的 `LibreOfficeTheme` 仍由用户档案选择；应用重启后的实际观感仍待实机复核。
 
-2026-11-27 清理落地：删除 Kdenlive（无时间线剪辑使用证据）与 CLion（2026-08-07 后未启动、无项目目录；同时撤回 CVE-2026-111497 的临时 insecure 放行，`nix/pkgs.nix` 不再有 `permittedInsecurePackages`）；按旧“缺失推荐”给 Firefox 增加 `uBlock0@raymondhill.net` 与 `zotero@chnm.gmu.edu` 两个 `force_installed` 扩展。
+2026-11-27 清理落地：删除 Kdenlive（无时间线剪辑使用证据）与 CLion（2026-08-07 后未启动、无项目目录；CLion/CVE-2026-111497 的临时 insecure 放行已撤回，当前 `nix/pkgs.nix` 的 `permittedInsecurePackages` 仅用于 Zotero 的 Firefox ESR 140 运行时）；按旧“缺失推荐”给 Firefox 增加 `uBlock0@raymondhill.net` 与 `zotero@chnm.gmu.edu` 两个 `force_installed` 扩展。
 
-2026-11-23 补齐：按用户要求安装 Wireshark 4.6.10（[packet-capture](../aspects/network/packet-capture/README.md)，`programs.wireshark` + dumpcap capability wrapper）、Inkscape 1.4.4、Audacity 3.7.7（media）、GParted 1.8.1（extra-tools）、Meld 3.23.1（file-manager），并重新安装 Octave 11.1.0（science）。构建到 toplevel，捕获与 GUI 运行行为未实测。
+2026-11-23 补齐：按用户要求安装 Wireshark（[packet-capture](../aspects/network/packet-capture/README.md)，`programs.wireshark` + dumpcap capability wrapper）、Inkscape、Audacity（media）、GParted（extra-tools）、Meld（file-manager），并重新安装 Octave（science）；当前锁定版本以 `flake.lock` 和各 feature 为准。构建到 toplevel，捕获与 GUI 运行行为未实测。
 
 资料：[Blender GPU](https://docs.blender.org/manual/en/5.2/render/cycles/gpu_rendering.html)、[OBS 捕获源](https://obsproject.com/kb/display-capture-sources)、[wlrobs](https://github.com/zsien-debian-repo/wlrobs)、[Thunderbird](https://www.thunderbird.net/en-GB/)、[LibreOffice 格式](https://help.libreoffice.org/latest/ug/text/shared/guide/ms_user.html)、[Zotero Connector](https://www.zotero.org/support/connector)、[Typora](https://support.typora.io/Quick-Start/)。
 
@@ -127,7 +127,7 @@ checks: []
 
 ## AI 应用与编辑器集成
 
-入口：[AI agents](../aspects/dev/ai-agents/ai-agents.nix)、[CodeCompanion](../aspects/dev/neovim/config/lua/mayon/plugins/ai.lua)。当前安装 DeepSeek Harness（`dsh` 与 `dsh-desktop`）、Google Antigravity（`antigravity`/`agy`）、OpenCode（`opencode` CLI + Neovim 的 opencode.nvim，2026-12-12 按用户要求恢复）和 CodeCompanion；Grok Build、Grok Bot 于 2026-12-02 按用户要求移除，Codex 与 `codex-acp`（2026-11-06）、Claude Code（2026-11-15）、MCPHub 已按用户决定移除，Quill 面板随 2026-10-30 的 Noctalia 社区插件清理移除。决策与执行记录见[历史索引](history/README.md)。
+入口：[AI agents](../aspects/dev/ai-agents/ai-agents.nix)、[CodeCompanion](../aspects/dev/neovim/config/lua/mayon/plugins/ai.lua)。当前安装 DeepSeek Harness（`dsh`，含 `dsh web`）、Miyu（`miyu`，终端版）、Google Antigravity（`antigravity`/`agy`）、OpenCode（Neovim 的 opencode.nvim，CLI 随插件环境提供，2026-12-12 按用户要求恢复）和 CodeCompanion；Grok Build、Grok Bot 于 2026-12-02 按用户要求移除，Codex 与 `codex-acp`（2026-11-06）、Claude Code（2026-11-15）、MCPHub 已按用户决定移除，Quill 面板随 2026-10-30 的 Noctalia 社区插件清理移除。决策与执行记录见[历史索引](history/README.md)。
 
 | 项目 | 当前定位与建议 | 代价或边界 |
 |---|---|---|
@@ -136,14 +136,15 @@ checks: []
 | Grok Build | 用户于 2026-12-02 决定删除 | 包与文档已移除；用户数据 `~/.grok` 保留（约 709 MB，确认后可删）。 |
 | Google Antigravity | 保留 | `pkgs.local.antigravity-hub` 提供桌面命令 `antigravity`，`pkgs.local.antigravity-cli` 提供命令 `agy`。两者都是 `llm-agents` 的原始 derivation，登录态不进 Nix。 |
 | OpenCode | 保留（2026-12-12 按用户要求恢复，仅 Neovim 集成） | Neovim 安装 `opencode.nvim`；nixpkgs 的插件 override 自带 `opencode`/`lsof`/`curl` runtimeDeps，wrapper 自动把它们放进编辑器 PATH，因此不单独安装用户级 `opencode` CLI。插件在 Snacks 终端打开 `opencode`（v2 CLI 自行启动/附着后台 daemon）；nixpkgs 的 1.0.2 插件面向旧 v1 `--port` server，因此配置覆盖到上游 main 的 v2 支持版本，兼容版本进入 nixpkgs 后移除。登录和 provider 凭据留在 CLI 自己的用户状态，不写入 Nix。旧的 CodeCompanion CLI 兼容入口不恢复。 |
-| DeepSeek Harness 桌面入口 | 保留为实验性图形入口 | 当前是官方 Web UI + Chromium 应用窗口和私有后端，不是官方 Linux Electron 安装包。预览版变化与自维护包装有成本，不引入同名第三方桌面客户端。 |
+| DeepSeek Harness | 保留（CLI + 网页界面） | `llm-agents` 的 `dsh` 原始 derivation 提供 `dsh` 与 `dsh web`；专用 Web-app 窗口与 Chromium profile 于 2026-12-02 移除后，`dsh web` 直接用默认浏览器打开同一官方 UI。Harness home 沿用 `${XDG_DATA_HOME:-$HOME/.local/share}/dsh-desktop/harness`（`DSH_HOME` 可隔离），登录态和插件不写入 Nix。 |
+| Miyu | 保留（终端版） | 官方 `miyu-2026.12.1-linux-x86_64.tar.gz` 由 `miyu.nix` 固定版本与哈希，`autoPatchelfHook` 处理后提供 `miyu`；数据在 `~/.miyu`（`MIYU_HOME` 可改），网页界面由 `miyu pkg install webui` 按需装入用户目录。升级只改 Nix 版本与哈希，不使用 `miyu upgrade`。 |
 | Grok Bot | 用户于 2026-12-02 决定删除 | 包、`grokbot://`/`sand://` handler 与文档已移除；`~/.config/Grok Bot` 用户数据保留，确认后可删。 |
 | CodeCompanion | 保留 | Nvim 内联/聊天/选区上下文有独立价值；聊天默认 DeepSeek，不再注册 ACP adapter。原生 Lua 配置保留现有历史和快捷键；插件由 `aspects/dev/neovim/plugins.nix` 固定提供。 |
 | MCPHub | 用户确认删除 | 编辑器面板、CodeCompanion 扩展、专用输入与二次 nixpkgs 接线移除；各 agent 的独立 MCP 设置保留。 |
 
-当前保留的本地编码入口是 DSH headless、Antigravity（桌面 `antigravity`、命令行 `agy`）与 OpenCode（仅在 Neovim 的包装器内提供，按需启动），图形入口按需打开。进程数、模型费用和实际速度取决于使用方式，单纯安装多个 CLI 不等于全部常驻。各工具的账号/密钥及运行时状态不强制合并进 Nix。
+当前保留的本地编码入口是 DSH headless、Miyu（`miyu` 终端版）、Antigravity（桌面 `antigravity`、命令行 `agy`）与 OpenCode（仅在 Neovim 的包装器内提供，按需启动），图形入口按需打开。进程数、模型费用和实际速度取决于使用方式，单纯安装多个 CLI 不等于全部常驻。各工具的账号/密钥及运行时状态不强制合并进 Nix。
 
-资料：[DeepSeek Harness 官方仓库](https://github.com/deepseek-ai/deepseek-harness)、[Antigravity](https://antigravity.google/)、[OpenCode](https://opencode.ai/)、[opencode.nvim](https://github.com/nickjvandyke/opencode.nvim)。
+资料：[DeepSeek Harness 官方仓库](https://github.com/deepseek-ai/deepseek-harness)、[Miyu 官方仓库](https://github.com/miyu-agent/miyu)、[Antigravity](https://antigravity.google/)、[OpenCode](https://opencode.ai/)、[opencode.nvim](https://github.com/nickjvandyke/opencode.nvim)。
 
 ## 语言工具链、工程与虚拟化
 
@@ -198,11 +199,21 @@ checks: []
 | MangoHud | 保留，基准测试时显示关键指标；日常可简化 HUD，减少视觉干扰。 |
 | Gamescope | 保留按游戏启用；用于分辨率/显示封装，不能保证每个游戏增帧。不默认给 Minecraft 再套一层。 |
 | GameMode | 保留，与 HUD/兼容层职责不同。当前 GPU 设备编号等硬件设置应在迁移 host 时核对，不能复制到所有服务器/机器。 |
-| 游戏加速器 | 不装客户端。UU/迅游/奇游一类是 Windows 客户端加虚拟网卡驱动，没有 Linux 版本，Wine 也跑不通。可行的只有路由器插件（厂商固件，另有梅林固件的网件/领势）和 UU 加速盒：两者都由手机「主机加速」App 下发，加速对象是 PS/Xbox/Switch/Steam Deck 一类主机和它们的下载，不是给桌面 Linux 全量加速。本机只能做帧率侧优化（GameMode/MangoHud/Gamescope）和路由器 QoS。 |
+| 游戏加速器 | 不装客户端，也不采用共享 Proton 前缀的 Windows 加速器方案；Steam Deck/SteamOS 优先官方 Steam Deck 插件，本机 NixOS 桌面不集成厂商插件，走硬件（路由插件/加速盒/加速棒）与网络层。原因与边界见下文。 |
 
-资料：[Proton](https://github.com/ValveSoftware/Proton)、[MangoHud](https://github.com/flightlessmango/MangoHud)、[Gamescope](https://github.com/ValveSoftware/gamescope)、[GameMode](https://github.com/FeralInteractive/gamemode)。
+资料：[Proton](https://github.com/ValveSoftware/Proton)、[MangoHud](https://github.com/flightlessmango/MangoHud)、[Gamescope](https://github.com/ValveSoftware/gamescope)、[GameMode](https://github.com/FeralInteractive/gamemode)、[proton-wrapper](https://github.com/SHORiN-KiWATA/proton-wrapper)、[UU 主机加速](https://uu.163.com/console/)。
 
 社区边界：[Gamescope #1596](https://github.com/ValveSoftware/gamescope/issues/1596) 于 **2024-10-26** 开启，最初是 AMD/Gamescope 3.15.9 的 Steam Remote Play 黑屏；2025 年跟帖包含 NixOS/NVIDIA 550.142 案例，2026 年仍有讨论。它针对远程串流场景，不证明当前普通本地游戏或 Minecraft 必然出问题。实际测试应区分裸跑、GameMode、Gamescope、录制/分享。
+
+### 游戏加速器
+
+不安装 Windows 客户端，也不把 Windows 加速器与游戏放进同一个 Proton 前缀来运行。`proton-wrapper` 的“独立网络”能在普通 Linux 上无 root 运行 Windows 版加速器（`WE-Proton + passt` 独立网络命名空间），但它要求加速器和游戏共用同一个前置环境（默认 `~/.proton`），并先启动加速器、再启动游戏：
+
+- **共享前缀与补丁冲突**：同一前缀会话中的程序必须沿用先启动者的 Proton/运行器，两个 Wine 版本不能共用一个会话。为某个游戏安装的运行库、补丁或指定 Proton 会同时影响同前缀里的其它游戏；Steam 原本按 AppID 隔离的 `compatdata/<AppID>` 也被绕过。
+- **Steam 云存档失效**：游戏写入 Windows 用户目录的存档落在共享的 `~/.proton`，而 Steam Cloud 的文件同步读取各 AppID 自己的 `compatdata/<AppID>`，两边不是同一份存档，文件型云存档因此不会被同步。
+- **启动顺序与 Wine 会话**：加速器必须先于游戏启动，游戏再加入加速器已经建立的 Proton/wineserver 会话；对运行器、补丁或会话状态敏感的游戏会因此无法拉起。
+
+Steam Deck / SteamOS 优先使用厂商的 Steam Deck 插件（UU、迅游、奇游等；如 [UU 主机加速](https://uu.163.com/console/) 的 Steam Deck 插件）。插件在设备上运行原生 Linux 守护进程，由手机端加速 App 控制，不经过 Windows 前缀，因此没有上述前缀、云存档与 wineserver 问题；代价是需要 root 权限、手机 App 和对应会员。官方页面面向 Steam Deck/SteamOS，普通 Linux 安装属于非官方用法，本机 NixOS 桌面不集成厂商插件。桌面 Steam 游戏仍走网络层分流与帧率侧工具（`mayon-clash`、GameMode、MangoHud、Gamescope）；主机/掌机按设备选择 Steam Deck 插件或硬件（路由器插件、加速盒、加速棒）。
 
 ## 桌面集成
 

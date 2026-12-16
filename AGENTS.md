@@ -23,10 +23,10 @@ Umbriel 是唯一图形会话；dwm/Xorg 会话已于 2026-11-05 移除。
 | `aspects/hardware/` | 机型驱动与策略（Legion 笔记本） |
 | `aspects/appearance/` | 外观契约、主题数据、壁纸、头像功能 |
 | `aspects/desktop/` | 会话支持、共享 session、Umbriel、Noctalia shell（含 benchmark）、greeter |
-| `aspects/cli/` | shell、terminal 与 CLI 工具 |
+| `aspects/cli/` | shell、terminal、herdr 与 CLI 工具 |
 | `aspects/dev/` | 编辑器（neovim、vscode、jetbrains、editor-runtime）、语言、embedded、containers、virtual machines、AI agents |
 | `aspects/apps/` | browser、communication、documents、media、file manager、gaming、science、voice input |
-| `aspects/network/` | laptop network、port tools、packet capture、remote access |
+| `aspects/network/` | laptop network、port tools、packet capture、remote access、SakuraFrp 内网穿透 |
 | `aspects/workspace/` | workspace-task、project-workbench |
 | `bundles/` | 只通过 Den `includes` 组成的常用功能组合 |
 | `inventory/` | 实体、硬件事实、用户身份、绑定选择、秘密声明 |

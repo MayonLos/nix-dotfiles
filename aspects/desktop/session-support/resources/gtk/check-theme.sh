@@ -4,7 +4,7 @@ set -euo pipefail
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS SWAYSOCK
 export HOME="$TMPDIR/home" XDG_CONFIG_HOME="$TMPDIR/config" XDG_DATA_HOME="$TMPDIR/data" XDG_CACHE_HOME="$TMPDIR/cache"
 export GSETTINGS_BACKEND=keyfile GTK_A11Y=none LC_ALL=C.UTF-8
-mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$out"/{gtk-3.0,gtk-4.0,qt6ct,qt5ct}
+mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$out"/{gtk-3.0,gtk-4.0,qt6ct}
 test -f "$GTK_THEME_PACKAGE/share/themes/$GTK_THEME_NAME/gtk-3.0/gtk.css"
 test -f "$ICON_PACKAGE/share/icons/$ICON_NAME/index.theme"
 test -f "$ICON_PACKAGE/share/icons/$ICON_NAME/places/16/folder.svg"
@@ -197,50 +197,3 @@ mv "$XDG_CONFIG_HOME/qt6ct-real/qt6ct.conf" "$TMPDIR/missing-target.conf"
 source "$QT_SEED"
 test ! -e "$XDG_CONFIG_HOME/qt6ct-real/qt6ct.conf"
 cmp "$TMPDIR/missing-target.conf" "$TMPDIR/unchanged.conf"
-
-# qt5ct is the Qt 5 counterpart for Octave and reads the same palette file.
-source "$QT5CT_SEED"
-python3 - "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" "$PRODUCTION_CONFIG_HOME/qt6ct/colors/one-dark.conf" <<'PY_QT5CT'
-import configparser, sys
-config = configparser.ConfigParser()
-config.read(sys.argv[1])
-assert config["Appearance"]["style"] == "Fusion"
-assert config["Appearance"]["custom_palette"] == "true"
-assert config["Appearance"]["color_scheme_path"] == sys.argv[2]
-assert config["Fonts"]["general"].strip('"').endswith(",10.5,-1,5,50,0,0,0,0,0")
-PY_QT5CT
-cp "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" "$out/qt5ct/seed.conf"
-printf 'user-edited\n' > "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf"
-source "$QT5CT_SEED"
-grep -Fx 'user-edited' "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" > "$out/qt5ct/seed-preserves-existing.txt"
-
-# qt5ct migration repairs the Noctalia template's dangling palette path and its
-# legacy icon theme; the native dialog path and GUI-owned values stay.
-cat > "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" <<CONF
-[Appearance]
-color_scheme_path=$XDG_CONFIG_HOME/qt5ct/colors/noctalia.conf
-custom_palette=true
-icon_theme=Papirus-Dark
-standard_dialogs=default
-style=Fusion
-[Fonts]
-general=Noto Sans CJK SC,11,-1,5,400,0,0,0,0,0
-fixed=JetBrainsMono Nerd Font,11,-1,5,400,0,0,0,0,0
-CONF
-source "$QT5CT_MIGRATION"
-python3 - "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" "$XDG_CONFIG_HOME/qt6ct/colors/one-dark.conf" "$ICON_NAME" <<'PY_QT5CT_MIGRATE'
-import configparser, sys
-config = configparser.ConfigParser()
-config.read(sys.argv[1])
-assert config["Appearance"]["color_scheme_path"] == sys.argv[2]
-assert config["Appearance"]["icon_theme"] == sys.argv[3]
-assert config["Appearance"]["custom_palette"] == "true"
-assert config["Appearance"]["standard_dialogs"] == "default"
-assert config["Appearance"]["style"] == "Fusion"
-assert config["Fonts"]["general"].strip('"').endswith(",10.5,-1,5,50,0,0,0,0,0")
-assert config["Fonts"]["fixed"].strip('"').endswith(",11,-1,5,50,0,0,0,0,0")
-assert "Interface" not in config
-PY_QT5CT_MIGRATE
-cp "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" "$out/qt5ct/migrated.conf"
-source "$QT5CT_MIGRATION"
-cmp "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf" "$out/qt5ct/migrated.conf"

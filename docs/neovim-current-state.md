@@ -1,5 +1,5 @@
 ---
-summary: 当前 Neovim 配置的完整现状盘点：版本、构建与加载、目录职责、插件清单、键位所有权、LSP/格式化/调试/AI/主题、校验体系与重构影响面
+summary: 当前 Neovim 配置的完整现状盘点：版本、构建与加载、目录职责、插件清单、键位所有权、LSP/格式化/AI/主题、校验体系与重构影响面
 read_when: 重构 Neovim、替换插件或加载层、调整键位/主题/LSP，或需要快速建立当前实现的完整心智模型时
 code: [aspects/dev/neovim]
 checks: [neovim]
@@ -104,7 +104,7 @@ Lua 侧 `lua/mayon` 当前 93 个文件、约 11 100 行；`plugins/*.lua` 只�
   autocmd ≤450、`:EditorStartup` 六字段；defer 列表（aerial/gitsigns/mini.ai/textobjects/
   context/conform/lint）保持惰性。
 
-## 6. 插件清单（44 + parser runtime）
+## 6. 插件清单（39 个：38 manifest root + parser runtime）
 
 版本来自 26.11 锁定 nixpkgs；触发方式见 `config/lua/mayon/plugins/*.lua` 与第 5 节。
 
@@ -162,7 +162,7 @@ Leader 为 Space（`␣`），localleader 为逗号；完整用户键位表在
 重复映射表，改键位需同步：`config/keymaps.lua` 或对应 spec 的 `keys`、`docs/keymap.md`、
 fixture、`tests/keymap_discovery.lua`（描述必须是英文动词开头且 ≤28 字符）与 which-key 分组。
 
-- **which-key 分组**：`s` Search、`g` Git、`l` LSP、`d` Debug、`a` AI、`t` Terminal、`u` UI、
+- **which-key 分组**：`s` Search、`g` Git、`l` LSP、`a` AI、`t` Terminal、`u` UI、
   `f` Files、`p` Project、`r` Run、`x` List、`m` Multicursor、`c` Code、`b` Buffers、`q` Quit、
   `n` Notes；另有 `␣␣`、`␣/`、`␣,` 三个直接入口。
 - **所有权分层**：原生命令（`gc`、`gR`、`r`、`s` 之外的 Vim 默认、折叠/窗口/宏/寄存器、原生
